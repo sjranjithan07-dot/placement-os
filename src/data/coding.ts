@@ -1,0 +1,186 @@
+import { CodingProblem, TopicStatBreakdown } from '../types/coding';
+
+export const MOCK_TOPIC_STATS: TopicStatBreakdown[] = [
+  { name: 'Arrays', easy: 24, medium: 41, hard: 17, total: 82, solvedCount: 42 },
+  { name: 'Dynamic Programming', easy: 10, medium: 28, hard: 22, total: 60, solvedCount: 26 },
+  { name: 'Trees & Graphs', easy: 15, medium: 34, hard: 19, total: 68, solvedCount: 31 },
+  { name: 'Sliding Window', easy: 12, medium: 25, hard: 11, total: 48, solvedCount: 22 },
+];
+
+export const MOCK_CODING_PROBLEMS: CodingProblem[] = [
+  {
+    id: 1,
+    title: 'Two Sum & Pair Target Index',
+    difficulty: 'Easy',
+    topic: 'Arrays',
+    companies: ['Google', 'Amazon', 'Adobe', 'TCS'],
+    acceptance: '52.4%',
+    status: 'Solved',
+    languages: ['TypeScript', 'Python', 'C++', 'Java'],
+    description:
+      'Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target. You may assume each input has exactly one solution.',
+    starterCode: {
+      typescript: `function twoSum(nums: number[], target: number): number[] {\n  const map = new Map<number, number>();\n  for (let i = 0; i < nums.length; i++) {\n    const comp = target - nums[i];\n    if (map.has(comp)) return [map.get(comp)!, i];\n    map.set(nums[i], i);\n  }\n  return [];\n}`,
+      python: `def twoSum(nums: list[int], target: int) -> list[int]:\n    seen = {}\n    for i, num in enumerate(nums):\n        if target - num in seen:\n            return [seen[target - num], i]\n        seen[num] = i\n    return []`,
+    },
+    sampleTestCases: [
+      { id: 'tc-1', label: 'Basic Case', input: 'nums = [2,7,11,15], target = 9', expectedOutput: '[0, 1]' },
+      { id: 'tc-2', label: 'Unordered Case', input: 'nums = [3,2,4], target = 6', expectedOutput: '[1, 2]' },
+    ],
+    totalHiddenCases: 42,
+  },
+  {
+    id: 2,
+    title: 'Longest Substring Without Repeating Characters',
+    difficulty: 'Medium',
+    topic: 'Sliding Window',
+    companies: ['Google', 'Amazon', 'Microsoft', 'Freshworks'],
+    acceptance: '34.8%',
+    status: 'Solved',
+    languages: ['TypeScript', 'Python', 'C++'],
+    description:
+      'Find the length of the longest substring without repeating characters using an optimal sliding window with a character frequency/index map.',
+    starterCode: {
+      typescript: `function lengthOfLongestSubstring(s: string): number {\n  let maxLen = 0, left = 0;\n  const seen = new Map<string, number>();\n  for (let right = 0; right < s.length; right++) {\n    if (seen.has(s[right]) && seen.get(s[right])! >= left) {\n      left = seen.get(s[right])! + 1;\n    }\n    seen.set(s[right], right);\n    maxLen = Math.max(maxLen, right - left + 1);\n  }\n  return maxLen;\n}`,
+    },
+    sampleTestCases: [
+      { id: 'tc-1', label: 'Repeat In Middle', input: 's = "abcabcbb"', expectedOutput: '3' },
+      { id: 'tc-2', label: 'Identical Characters', input: 's = "bbbbb"', expectedOutput: '1' },
+    ],
+    totalHiddenCases: 38,
+  },
+  {
+    id: 3,
+    title: 'Trapping Rain Water',
+    difficulty: 'Hard',
+    topic: 'Arrays',
+    companies: ['Google', 'Amazon', 'Microsoft'],
+    acceptance: '61.2%',
+    status: 'In Progress',
+    languages: ['C++', 'Java', 'Python'],
+    description:
+      'Given n non-negative integers representing an elevation map where width of each bar is 1, compute how much water it can trap after raining.',
+    sampleTestCases: [
+      { id: 'tc-1', label: 'Standard Terrain', input: 'height = [0,1,0,2,1,0,1,3,2,1,2,1]', expectedOutput: '6' },
+      { id: 'tc-2', label: 'Double Peak', input: 'height = [4,2,0,3,2,5]', expectedOutput: '9' },
+    ],
+    totalHiddenCases: 55,
+  },
+  {
+    id: 4,
+    title: 'LRU Cache Design & Implementation',
+    difficulty: 'Medium',
+    topic: 'Linked Lists',
+    companies: ['Amazon', 'Microsoft', 'Google', 'Zoho'],
+    acceptance: '43.1%',
+    status: 'Unsolved',
+    languages: ['TypeScript', 'Python', 'C++', 'Java'],
+    description:
+      'Design a data structure that follows the constraints of a Least Recently Used (LRU) cache with O(1) get and put operations.',
+    totalHiddenCases: 40,
+  },
+  {
+    id: 5,
+    title: 'Coin Change Minimum Denominations',
+    difficulty: 'Medium',
+    topic: 'Dynamic Programming',
+    companies: ['Amazon', 'Adobe', 'Infosys', 'Accenture'],
+    acceptance: '44.5%',
+    status: 'Solved',
+    languages: ['Python', 'C++', 'Java'],
+    description:
+      'You are given an integer array coins representing coins of different denominations and an integer amount. Return fewest coins to make that amount.',
+    totalHiddenCases: 45,
+  },
+  {
+    id: 6,
+    title: 'Binary Tree Maximum Path Sum',
+    difficulty: 'Hard',
+    topic: 'Trees & Graphs',
+    companies: ['Google', 'Microsoft', 'Meta'],
+    acceptance: '39.8%',
+    status: 'Unsolved',
+    languages: ['C++', 'Java', 'Python'],
+    description:
+      'A path in a binary tree is a sequence of nodes. Return maximum path sum of any non-empty path.',
+    totalHiddenCases: 50,
+  },
+  {
+    id: 7,
+    title: 'Course Schedule & Cycle Detection (Topological Sort)',
+    difficulty: 'Medium',
+    topic: 'Trees & Graphs',
+    companies: ['Google', 'Amazon', 'Microsoft', 'Freshworks'],
+    acceptance: '47.2%',
+    status: 'In Progress',
+    languages: ['TypeScript', 'Python', 'C++'],
+    description:
+      'Determine if it is possible for you to finish all courses given the prerequisites dependency graph.',
+    totalHiddenCases: 44,
+  },
+  {
+    id: 8,
+    title: 'Best Time to Buy and Sell Stock',
+    difficulty: 'Easy',
+    topic: 'Arrays',
+    companies: ['Zoho', 'TCS', 'Infosys', 'Accenture'],
+    acceptance: '54.7%',
+    status: 'Solved',
+    languages: ['TypeScript', 'Python', 'C++', 'Java'],
+    description:
+      'Find maximum profit you can achieve from single buy and single sell transactions in array prices.',
+    totalHiddenCases: 36,
+  },
+  {
+    id: 9,
+    title: 'Word Break Problem',
+    difficulty: 'Medium',
+    topic: 'Dynamic Programming',
+    companies: ['Google', 'Amazon', 'Adobe'],
+    acceptance: '46.1%',
+    status: 'Unsolved',
+    languages: ['Python', 'C++', 'Java'],
+    description:
+      'Given a string s and a dictionary of strings wordDict, return true if s can be segmented into a space-separated sequence of dictionary words.',
+    totalHiddenCases: 48,
+  },
+  {
+    id: 10,
+    title: 'Merge K Sorted Lists',
+    difficulty: 'Hard',
+    topic: 'Linked Lists',
+    companies: ['Google', 'Amazon', 'Microsoft'],
+    acceptance: '51.9%',
+    status: 'In Progress',
+    languages: ['C++', 'Java', 'Python'],
+    description:
+      'You are given an array of k linked-lists lists, each linked-list is sorted in ascending order. Merge all into one sorted list.',
+    totalHiddenCases: 42,
+  },
+  {
+    id: 11,
+    title: 'Valid Parentheses & Bracket Matching',
+    difficulty: 'Easy',
+    topic: 'Stack & Queue',
+    companies: ['Zoho', 'TCS', 'Accenture', 'Infosys'],
+    acceptance: '40.6%',
+    status: 'Solved',
+    languages: ['TypeScript', 'Python', 'C++', 'Java'],
+    description:
+      'Given a string s containing just characters ()[]{}, determine if input string is valid using stack lifo order.',
+    totalHiddenCases: 32,
+  },
+  {
+    id: 12,
+    title: 'Median of Two Sorted Arrays',
+    difficulty: 'Hard',
+    topic: 'Binary Search',
+    companies: ['Google', 'Microsoft', 'Amazon'],
+    acceptance: '38.2%',
+    status: 'Unsolved',
+    languages: ['C++', 'Python', 'Java'],
+    description:
+      'Given two sorted arrays nums1 and nums2 of size m and n respectively, return the median of the two sorted arrays in O(log (m+n)) runtime.',
+    totalHiddenCases: 52,
+  },
+];

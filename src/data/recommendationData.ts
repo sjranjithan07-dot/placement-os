@@ -1,0 +1,48 @@
+import { PersonalizedRecommendation } from '../types/recommendations';
+
+export const MOCK_RECOMMENDATIONS: PersonalizedRecommendation[] = [
+  {
+    id: 'rec_edge_cases',
+    skill: 'Edge Case Detection & Handling',
+    priority: 'High',
+    why: 'You solved 18/20 problems in the coding diagnostic, but struggled with edge cases involving duplicate values and empty inputs.',
+    recommendedTopics: ['Hash Maps', 'Frequency Counting', 'Duplicate Value Guarding'],
+    action: 'Solve 3 medium-difficulty drills with defensive boundary checks.',
+    practiceRoute: '/app/practice/coding',
+    practiceButtonText: 'Start Edge Case Drill',
+    estimatedMinutes: 20,
+  },
+  {
+    id: 'rec_star_interview',
+    skill: 'STAR Method Behavioral Structuring',
+    priority: 'High',
+    why: 'In your mock interview, your answer for "Conflict in a Team" ran for 4.5 minutes without clearly articulating the tangible business result.',
+    recommendedTopics: ['Situation Framing', 'Action Justification', 'Quantified Result Metrics'],
+    action: 'Deliver a 90-second structured STAR response with instant AI rubric evaluation.',
+    practiceRoute: '/app/interview',
+    practiceButtonText: 'Start 15-min Interview',
+    estimatedMinutes: 15,
+  },
+  {
+    id: 'rec_resume_metrics',
+    skill: 'Measurable Achievement Framing',
+    priority: 'Medium',
+    why: 'Your resume analysis found 3 bullet points with descriptive statements but zero measurable engineering metrics (% or latency).',
+    recommendedTopics: ['Active Action Verbs', 'Performance Quantifiers', 'ATS Keyword Alignment'],
+    action: 'Apply recommended AI STAR bullet rewrites to boost ATS score to 92+.',
+    practiceRoute: '/app/resume',
+    practiceButtonText: 'Review Resume Fixes',
+    estimatedMinutes: 10,
+  },
+  {
+    id: 'rec_system_tradeoffs',
+    skill: 'Architectural Trade-off Communication',
+    priority: 'Medium',
+    why: 'When asked to design a rate limiter, you chose Redis Token Bucket but could not articulate memory usage vs Leaky Bucket.',
+    recommendedTopics: ['Rate Limiting Algorithms', 'In-Memory Caching Bounds', 'Distributed State Synchronization'],
+    action: 'Complete interactive system design flashcard comparison.',
+    practiceRoute: '/app/practice/interview',
+    practiceButtonText: 'Practice Trade-offs',
+    estimatedMinutes: 15,
+  },
+];
