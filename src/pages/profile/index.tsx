@@ -153,23 +153,31 @@ export const ProfilePage: React.FC = () => {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-white flex items-center gap-2">
                 <Briefcase className="w-4 h-4 text-primary-400" />
-                <span>Experience & Internships</span>
+                <span>Experience &amp; Internships</span>
               </h2>
-              <span className="text-xs text-[#8E8EA0]">2 Positions</span>
+              <span className="text-xs text-[#8E8EA0]">{profile.experience.length} Positions</span>
             </div>
 
-            <div className="space-y-4">
-              {profile.experience.map((exp) => (
-                <div key={exp.id} className="p-4 rounded-xl bg-[#14141C] border border-[#22222E]">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <h3 className="text-sm font-bold text-white">{exp.role}</h3>
-                    <span className="text-[11px] font-mono text-[#8E8EA0]">{exp.period}</span>
+            {profile.experience.length === 0 ? (
+              <div className="py-8 text-center space-y-2">
+                <Briefcase className="w-8 h-8 text-[#363646] mx-auto" />
+                <p className="text-xs text-[#636375]">No experience added yet.</p>
+                <p className="text-[11px] text-[#4A4A5A]">Add internships or work experience after completing onboarding.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {profile.experience.map((exp) => (
+                  <div key={exp.id} className="p-4 rounded-xl bg-[#14141C] border border-[#22222E]">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <h3 className="text-sm font-bold text-white">{exp.role}</h3>
+                      <span className="text-[11px] font-mono text-[#8E8EA0]">{exp.period}</span>
+                    </div>
+                    <span className="text-xs text-primary-400 font-medium block mt-0.5">{exp.company}</span>
+                    <p className="text-xs text-[#A0A0B4] mt-2 leading-relaxed">{exp.description}</p>
                   </div>
-                  <span className="text-xs text-primary-400 font-medium block mt-0.5">{exp.company}</span>
-                  <p className="text-xs text-[#A0A0B4] mt-2 leading-relaxed">{exp.description}</p>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Projects */}
@@ -179,26 +187,32 @@ export const ProfilePage: React.FC = () => {
                 <Code2 className="w-4 h-4 text-emerald-400" />
                 <span>Featured Technical Projects</span>
               </h2>
-              <span className="text-xs text-[#8E8EA0]">Verified GitHub Code</span>
             </div>
-
-            <div className="space-y-4">
-              {profile.projects.map((proj) => (
-                <div key={proj.id} className="p-4 rounded-xl bg-[#14141C] border border-[#22222E]">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <h3 className="text-sm font-bold text-white">{proj.title}</h3>
-                    <div className="flex gap-1.5 flex-wrap">
-                      {proj.stack.map((st) => (
-                        <span key={st} className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#1C1C2A] text-primary-300 border border-[#2B2B3E]">
-                          {st}
-                        </span>
-                      ))}
+            {profile.projects.length === 0 ? (
+              <div className="py-8 text-center space-y-2">
+                <Code2 className="w-8 h-8 text-[#363646] mx-auto" />
+                <p className="text-xs text-[#636375]">No projects added yet.</p>
+                <p className="text-[11px] text-[#4A4A5A]">Add your GitHub projects via the profile edit form.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {profile.projects.map((proj) => (
+                  <div key={proj.id} className="p-4 rounded-xl bg-[#14141C] border border-[#22222E]">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <h3 className="text-sm font-bold text-white">{proj.title}</h3>
+                      <div className="flex gap-1.5 flex-wrap">
+                        {proj.stack.map((st) => (
+                          <span key={st} className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#1C1C2A] text-primary-300 border border-[#2B2B3E]">
+                            {st}
+                          </span>
+                        ))}
+                      </div>
                     </div>
+                    <p className="text-xs text-[#A0A0B4] mt-2 leading-relaxed">{proj.description}</p>
                   </div>
-                  <p className="text-xs text-[#A0A0B4] mt-2 leading-relaxed">{proj.description}</p>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Education */}
@@ -207,21 +221,28 @@ export const ProfilePage: React.FC = () => {
               <GraduationCap className="w-4 h-4 text-purple-400" />
               <span>Academic Education</span>
             </h2>
-
-            <div className="space-y-3">
-              {profile.education.map((edu, idx) => (
-                <div key={idx} className="p-3.5 rounded-xl bg-[#14141C] border border-[#22222E] flex items-center justify-between">
-                  <div>
-                    <h4 className="text-xs font-bold text-white">{edu.institution}</h4>
-                    <span className="text-xs text-[#8E8EA0]">{edu.degree}</span>
+            {profile.education.length === 0 ? (
+              <div className="py-8 text-center space-y-2">
+                <GraduationCap className="w-8 h-8 text-[#363646] mx-auto" />
+                <p className="text-xs text-[#636375]">No education entries yet.</p>
+                <p className="text-[11px] text-[#4A4A5A]">Fill in your academic details during onboarding.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {profile.education.map((edu, idx) => (
+                  <div key={idx} className="p-3.5 rounded-xl bg-[#14141C] border border-[#22222E] flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-bold text-white">{edu.institution}</h4>
+                      <span className="text-xs text-[#8E8EA0]">{edu.degree}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-xs font-mono font-bold text-emerald-400 block">{edu.score}</span>
+                      <span className="text-[10px] text-[#636375] font-mono">{edu.period}</span>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <span className="text-xs font-mono font-bold text-emerald-400 block">{edu.score}</span>
-                    <span className="text-[10px] text-[#636375] font-mono">{edu.period}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -231,50 +252,49 @@ export const ProfilePage: React.FC = () => {
           <div className="p-6 rounded-2xl bg-[#0F0F14] border border-[#20202C] space-y-4">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>Skills & Competencies</span>
+              <span>Skills &amp; Competencies</span>
             </h2>
 
-            <div>
-              <span className="text-[11px] font-mono text-[#8E8EA0] uppercase block mb-2">Technical & Frontend</span>
-              <div className="flex flex-wrap gap-1.5">
-                {profile.skills.technical.map((sk) => (
-                  <span
-                    key={sk}
-                    className="text-xs px-2.5 py-1 rounded-lg bg-[#141420] text-primary-300 border border-[#242436] flex items-center gap-1 group"
-                  >
-                    <span>{sk}</span>
-                  </span>
-                ))}
+            {profile.skills.technical.length === 0 && profile.skills.coreCS.length === 0 && profile.skills.tools.length === 0 ? (
+              <div className="py-6 text-center space-y-2">
+                <Sparkles className="w-8 h-8 text-[#363646] mx-auto" />
+                <p className="text-xs text-[#636375]">No skills added yet.</p>
+                <p className="text-[11px] text-[#4A4A5A]">Add skills in the Edit Profile form.</p>
               </div>
-            </div>
-
-            <div className="pt-3 border-t border-[#1C1C26]">
-              <span className="text-[11px] font-mono text-[#8E8EA0] uppercase block mb-2">Core CS & Algorithms</span>
-              <div className="flex flex-wrap gap-1.5">
-                {profile.skills.coreCS.map((sk) => (
-                  <span
-                    key={sk}
-                    className="text-xs px-2.5 py-1 rounded-lg bg-[#141420] text-teal-300 border border-[#242436]"
-                  >
-                    {sk}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-[#1C1C26]">
-              <span className="text-[11px] font-mono text-[#8E8EA0] uppercase block mb-2">Tools & Cloud</span>
-              <div className="flex flex-wrap gap-1.5">
-                {profile.skills.tools.map((sk) => (
-                  <span
-                    key={sk}
-                    className="text-xs px-2.5 py-1 rounded-lg bg-[#141420] text-purple-300 border border-[#242436]"
-                  >
-                    {sk}
-                  </span>
-                ))}
-              </div>
-            </div>
+            ) : (
+              <>
+                {profile.skills.technical.length > 0 && (
+                  <div>
+                    <span className="text-[11px] font-mono text-[#8E8EA0] uppercase block mb-2">Technical &amp; Frontend</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {profile.skills.technical.map((sk) => (
+                        <span key={sk} className="text-xs px-2.5 py-1 rounded-lg bg-[#141420] text-primary-300 border border-[#242436]">{sk}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {profile.skills.coreCS.length > 0 && (
+                  <div className="pt-3 border-t border-[#1C1C26]">
+                    <span className="text-[11px] font-mono text-[#8E8EA0] uppercase block mb-2">Core CS &amp; Algorithms</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {profile.skills.coreCS.map((sk) => (
+                        <span key={sk} className="text-xs px-2.5 py-1 rounded-lg bg-[#141420] text-teal-300 border border-[#242436]">{sk}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {profile.skills.tools.length > 0 && (
+                  <div className="pt-3 border-t border-[#1C1C26]">
+                    <span className="text-[11px] font-mono text-[#8E8EA0] uppercase block mb-2">Tools &amp; Cloud</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {profile.skills.tools.map((sk) => (
+                        <span key={sk} className="text-xs px-2.5 py-1 rounded-lg bg-[#141420] text-purple-300 border border-[#242436]">{sk}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           {/* Honors & Achievements */}
@@ -283,23 +303,30 @@ export const ProfilePage: React.FC = () => {
               <Trophy className="w-4 h-4 text-yellow-400" />
               <span>Key Achievements</span>
             </h2>
-
-            <div className="space-y-3">
-              {profile.achievements.map((ach) => (
-                <div key={ach.id} className="p-3 rounded-xl bg-[#14141C] border border-[#22222E]">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-white">{ach.title}</h4>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-yellow-500/10 text-yellow-400 border border-yellow-500/30">
-                      {ach.badge}
-                    </span>
+            {profile.achievements.length === 0 ? (
+              <div className="py-6 text-center space-y-2">
+                <Trophy className="w-8 h-8 text-[#363646] mx-auto" />
+                <p className="text-xs text-[#636375]">No achievements yet.</p>
+                <p className="text-[11px] text-[#4A4A5A]">Achievements will appear as you complete assessments.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {profile.achievements.map((ach) => (
+                  <div key={ach.id} className="p-3 rounded-xl bg-[#14141C] border border-[#22222E]">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-bold text-white">{ach.title}</h4>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-yellow-500/10 text-yellow-400 border border-yellow-500/30">
+                        {ach.badge}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-[#8E8EA0] mt-1">
+                      <span>{ach.organization}</span>
+                      <span className="font-mono">{ach.year}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-[#8E8EA0] mt-1">
-                    <span>{ach.organization}</span>
-                    <span className="font-mono">{ach.year}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

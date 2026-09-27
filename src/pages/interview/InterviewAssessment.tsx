@@ -7,9 +7,12 @@ import AIAnalysis from '../../components/interview/AIAnalysis';
 import Button from '../../components/ui/Button';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useBrowserSpeech } from '../../hooks/useBrowserSpeech';
 
 export const InterviewAssessment: React.FC = () => {
   const navigate = useNavigate();
+  const voice = useBrowserSpeech();
+  const question = 'Describe a situation where you had to lead a technical migration with tight deadlines and incomplete specifications. What tradeoffs did you make?';
 
   return (
     <div className="space-y-4">
@@ -35,9 +38,10 @@ export const InterviewAssessment: React.FC = () => {
           <QuestionPanel
             questionNumber={1}
             totalQuestions={4}
-            questionText="Describe a situation where you had to lead a technical migration with tight deadlines and incomplete specifications. What tradeoffs did you make?"
+            questionText={question}
             category="Behavioral Leadership (STAR)"
             targetCompetencies={['Ownership', 'Tradeoff Analysis', 'Crisis Communication', 'Velocity vs Quality']}
+            onPlayAudio={() => voice.speak(question)}
           />
         </div>
 

@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host",
+    "server": "python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload",
+    "dev:full": "python -m uvicorn backend.app.main:app --reload --port 8000",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"
@@ -15,6 +17,9 @@
     "autoprefixer": "^10.5.5",
     "framer-motion": "^13.2.0",
     "gsap": "^3.15.0",
+    "html-to-jsx": "^0.0.4",
+    "htmltojsx": "^0.3.0",
+    "jsdom": "^29.1.1",
     "lenis": "^1.3.26",
     "lucide-react": "^1.42.0",
     "postcss": "^8.5.28",

@@ -3,7 +3,7 @@ import { MentorConfig, MentorQuickAction, MentorChatMessage } from '../types/men
 export const MOCK_MENTOR_INITIAL_MESSAGE: MentorChatMessage = {
   id: 'msg-greeting',
   sender: 'ai',
-  text: "Hey Akilan — You're strongest in frontend development. Your biggest opportunity is interview communication.",
+  text: 'Your private PlacementOS assistant is ready. Ask about coding, placements, interviews, or your resume.',
   timestamp: 'Just now',
 };
 
@@ -44,7 +44,7 @@ export const MOCK_MENTOR_QUICK_ACTIONS: MentorQuickAction[] = [
 
 export const MOCK_MENTOR_CONFIG: MentorConfig = {
   greeting:
-    "Hey Akilan — You're strongest in frontend development. Your biggest opportunity is interview communication.",
-  persona: 'Principal FAANG Interviewer & Placement Strategist',
+    'Your private PlacementOS assistant is ready. Ask about coding, placements, interviews, or your resume.',
+  persona: 'Private local PlacementOS assistant',
   quickActions: MOCK_MENTOR_QUICK_ACTIONS,
 };

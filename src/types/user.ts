@@ -57,6 +57,8 @@ export interface UserProfile {
   name: string;
   email: string;
   avatarUrl: string;
+  plan: 'free' | 'pro';
+  planExpiresAt?: string;
   college: string;
   degree: string;
   branch?: string;
@@ -73,4 +75,5 @@ export interface UserProfile {
   achievements: AchievementItem[];
   streakDays: number;
   lastActive: string;
+  readiness?: number;
 }

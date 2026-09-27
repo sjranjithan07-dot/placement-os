@@ -22,14 +22,8 @@ interface AuthState {
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-  user: {
-    id: 'cand-001',
-    name: 'Rohith Kumar',
-    email: 'rohith@example.com',
-    targetTier: 'Tier-1 High Frequency',
-    readinessScore: 87,
-  },
-  isAuthenticated: true,
+  user: null,
+  isAuthenticated: false,
   isLoading: false,
 
   login: async (email: string, _pass: string) => {

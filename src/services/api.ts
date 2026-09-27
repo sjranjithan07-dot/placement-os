@@ -1,9 +1,5 @@
 /**
- * API Service Client Placeholder
- * 
- * FRONTEND-ONLY ARCHITECTURE:
- * This file serves as a strictly typed placeholder contract for future backend integration.
- * In the current phase, all data is served from local mock stores and static sets.
+ * Small typed HTTP client for the local Placement OS API.
  */
 
 export interface ApiResponse<T> {
@@ -25,38 +21,66 @@ class ApiService {
     this.baseUrl = baseUrl;
   }
 
-  /**
-   * Placeholder GET request handler
-   */
+  private async request<T>(method: string, endpoint: string, body?: unknown, params?: Record<string, string | number>): Promise<ApiResponse<T>> {
+    const url = new URL(`${this.baseUrl}${endpoint}`, window.location.origin);
+    Object.entries(params ?? {}).forEach(([key, value]) => url.searchParams.set(key, String(value)));
+    const token = localStorage.getItem('placement_os_token');
+    const response = await fetch(url.toString(), {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const payload = await response.json().catch(() => null) as ApiResponse<T> | { data?: { error?: ApiError }; message?: string } | null;
+    if (!response.ok) {
+      const error = (payload as { data?: { error?: ApiError } } | null)?.data?.error;
+      throw Object.assign(new Error(error?.message || payload?.message || 'Request failed.'), { statusCode: response.status, details: error?.details });
+    }
+    return payload as ApiResponse<T>;
+  }
+
   async get<T>(endpoint: string, params?: Record<string, string | number>): Promise<ApiResponse<T>> {
-    console.debug(`[Frontend Mock API] GET: ${this.baseUrl}${endpoint}`, params);
-    throw new Error('Backend integration disabled. Use mock data stores.');
+    return this.request<T>('GET', endpoint, undefined, params);
   }
 
   /**
    * Placeholder POST request handler
    */
   async post<T>(endpoint: string, body?: unknown): Promise<ApiResponse<T>> {
-    console.debug(`[Frontend Mock API] POST: ${this.baseUrl}${endpoint}`, body);
-    throw new Error('Backend integration disabled. Use mock data stores.');
+    return this.request<T>('POST', endpoint, body);
+  }
+
+  async postForm<T>(endpoint: string, body: FormData): Promise<ApiResponse<T>> {
+    const url = new URL(`${this.baseUrl}${endpoint}`, window.location.origin);
+    const token = localStorage.getItem('placement_os_token');
+    const response = await fetch(url.toString(), {
+      method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body,
+    });
+    const payload = await response.json().catch(() => null) as ApiResponse<T> | { data?: { error?: ApiError }; message?: string } | null;
+    if (!response.ok) {
+      const error = (payload as { data?: { error?: ApiError } } | null)?.data?.error;
+      throw Object.assign(new Error(error?.message || payload?.message || 'Request failed.'), { statusCode: response.status, details: error?.details });
+    }
+    return payload as ApiResponse<T>;
   }
 
   /**
    * Placeholder PUT request handler
    */
   async put<T>(endpoint: string, body?: unknown): Promise<ApiResponse<T>> {
-    console.debug(`[Frontend Mock API] PUT: ${this.baseUrl}${endpoint}`, body);
-    throw new Error('Backend integration disabled. Use mock data stores.');
+    return this.request<T>('PUT', endpoint, body);
+  }
+
+  async patch<T>(endpoint: string, body?: unknown): Promise<ApiResponse<T>> {
+    return this.request<T>('PATCH', endpoint, body);
   }
 
   /**
    * Placeholder DELETE request handler
    */
   async delete<T>(endpoint: string): Promise<ApiResponse<T>> {
-    console.debug(`[Frontend Mock API] DELETE: ${this.baseUrl}${endpoint}`);
-    throw new Error('Backend integration disabled. Use mock data stores.');
+    return this.request<T>('DELETE', endpoint);
   }
 }
 
-export const api = new ApiService();
+export const api = new ApiService(import.meta.env.VITE_API_URL ?? '');
 export default api;

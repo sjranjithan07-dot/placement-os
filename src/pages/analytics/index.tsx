@@ -39,12 +39,21 @@ import {
   MOCK_PRACTICE_ACTIVITY,
   MOCK_ANALYTICS_KPIS,
 } from '../../data/analytics';
+import { useUserStore } from '../../store/userStore';
 import { motion } from 'framer-motion';
 import AnimatedScore from '../../components/animation/AnimatedScore';
+import { Link } from 'react-router-dom';
 
 export const AnalyticsPage: React.FC = () => {
+  const { profile } = useUserStore();
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d'>('30d');
   const [activeChartTab, setActiveChartTab] = useState<'all' | 'aptitude' | 'coding' | 'interview'>('all');
+
+  const hasData =
+    profile.scores.readiness > 0 ||
+    profile.scores.aptitudeScore > 0 ||
+    profile.scores.codingScore > 0 ||
+    profile.scores.interviewScore > 0;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -57,9 +66,11 @@ export const AnalyticsPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2.5">
               <h1 className="text-2xl font-bold text-white tracking-tight">Progress Tracking & Analytics</h1>
-              <Badge variant="primary" size="sm">
-                Progress: Last 30 Days
-              </Badge>
+              {hasData && (
+                <Badge variant="primary" size="sm">
+                  Progress: Last 30 Days
+                </Badge>
+              )}
             </div>
             <p className="text-xs text-[#8E8EA0] mt-1">
               Multi-dimensional evaluation across aptitude benchmarks, coding test velocity, and mock interview scores.
@@ -68,30 +79,51 @@ export const AnalyticsPage: React.FC = () => {
         </div>
 
         {/* Timeframe Selector with Framer Motion Sliding Pill */}
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#14141E] border border-[#242436] self-start md:self-auto relative">
-          {(['7d', '30d', '90d'] as const).map((t) => {
-            const isActive = timeRange === t;
-            return (
-              <button
-                key={t}
-                onClick={() => setTimeRange(t)}
-                className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors touch-manipulation z-10 ${
-                  isActive ? 'text-white' : 'text-[#8E8EA0] hover:text-white'
-                }`}
-              >
-                {isActive && (
-                  <motion.div
-                    layoutId="analyticsTimeRangePill"
-                    className="absolute inset-0 rounded-lg bg-primary-600 shadow-glow-primary -z-10"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                  />
-                )}
-                {t === '7d' ? 'Last 7 Days' : t === '30d' ? 'Last 30 Days' : 'Last 90 Days'}
-              </button>
-            );
-          })}
-        </div>
+        {hasData && (
+          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#14141E] border border-[#242436] self-start md:self-auto relative">
+            {(['7d', '30d', '90d'] as const).map((t) => {
+              const isActive = timeRange === t;
+              return (
+                <button
+                  key={t}
+                  onClick={() => setTimeRange(t)}
+                  className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors touch-manipulation z-10 ${
+                    isActive ? 'text-white' : 'text-[#8E8EA0] hover:text-white'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="analyticsTimeRangePill"
+                      className="absolute inset-0 rounded-lg bg-primary-600 shadow-glow-primary -z-10"
+                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                    />
+                  )}
+                  {t === '7d' ? 'Last 7 Days' : t === '30d' ? 'Last 30 Days' : 'Last 90 Days'}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
+
+      {/* Empty State */}
+      {!hasData ? (
+        <div className="py-20 flex flex-col items-center justify-center text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center mx-auto">
+            <LineChartIcon className="w-8 h-8 text-teal-400" />
+          </div>
+          <h2 className="text-lg font-bold text-white">No Analytics Data Yet</h2>
+          <p className="text-sm text-[#8E8EA0] max-w-md leading-relaxed">
+            Your performance tracking will appear here after you complete your first mock assessment or interview.
+          </p>
+          <Link to="/app/assessment">
+            <Button variant="primary" size="md" leftIcon={<Target className="w-4 h-4" />}>
+              Start Assessment
+            </Button>
+          </Link>
+        </div>
+      ) : (
+        <>
 
       {/* READINESS PROGRESSION MILESTONES (64 -> 69 -> 76 -> 82) */}
       <div className="p-5 rounded-2xl bg-gradient-to-r from-[#101018] via-[#121220] to-[#0D0D14] border border-[#242436] shadow-sm">
@@ -413,6 +445,8 @@ export const AnalyticsPage: React.FC = () => {
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };

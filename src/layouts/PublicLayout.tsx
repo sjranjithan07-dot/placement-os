@@ -1,10 +1,12 @@
 import React from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Sparkles, ArrowRight, ShieldCheck } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import Button from '../components/ui/Button';
+import { useAuthStore } from '../store/authStore';
 
 export const PublicLayout: React.FC = () => {
   const location = useLocation();
+  const { isAuthenticated } = useAuthStore();
 
   const navLinks = [
     { label: 'Landing', path: '/' },
@@ -17,8 +19,7 @@ export const PublicLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#050505] text-[#FFFFFF] flex flex-col selection:bg-primary-500/30 selection:text-white relative">
-      {/* Top ambient glow banner - restrained Linear/Apple dark style */}
-      <div className="pointer-events-none fixed top-0 left-1/2 -translate-x-1/2 w-[850px] h-[280px] bg-gradient-radial from-primary-600/10 via-transparent to-transparent blur-3xl -z-10" />
+
 
       {/* Public Header */}
       <header className="sticky top-0 z-40 w-full bg-[#050505]/80 backdrop-blur-md border-b border-[#222228]/80">
@@ -55,23 +56,35 @@ export const PublicLayout: React.FC = () => {
 
           {/* Action CTAs */}
           <div className="flex items-center gap-2.5">
-            <Link to="/login">
-              <Button variant="ghost" size="xs">
-                Sign In
-              </Button>
-            </Link>
-            <Link to="/dashboard">
-              <Button variant="primary" size="xs" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
-                Launch OS
-              </Button>
-            </Link>
+            {isAuthenticated ? (
+              <Link to="/app/dashboard">
+                <Button variant="primary" size="xs" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
+                  Go to Dashboard
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link to="/login">
+                  <Button variant="ghost" size="xs">
+                    Sign In
+                  </Button>
+                </Link>
+                <Link to="/login">
+                  <Button variant="primary" size="xs" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
+                    Get Started
+                  </Button>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
 
-      {/* Main Page Outlet */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Outlet />
+      {/* Main Page Outlet — pages control their own max-width, layout adds safe padding */}
+      <main className="flex-1 w-full">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+          <Outlet />
+        </div>
       </main>
 
       {/* Public Footer */}

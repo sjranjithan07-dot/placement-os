@@ -24,6 +24,7 @@ import Modal from '../../components/ui/Modal';
 import { useUserStore } from '../../store/userStore';
 import { useUIStore } from '../../store/uiStore';
 import { motion } from 'framer-motion';
+import api from '../../services/api';
 
 type SettingsSection =
   | 'account'
@@ -43,6 +44,7 @@ export const SettingsPage: React.FC = () => {
   const [toastMessage, setToastMessage] = useState('Settings updated in local state');
   const [diagnosticConsent, setDiagnosticConsent] = useState(true);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   // Account State
   const [displayName, setDisplayName] = useState(profile.name);
@@ -797,13 +799,13 @@ export const SettingsPage: React.FC = () => {
       <Modal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
-        title="Reset Local Candidate Data"
-        description="Are you sure you want to reset your local diagnostic progress?"
+        title="Permanently delete your PlacementAI account?"
+        description="This removes your account and all stored candidate data."
         size="sm"
       >
         <div className="space-y-4">
           <p className="text-xs text-[#8E8EA0] leading-relaxed">
-            This will reset your local Placement Preparation Readiness scores, completed drills, and custom roadmap milestones back to default diagnostic baselines. No server data is affected.
+            This permanently deletes your resume text, assessment attempts, recovery plans, notifications, profile, and account from this local PlacementAI database. This cannot be undone.
           </p>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#1E1E28]">
@@ -817,13 +819,21 @@ export const SettingsPage: React.FC = () => {
             <Button
               variant="danger"
               size="xs"
-              onClick={() => {
-                resetProfile();
-                setIsDeleteModalOpen(false);
-                triggerToast('Candidate diagnostic profile reset to baseline');
+              disabled={isDeletingAccount}
+              onClick={async () => {
+                setIsDeletingAccount(true);
+                try {
+                  await api.delete('/api/auth/me');
+                  resetProfile();
+                  localStorage.removeItem('placement_os_token');
+                  window.location.assign('/login');
+                } catch (error) {
+                  triggerToast(error instanceof Error ? error.message : 'Unable to delete account.');
+                  setIsDeletingAccount(false);
+                }
               }}
             >
-              Confirm Reset
+              {isDeletingAccount ? 'Deleting…' : 'Delete My Account'}
             </Button>
           </div>
         </div>

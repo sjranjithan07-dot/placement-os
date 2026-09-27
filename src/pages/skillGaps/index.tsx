@@ -22,13 +22,19 @@ import { MOCK_TOP_SKILL_GAPS } from '../../data/skillData';
 import { useUserStore } from '../../store/userStore';
 
 export const SkillGapAnalysisPage: React.FC = () => {
-  const { targetRole } = useUserStore();
+  const { targetRole, profile } = useUserStore();
   const [activeTab, setActiveTab] = useState<'gaps' | 'profile'>('gaps');
   const [selectedPriority, setSelectedPriority] = useState<string>('All');
 
-  const filteredGaps = MOCK_TOP_SKILL_GAPS.filter(
-    (g) => selectedPriority === 'All' || g.priority === selectedPriority
-  );
+  const hasData =
+    profile.scores.readiness > 0 ||
+    profile.scores.aptitudeScore > 0 ||
+    profile.scores.codingScore > 0 ||
+    profile.scores.interviewScore > 0;
+
+  const filteredGaps = hasData
+    ? MOCK_TOP_SKILL_GAPS.filter((g) => selectedPriority === 'All' || g.priority === selectedPriority)
+    : [];
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto font-sans selection:bg-primary-500/30 selection:text-white pb-12">
@@ -41,9 +47,11 @@ export const SkillGapAnalysisPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-2xl font-bold text-white tracking-tight">Skill Gap Analysis</h1>
-              <Badge variant="warning" size="sm" dot>
-                {MOCK_TOP_SKILL_GAPS.length} Priority Gaps
-              </Badge>
+              {hasData && (
+                <Badge variant="warning" size="sm" dot>
+                  {MOCK_TOP_SKILL_GAPS.length} Priority Gaps
+                </Badge>
+              )}
             </div>
             <p className="text-xs text-[#8E8EA0] mt-1">
               Objective comparison between your verified assessment performance and Tier-1 {targetRole || 'Full Stack Developer'} hiring benchmarks.
@@ -51,17 +59,37 @@ export const SkillGapAnalysisPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="px-3.5 py-2 rounded-xl bg-[#14141D] border border-[#242432] text-xs text-[#8E8EA0] flex items-center gap-2">
-            <Target className="w-4 h-4 text-emerald-400" />
-            <span>Target Benchmark: <strong className="text-white font-mono">80% Avg</strong></span>
+        {hasData && (
+          <div className="flex items-center gap-3">
+            <div className="px-3.5 py-2 rounded-xl bg-[#14141D] border border-[#242432] text-xs text-[#8E8EA0] flex items-center gap-2">
+              <Target className="w-4 h-4 text-emerald-400" />
+              <span>Target Benchmark: <strong className="text-white font-mono">80% Avg</strong></span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* View Switcher Tabs: Top Skill Gaps vs Complete Skill Profile */}
-      <div className="flex items-center justify-between border-b border-[#1E1E28] pb-3 flex-wrap gap-4">
-        <div className="flex items-center gap-2" role="tablist">
+      {/* Empty State */}
+      {!hasData ? (
+        <div className="py-20 flex flex-col items-center justify-center text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-8 h-8 text-amber-400" />
+          </div>
+          <h2 className="text-lg font-bold text-white">No Skill Gaps Identified Yet</h2>
+          <p className="text-sm text-[#8E8EA0] max-w-md leading-relaxed">
+            Take a diagnostic assessment to reveal your technical and behavioral blind spots.
+          </p>
+          <Link to="/app/assessment">
+            <Button variant="primary" size="md" leftIcon={<Zap className="w-4 h-4" />}>
+              Start Assessment
+            </Button>
+          </Link>
+        </div>
+      ) : (
+        <>
+          {/* View Switcher Tabs: Top Skill Gaps vs Complete Skill Profile */}
+          <div className="flex items-center justify-between border-b border-[#1E1E28] pb-3 flex-wrap gap-4">
+            <div className="flex items-center gap-2" role="tablist">
           <button
             role="tab"
             aria-selected={activeTab === 'gaps'}
@@ -133,6 +161,8 @@ export const SkillGapAnalysisPage: React.FC = () => {
 
           <SkillProfile />
         </div>
+      )}
+      </>
       )}
     </div>
   );

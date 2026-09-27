@@ -4,7 +4,7 @@
  * Ready for future backend integration.
  */
 
-import { MOCK_RESUME_ANALYSIS, MOCK_RESUME_METRICS, MOCK_RESUME_SUGGESTIONS } from '../data/resume';
+import { api } from './api';
 import { ResumeATSAnalysis, ResumeMetric, AISuggestion } from '../types/resume';
 
 export const resumeService = {
@@ -12,47 +12,28 @@ export const resumeService = {
    * Fetches latest ATS analysis for candidate's resume.
    */
   async getAnalysis(): Promise<ResumeATSAnalysis> {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve(MOCK_RESUME_ANALYSIS);
-      }, 150);
-    });
+    return (await api.get<ResumeATSAnalysis>('/api/resume/analysis')).data;
   },
 
   /**
    * Fetches the 6 component score metrics.
    */
   async getMetrics(): Promise<ResumeMetric[]> {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve(MOCK_RESUME_METRICS);
-      }, 100);
-    });
+    return (await this.getAnalysis()).metrics;
   },
 
   /**
    * Fetches AI suggestions for ATS optimization.
    */
   async getSuggestions(): Promise<AISuggestion[]> {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve(MOCK_RESUME_SUGGESTIONS);
-      }, 100);
-    });
+    return (await this.getAnalysis()).suggestions;
   },
 
   /**
    * Simulates an asynchronous ATS re-scan.
    */
   async rescanResume(fileName: string): Promise<{ score: number; parserRate: number }> {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({
-          score: 88,
-          parserRate: 99.4,
-        });
-      }, 500);
-    });
+    return (await api.post<{ score: number; parserRate: number }>('/api/resume/rescan', { fileName })).data;
   },
 };
 

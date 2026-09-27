@@ -1,3 +1,46 @@
+# Placement OS
+
+AI-powered placement preparation platform with a Vite frontend and modular FastAPI backend.
+
+## Run locally
+
+1. Install frontend dependencies with `npm install` and backend dependencies with `python -m pip install -r backend/requirements.txt`.
+2. In one terminal, run `npm run server` (FastAPI: `http://localhost:8000`, docs: `http://localhost:8000/docs`).
+3. In another terminal, run `npm run dev` (web: `http://localhost:5173`).
+
+## Cloud AI (Groq)
+
+The AI mentor, resume analysis, interview coaching, and coding feedback use Groq
+through the backend. Add these values to `backend/.env` (never to frontend code):
+
+```env
+GROQ_API_KEY=your_groq_key
+GROQ_MODEL=llama-3.1-8b-instant
+AI_DAILY_REQUEST_LIMIT=10
+```
+
+The daily limit is enforced per user in UTC. Increase it only when your Groq
+quota and budget can support the additional traffic.
+
+The Vite development server proxies `/api` to FastAPI. SQLite is suitable for local
+development. Use PostgreSQL and Redis for multi-user deployment. Coding execution
+requires Docker isolation and never falls back to the host machine.
+
+## Production deployment
+
+Use [the deployment checklist](docs/DEPLOYMENT.md) and `.env.production.example`.
+The repository includes `docker-compose.production.yml` for a PostgreSQL, Redis,
+and FastAPI backend stack. Rotate any Groq key that was exposed before deployment.
+
+## API
+
+Authenticated endpoints cover candidate profiles, company blueprints, adaptive
+journeys, configurable round progression, attempts, recovery plans, resume upload,
+and text interview/coding practice. Register at `/api/auth/register` or sign in at
+`/api/auth/login`; the client stores the resulting bearer token.
+
+---
+
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.

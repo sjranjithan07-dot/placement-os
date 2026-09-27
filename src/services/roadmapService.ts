@@ -63,9 +63,8 @@ const PLAN_30_DAYS: StructuredRoadmapPlan = {
 
 export class RoadmapService {
   async getPlan(duration: 7 | 14 | 30): Promise<StructuredRoadmapPlan> {
-    if (duration === 7) return Promise.resolve(PLAN_7_DAYS);
-    if (duration === 14) return Promise.resolve(PLAN_14_DAYS);
-    return Promise.resolve(PLAN_30_DAYS);
+    const { api } = await import('./api');
+    return (await api.get<StructuredRoadmapPlan>('/api/roadmap', { duration })).data;
   }
 }
 

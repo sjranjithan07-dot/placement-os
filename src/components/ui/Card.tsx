@@ -10,10 +10,10 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const getVariantClass = (variant: CardVariant) => {
   return {
-    default: 'bg-[#111114] border-[#222228]',
-    interactive: 'bg-[#111114] border-[#222228] hover:bg-[#16161B] hover:border-[#2E2E38] hover:shadow-md cursor-pointer transition-all duration-200 active:scale-[0.995]',
-    ai: 'bg-gradient-to-b from-[#14141E] to-[#111114] border-primary-500/30',
-    subtle: 'bg-[#0B0B0D] border-[#1A1A20]',
+    default:     'bg-white border-slate-200 shadow-sm',
+    interactive: 'bg-white border-slate-200 hover:bg-slate-50 hover:border-indigo-300 hover:shadow-md cursor-pointer transition-all duration-200 active:scale-[0.995]',
+    ai:          'bg-gradient-to-b from-indigo-50 to-white border-indigo-200',
+    subtle:      'bg-slate-50 border-slate-200',
   }[variant];
 };
 

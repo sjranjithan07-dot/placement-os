@@ -20,6 +20,7 @@ export interface CompanyProfile {
   role: string;
   tier: CompanyTier;
   difficulty: CompanyDifficulty;
+  about: string;
   readiness: number; // 0 - 100
   aptitude: number; // 0 - 100
   coding: number; // 0 - 100

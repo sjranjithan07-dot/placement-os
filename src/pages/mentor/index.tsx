@@ -16,6 +16,8 @@ import {
   Smile,
   Copy,
   Check,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -23,6 +25,8 @@ import { useNavigate } from 'react-router-dom';
 import { MentorChatMessage, MentorQuickAction } from '../../types/mentor';
 import { MOCK_MENTOR_INITIAL_MESSAGE, MOCK_MENTOR_QUICK_ACTIONS } from '../../data/mentor';
 import { MOCK_USER } from '../../data/user';
+import api from '../../services/api';
+import { useBrowserSpeech } from '../../hooks/useBrowserSpeech';
 
 const QUICK_ACTION_ICONS: Record<string, React.ElementType> = {
   'qa-interview': Video,
@@ -38,6 +42,7 @@ export const MentorPage: React.FC = () => {
   const [isTyping, setIsTyping] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const voice = useBrowserSpeech();
 
   const quickActions = MOCK_MENTOR_QUICK_ACTIONS;
 
@@ -49,7 +54,7 @@ export const MentorPage: React.FC = () => {
     scrollToBottom();
   }, [messages, isTyping]);
 
-  const handleSend = (textToSend?: string) => {
+  const handleSend = async (textToSend?: string) => {
     const text = textToSend || inputValue;
     if (!text.trim()) return;
 
@@ -64,68 +69,30 @@ export const MentorPage: React.FC = () => {
     if (!textToSend) setInputValue('');
     setIsTyping(true);
 
-    // Generate simulated smart response
-    setTimeout(() => {
-      let replyText =
-        "Great question! Focusing on high-signal interview preparation is key. I've analyzed your placement metrics: maintain a daily rhythm of 2 DSA problems, 1 timed behavioral question, and review system trade-offs. What specific topic would you like to drill next?";
-      let suggestedAction: { label: string; route: string } | undefined = undefined;
-
-      const lower = text.toLowerCase();
-      if (lower.includes('interview') || lower.includes('communication') || lower.includes('hr')) {
-        replyText =
-          "In technical interviews, clarity beats speed. Practice writing out test cases *before* implementing solutions, and use the STAR method for behavioral queries. Let's run a quick mock simulation!";
-        suggestedAction = { label: 'Start Interview Practice', route: '/app/practice/interview' };
-      } else if (lower.includes('google') || lower.includes('amazon') || lower.includes('microsoft')) {
-        replyText =
-          "For top product companies, interviewers want to see how you think out loud. Break down the problem into brute-force, identify bottlenecks (time/space), then optimize incrementally. Check your company readiness card to target weak areas.";
-        suggestedAction = { label: 'View Company Analyzer', route: '/app/companies' };
-      } else if (lower.includes('code') || lower.includes('algorithm') || lower.includes('dsa')) {
-        replyText =
-          "Consistent problem solving builds algorithmic intuition. Focus on pattern recognition (two pointers, monotonic stack, divide & conquer) rather than memorizing solutions.";
-        suggestedAction = { label: 'Open Coding Workbench', route: '/app/practice/coding' };
-      } else if (lower.includes('resume') || lower.includes('ats')) {
-        replyText =
-          "Your resume is your gatekeeper. Every bullet should follow: 'Accomplished [X] measured by [Y] by doing [Z]'. Review the live suggestions in your ATS dashboard.";
-        suggestedAction = { label: 'View Resume Breakdown', route: '/app/resume' };
-      }
-
+    try {
+      const response = await api.post<{ message: string }>('/api/local-ai/chat', { message: text.trim() });
       const aiMsg: MentorChatMessage = {
         id: `ai-${Date.now()}`,
         sender: 'ai',
-        text: replyText,
+        text: response.data.message,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        suggestedAction,
       };
-
       setMessages((prev) => [...prev, aiMsg]);
-      setIsTyping(false);
-    }, 700);
-  };
-
-  const handleQuickAction = (qa: MentorQuickAction) => {
-    const userMsg: MentorChatMessage = {
-      id: `user-${Date.now()}`,
-      sender: 'user',
-      text: qa.query,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    setIsTyping(true);
-
-    setTimeout(() => {
-      const aiMsg: MentorChatMessage = {
-        id: `ai-${Date.now()}`,
+      if (voice.enabled) voice.speak(aiMsg.text);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unable to reach cloud AI.';
+      setMessages((prev) => [...prev, {
+        id: `ai-error-${Date.now()}`,
         sender: 'ai',
-        text: qa.response,
+        text: message,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        suggestedAction: qa.action,
-      };
-
-      setMessages((prev) => [...prev, aiMsg]);
+      }]);
+    } finally {
       setIsTyping(false);
-    }, 600);
+    }
   };
+
+  const handleQuickAction = (qa: MentorQuickAction) => handleSend(qa.query);
 
   const handleCopy = (id: string, text: string) => {
     navigator.clipboard.writeText(text);
@@ -138,7 +105,7 @@ export const MentorPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8.5rem)] max-w-5xl mx-auto rounded-2xl bg-[#0B0B0F] border border-[#20202A] overflow-hidden shadow-2xl">
+    <div className="flex flex-col h-[calc(100vh-7.5rem)] max-w-5xl mx-auto rounded-2xl bg-[#0B0B0F] border border-[#20202A] overflow-hidden shadow-2xl">
       {/* Mentor Chat Header */}
       <div className="p-4 bg-[#0F0F16] border-b border-[#20202A] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
@@ -153,12 +120,24 @@ export const MentorPage: React.FC = () => {
               </Badge>
             </div>
             <p className="text-[11px] text-[#8E8EA0]">
-              Powered by Tier-1 Placement Intelligence • Tailored for Akilan
+              Groq cloud AI • Available when your backend is online
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
+          {voice.available && (
+            <button
+              type="button"
+              onClick={() => voice.setEnabled(!voice.enabled)}
+              aria-pressed={voice.enabled}
+              className={`p-2 rounded-lg transition-colors text-xs flex items-center gap-1.5 ${voice.enabled ? 'bg-primary-500/15 text-primary-200 border border-primary-400/30' : 'text-[#8E8EA0] hover:text-white hover:bg-[#161622]'}`}
+              title={voice.enabled ? 'Turn off AI voice' : 'Turn on AI voice'}
+            >
+              {voice.enabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">Voice {voice.enabled ? 'on' : 'off'}</span>
+            </button>
+          )}
           <button
             onClick={handleResetChat}
             className="p-2 rounded-lg text-[#8E8EA0] hover:text-white hover:bg-[#161622] transition-colors text-xs flex items-center gap-1.5"
@@ -221,17 +200,12 @@ export const MentorPage: React.FC = () => {
                 <div className={`flex items-center gap-2 px-1 text-[10px] text-[#636375] ${!isAi ? 'justify-end' : ''}`}>
                   <span>{msg.timestamp}</span>
                   {isAi && (
-                    <button
-                      onClick={() => handleCopy(msg.id, msg.text)}
-                      className="hover:text-white transition-colors"
-                      title="Copy response"
-                    >
-                      {copiedId === msg.id ? (
-                        <Check className="w-3 h-3 text-emerald-400" />
-                      ) : (
-                        <Copy className="w-3 h-3" />
-                      )}
-                    </button>
+                    <>
+                      {voice.available && <button onClick={() => voice.speaking ? voice.stop() : voice.speak(msg.text)} className="hover:text-white transition-colors" title={voice.speaking ? 'Stop AI voice' : 'Play AI voice'}><Volume2 className="w-3 h-3" /></button>}
+                      <button onClick={() => handleCopy(msg.id, msg.text)} className="hover:text-white transition-colors" title="Copy response">
+                        {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -273,6 +247,12 @@ export const MentorPage: React.FC = () => {
           );
         })}
       </div>
+
+      {voice.available && (
+        <p className="px-4 py-1.5 bg-[#0E0E14] text-[10px] text-[#636375] border-t border-[#1C1C26]">
+          Browser voice is AI-generated and runs using your device’s built-in speech service.
+        </p>
+      )}
 
       {/* Input Bar */}
       <div className="p-3 bg-[#0F0F16] border-t border-[#20202A] flex items-center gap-2">

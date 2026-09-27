@@ -1,17 +1,17 @@
-import { MOCK_SKILL_PROFILE, MOCK_TOP_SKILL_GAPS } from '../data/skillData';
+import { api } from './api';
 import { SkillProfileItem, SkillGap } from '../types/skills';
 
 export class SkillService {
   async getSkillProfile(): Promise<SkillProfileItem[]> {
-    return Promise.resolve(MOCK_SKILL_PROFILE);
+    return (await api.get<SkillProfileItem[]>('/api/skills/profile')).data;
   }
 
   async getTopSkillGaps(): Promise<SkillGap[]> {
-    return Promise.resolve(MOCK_TOP_SKILL_GAPS);
+    return (await api.get<SkillGap[]>('/api/skills/gaps')).data;
   }
 
   async getSkillById(id: string): Promise<SkillProfileItem | undefined> {
-    const item = MOCK_SKILL_PROFILE.find((s) => s.id === id);
+    const item = (await this.getSkillProfile()).find((s) => s.id === id);
     return Promise.resolve(item);
   }
 }

@@ -1,0 +1,68 @@
+/* ============================================================
+   CRT EFFECT OVERLAY — PlacementOS
+   Subtle version: light scanlines + gentle vignette only
+   ============================================================ */
+
+.crt-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* ----------------------------------------------------------
+   1. SCANLINES — very faint, slow
+   ---------------------------------------------------------- */
+.crt-scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent,
+    transparent 3px,
+    rgba(0, 0, 0, 0.04) 3px,
+    rgba(0, 0, 0, 0.04) 4px
+  );
+  animation: scanlineMove 12s linear infinite;
+  will-change: background-position;
+}
+
+@keyframes scanlineMove {
+  0%   { background-position: 0 0; }
+  100% { background-position: 0 120px; }
+}
+
+/* ----------------------------------------------------------
+   2. PHOSPHOR FLICKER — disabled (set to static)
+   ---------------------------------------------------------- */
+.crt-flicker {
+  display: none;
+}
+
+/* ----------------------------------------------------------
+   3. CURVED VIGNETTE — subtle corner darkening only
+   ---------------------------------------------------------- */
+.crt-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 70%,
+    rgba(0, 0, 0, 0.3) 100%
+  );
+}
+
+/* ----------------------------------------------------------
+   4. RGB CHROMATIC FRINGE — disabled
+   ---------------------------------------------------------- */
+.crt-rgb-fringe {
+  display: none;
+}
+
+/* ----------------------------------------------------------
+   5. NOISE / STATIC GRAIN — disabled
+   ---------------------------------------------------------- */
+.crt-noise {
+  display: none;
+}

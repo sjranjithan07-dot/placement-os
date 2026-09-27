@@ -86,7 +86,7 @@ export const AssessmentLayout: React.FC = () => {
       </header>
 
       {/* Main Focus Canvas */}
-      <main className="flex-1 w-full max-w-7xl mx-auto p-4 md:p-6 overflow-y-auto">
+      <main className="flex-1 w-full max-w-7xl mx-auto p-4 md:p-5 overflow-y-auto">
         <Outlet />
       </main>
 

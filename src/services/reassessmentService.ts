@@ -1,18 +1,14 @@
-import { MOCK_REASSESSMENT_DATA } from '../data/reassessmentData';
+import { api } from './api';
 import { ReassessmentData } from '../types/reassessment';
 
 export class ReassessmentService {
   async getReassessmentComparison(): Promise<ReassessmentData> {
-    return Promise.resolve(MOCK_REASSESSMENT_DATA);
+    return (await api.get<ReassessmentData>('/api/reassessments')).data;
   }
 
   async recordReassessmentResult(newScores: Partial<ReassessmentData>): Promise<ReassessmentData> {
-    const updated: ReassessmentData = {
-      ...MOCK_REASSESSMENT_DATA,
-      ...newScores,
-      currentReadiness: newScores.currentReadiness || MOCK_REASSESSMENT_DATA.currentReadiness,
-      readinessImprovement: (newScores.currentReadiness || MOCK_REASSESSMENT_DATA.currentReadiness) - MOCK_REASSESSMENT_DATA.initialReadiness,
-    };
+    const current = await this.getReassessmentComparison();
+    const updated: ReassessmentData = { ...current, ...newScores, currentReadiness: newScores.currentReadiness || current.currentReadiness, readinessImprovement: (newScores.currentReadiness || current.currentReadiness) - current.initialReadiness };
     return Promise.resolve(updated);
   }
 }

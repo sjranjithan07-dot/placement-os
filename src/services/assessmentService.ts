@@ -65,11 +65,8 @@ export const assessmentService = {
    * Retrieves the comprehensive assessment status report across all 3 rounds.
    */
   async getAssessmentSummary(): Promise<AssessmentDiagnosticReport> {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve(MOCK_ASSESSMENT_SUMMARY);
-      }, 150);
-    });
+    const { api } = await import('./api');
+    return (await api.get<AssessmentDiagnosticReport>('/api/assessments/summary')).data;
   },
 
   /**
@@ -79,14 +76,8 @@ export const assessmentService = {
     roundId: 'aptitude' | 'coding' | 'interview',
     score: number
   ): Promise<{ success: boolean; newReadiness: number }> {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({
-          success: true,
-          newReadiness: Math.min(100, 78 + Math.round((score - 70) * 0.2)),
-        });
-      }, 250);
-    });
+    const { api } = await import('./api');
+    return (await api.post<{ success: boolean; newReadiness: number }>('/api/assessments/submit', { roundId, score })).data;
   },
 };
 

@@ -150,7 +150,7 @@ export const AnimatedDropdown: React.FC<AnimatedDropdownProps> = ({
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
             data-lenis-prevent
             className={`
-              absolute top-full mt-2 z-50 rounded-xl bg-[#111116] border border-[#262632] shadow-2xl overflow-hidden focus:outline-none
+              absolute top-full mt-2 z-50 rounded-xl bg-white border border-slate-200 shadow-xl overflow-hidden focus:outline-none
               ${alignmentClass}
             `}
           >

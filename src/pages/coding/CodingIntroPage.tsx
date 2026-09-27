@@ -20,10 +20,12 @@ import {
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import { useAuthStore } from '../../store/authStore';
 
 export const CodingIntroPage: React.FC = () => {
   const navigate = useNavigate();
   const [selectedLanguage, setSelectedLanguage] = useState<string>('python');
+  const { user } = useAuthStore();
 
   const languages = [
     {
@@ -343,7 +345,7 @@ export const CodingIntroPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
             <span className="text-xs text-[#8E8EA0]">
-              Candidate: <strong className="text-white">Akilan</strong> • Target: <strong className="text-white">Google SWE</strong>
+              Candidate: <strong className="text-white">{user?.name || 'Candidate'}</strong> • System ready
             </span>
           </div>
 

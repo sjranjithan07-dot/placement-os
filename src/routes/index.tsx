@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 
 // Layouts
@@ -9,49 +9,61 @@ import AssessmentLayout from '../layouts/AssessmentLayout';
 
 // Protection & Guards
 import ProtectedRoute from './ProtectedRoute';
+import GuestRoute from './GuestRoute';
 import AssessmentLockGuard from '../components/assessment/AssessmentLockGuard';
 
-// Public Pages
-import LandingPage from '../pages/landing';
-import { FeaturesPage, PricingPage, FAQPage, ContactPage } from '../pages/public';
+const named = <T extends Record<string, React.ComponentType>>(load: () => Promise<T>, key: keyof T) => lazy(async () => ({ default: (await load())[key] }));
 
-// Auth Pages
-import { LoginPage, RegisterPage, ForgotPasswordPage, ResetPasswordPage } from '../pages/auth';
-
-// Onboarding
-import OnboardingPage from '../pages/onboarding';
-
-// App Pages
-import DashboardPage from '../pages/dashboard';
-import JourneyPage from '../pages/journey';
-import ResumePage from '../pages/resume';
-import CompaniesPage from '../pages/companies';
-import SoftSkillsPage from '../pages/softSkills';
-import MentorPage from '../pages/mentor';
-import AnalyticsPage from '../pages/analytics';
-import RoadmapPage from '../pages/roadmap';
-import ProfilePage from '../pages/profile';
-import SettingsPage from '../pages/settings';
-import PracticePage, { CodingPracticePage, InterviewPracticePage } from '../pages/practice';
-
-// Assessment Flow Pages
-import { AptitudeIntroPage, AptitudeTestPage, AptitudeResultPage } from '../pages/aptitude';
-import { CodingIntroPage, CodingWorkspacePage, CodingResultPage } from '../pages/coding';
-import { InterviewSetupPage, InterviewSessionPage, InterviewResultPage } from '../pages/interview';
-import CodingAssessment from '../pages/coding/CodingAssessment';
-import InterviewAssessment from '../pages/interview/InterviewAssessment';
-
-// Interactive Component Library Showcase
-import ComponentShowcase from '../pages/showcase/ComponentShowcase';
-
-// Skill Gap & Continuous Reassessment Pages
-import SkillGapAnalysisPage from '../pages/skillGaps';
-import ReassessmentPage from '../pages/reassessment';
-import AssessmentHubPage from '../pages/assessment';
+const LandingPage = lazy(() => import('../pages/landing'));
+const FeaturesPage = named(() => import('../pages/public'), 'FeaturesPage');
+const PricingPage = named(() => import('../pages/public'), 'PricingPage');
+const FAQPage = named(() => import('../pages/public'), 'FAQPage');
+const ContactPage = named(() => import('../pages/public'), 'ContactPage');
+const LoginPage = named(() => import('../pages/auth'), 'LoginPage');
+const RegisterPage = named(() => import('../pages/auth'), 'RegisterPage');
+const ForgotPasswordPage = named(() => import('../pages/auth'), 'ForgotPasswordPage');
+const ResetPasswordPage = named(() => import('../pages/auth'), 'ResetPasswordPage');
+const GoogleCallbackPage = named(() => import('../pages/auth'), 'GoogleCallbackPage');
+const OnboardingPage = lazy(() => import('../pages/onboarding'));
+const DashboardPage = lazy(() => import('../pages/dashboard'));
+const JourneyPage = lazy(() => import('../pages/journey'));
+const ResumePage = lazy(() => import('../pages/resume'));
+const CompaniesPage = lazy(() => import('../pages/companies'));
+const CompanyJourneyPage = lazy(() => import('../pages/companyJourney'));
+const SoftSkillsPage = lazy(() => import('../pages/softSkills'));
+const MentorPage = lazy(() => import('../pages/mentor'));
+const AnalyticsPage = lazy(() => import('../pages/analytics'));
+const RoadmapPage = lazy(() => import('../pages/roadmap'));
+const ProfilePage = lazy(() => import('../pages/profile'));
+const SettingsPage = lazy(() => import('../pages/settings'));
+const PracticePage = lazy(() => import('../pages/practice'));
+const CodingPracticePage = lazy(() => import('../pages/practice/CodingPracticePage'));
+const InterviewPracticePage = lazy(() => import('../pages/practice/InterviewPracticePage'));
+const AptitudeIntroPage = named(() => import('../pages/aptitude'), 'AptitudeIntroPage');
+const AptitudeTestPage = named(() => import('../pages/aptitude'), 'AptitudeTestPage');
+const AptitudeResultPage = named(() => import('../pages/aptitude'), 'AptitudeResultPage');
+const CodingIntroPage = named(() => import('../pages/coding'), 'CodingIntroPage');
+const CodingWorkspacePage = named(() => import('../pages/coding'), 'CodingWorkspacePage');
+const CodingResultPage = named(() => import('../pages/coding'), 'CodingResultPage');
+const InterviewSetupPage = named(() => import('../pages/interview'), 'InterviewSetupPage');
+const InterviewSessionPage = named(() => import('../pages/interview'), 'InterviewSessionPage');
+const InterviewResultPage = named(() => import('../pages/interview'), 'InterviewResultPage');
+const CodingAssessment = lazy(() => import('../pages/coding/CodingAssessment'));
+const InterviewAssessment = lazy(() => import('../pages/interview/InterviewAssessment'));
+const ComponentShowcase = lazy(() => import('../pages/showcase/ComponentShowcase'));
+const SkillGapAnalysisPage = lazy(() => import('../pages/skillGaps'));
+const ReassessmentPage = lazy(() => import('../pages/reassessment'));
+const AssessmentHubPage = lazy(() => import('../pages/assessment'));
+const LiveAptitudeRoundPage = lazy(() => import('../pages/assessment/LiveAptitudeRoundPage'));
+const LiveInterviewRoundPage = lazy(() => import('../pages/assessment/LiveInterviewRoundPage'));
+const NotificationsPage = lazy(() => import('../pages/notifications'));
+const AdminPage = lazy(() => import('../pages/admin'));
+const DemoApp = lazy(() => import('../demo/App'));
+const PageLoader = () => <main className="min-h-screen bg-[#0A0A0F] grid place-items-center text-sm text-[#BDBDD0]" role="status">Loading PlacementOS…</main>;
 
 export const AppRoutes: React.FC = () => {
   return (
-    <Routes>
+    <Suspense fallback={<PageLoader />}><Routes>
       {/* ==========================================
           1. PUBLIC MARKETING & INFORMATIONAL ROUTES
       ========================================== */}
@@ -65,20 +77,25 @@ export const AppRoutes: React.FC = () => {
       </Route>
 
       {/* ==========================================
-          2. AUTHENTICATION ROUTES (Public)
+          2. AUTHENTICATION ROUTES (Public — guests only)
       ========================================== */}
-      <Route element={<AuthLayout />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/auth" element={<Navigate to="/login" replace />} />
+      <Route element={<GuestRoute />}>
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/auth" element={<Navigate to="/login" replace />} />
+        </Route>
       </Route>
+      <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
 
       {/* ==========================================
           3. ONBOARDING
       ========================================== */}
-      <Route path="/onboarding" element={<OnboardingPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/onboarding" element={<OnboardingPage />} />
+      </Route>
 
       {/* ==========================================
           4. PROTECTED APPLICATION ROUTES (/app/*)
@@ -92,9 +109,14 @@ export const AppRoutes: React.FC = () => {
           <Route path="/app/journey" element={<JourneyPage />} />
           <Route path="/app/resume" element={<ResumePage />} />
           <Route path="/app/companies" element={<CompaniesPage />} />
+          <Route path="/app/companies/:companyId/journey" element={<CompanyJourneyPage />} />
 
           {/* Dedicated Diagnostic Assessments Hub */}
           <Route path="/app/assessment" element={<AssessmentHubPage />} />
+          <Route path="/app/company-round/:companyId/:roleId/:roundId" element={<LiveAptitudeRoundPage />} />
+          <Route path="/app/company-interview/:companyId/:roleId/:roundId" element={<LiveInterviewRoundPage />} />
+          <Route path="/app/notifications" element={<NotificationsPage />} />
+          <Route path="/app/admin" element={<AdminPage />} />
 
           {/* Assessment Gateways with Lock Logic */}
           <Route path="/app/aptitude" element={<AptitudeIntroPage />} />
@@ -189,12 +211,16 @@ export const AppRoutes: React.FC = () => {
       <Route path="/coding/workspace" element={<Navigate to="/app/coding/workspace" replace />} />
       <Route path="/interview/session" element={<Navigate to="/app/interview/session" replace />} />
 
+      {/* New Demo Experience */}
+      <Route path="/demo/*" element={<DemoApp />} />
+      <Route path="/demo" element={<DemoApp />} />
+
       {/* Component Showcase */}
       <Route path="/showcase" element={<ComponentShowcase />} />
 
       {/* 404 Fallback */}
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    </Routes></Suspense>
   );
 };
 

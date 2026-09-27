@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { api } from '../services/api';
 
 export interface AuthUser {
   id: string;
@@ -16,7 +17,7 @@ export interface AuthState {
   user: AuthUser | null;
   isLoading: boolean;
   login: (email?: string, password?: string) => Promise<{ success: boolean; error?: string }>;
-  loginWithGoogle: () => Promise<{ success: boolean; error?: string }>;
+  loginWithGoogle: () => void;
   register: (name: string, email: string, password?: string) => Promise<{ success: boolean; error?: string }>;
   forgotPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   resetPassword: (newPass: string) => Promise<{ success: boolean; error?: string }>;
@@ -27,127 +28,84 @@ export interface AuthState {
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
-      isAuthenticated: true,
-      user: {
-        id: 'usr_akilan_2026',
-        name: 'Akilan',
-        email: 'akilan.tech@placement.edu',
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-        targetTier: 'Tier-1 High Frequency',
-        readinessScore: 78,
-        role: 'Candidate',
-      },
+      isAuthenticated: false,
+      user: null,
       isLoading: false,
 
-      login: async (email?: string, _password?: string) => {
+      login: async (email?: string, password?: string) => {
         set({ isLoading: true });
-        await new Promise((resolve) => setTimeout(resolve, 500));
-
-        const userEmail = email || 'akilan.tech@placement.edu';
-        const userName = userEmail.includes('@') ? userEmail.split('@')[0] : 'Akilan';
-        const capitalizedName = userName.charAt(0).toUpperCase() + userName.slice(1);
-
-        set({
-          isAuthenticated: true,
-          isLoading: false,
-          user: {
-            id: 'usr_' + Math.random().toString(36).substring(2, 8),
-            name: capitalizedName,
-            email: userEmail,
-            avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-            targetTier: 'Tier-1 High Frequency',
-            readinessScore: 78,
-            role: 'Candidate',
-          },
-        });
-
-        return { success: true };
+        try {
+          const result = (await api.post<{ user: AuthUser; token: string }>('/api/auth/login', { email, password })).data;
+          localStorage.setItem('placement_os_token', result.token);
+          set({ isAuthenticated: true, isLoading: false, user: result.user });
+          const userStore = (await import('./userStore')).useUserStore.getState();
+          userStore.syncFromAuth(result.user);
+          userStore.fetchProfileFromBackend();   // ← pull full profile from DB
+          return { success: true };
+        } catch (error) {
+          set({ isLoading: false });
+          return { success: false, error: error instanceof Error ? error.message : 'Unable to sign in.' };
+        }
       },
 
-      loginWithGoogle: async () => {
-        set({ isLoading: true });
-        await new Promise((resolve) => setTimeout(resolve, 600));
-
-        set({
-          isAuthenticated: true,
-          isLoading: false,
-          user: {
-            id: 'usr_google_akilan',
-            name: 'Akilan',
-            email: 'akilan.tech@placement.edu',
-            avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-            targetTier: 'Tier-1 High Frequency',
-            readinessScore: 78,
-            role: 'Candidate',
-          },
-        });
-
-        return { success: true };
+      loginWithGoogle: () => {
+        const apiBase = import.meta.env.VITE_API_URL ?? '';
+        window.location.assign(`${apiBase}/api/auth/google`);
       },
 
-      register: async (name: string, email: string, _pass?: string) => {
+      register: async (name: string, email: string, password?: string) => {
         set({ isLoading: true });
-        await new Promise((resolve) => setTimeout(resolve, 600));
-
-        if (!name.trim()) {
+        try {
+          const result = (await api.post<{ user: AuthUser; token: string }>('/api/auth/register', { name, email, password })).data;
+          localStorage.setItem('placement_os_token', result.token);
+          set({ isAuthenticated: true, isLoading: false, user: result.user });
+          const userStore = (await import('./userStore')).useUserStore.getState();
+          userStore.syncFromAuth(result.user);
+          userStore.fetchProfileFromBackend();   // ← pull fresh profile from DB
+          return { success: true };
+        } catch (error) {
           set({ isLoading: false });
-          return { success: false, error: 'Name cannot be empty.' };
+          return { success: false, error: error instanceof Error ? error.message : 'Unable to create account.' };
         }
-
-        if (!email || !email.includes('@')) {
-          set({ isLoading: false });
-          return { success: false, error: 'Please provide a valid email.' };
-        }
-
-        set({
-          isAuthenticated: true,
-          isLoading: false,
-          user: {
-            id: 'usr_' + Math.random().toString(36).substring(2, 8),
-            name: name.trim(),
-            email: email.trim(),
-            avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-            targetTier: 'Tier-1 High Frequency',
-            readinessScore: 75,
-            role: 'Candidate',
-          },
-        });
-
-        return { success: true };
       },
 
       forgotPassword: async (email: string) => {
         set({ isLoading: true });
-        await new Promise((resolve) => setTimeout(resolve, 500));
-
-        if (!email || !email.includes('@')) {
+        try {
+          await api.post('/api/auth/forgot-password', { email });
           set({ isLoading: false });
-          return { success: false, error: 'Please provide a valid registered email.' };
+          return { success: true };
+        } catch (error) {
+          set({ isLoading: false });
+          return { success: false, error: error instanceof Error ? error.message : 'Unable to send reset link.' };
         }
-
-        set({ isLoading: false });
-        return { success: true };
       },
 
       resetPassword: async (newPass: string) => {
         set({ isLoading: true });
-        await new Promise((resolve) => setTimeout(resolve, 500));
-
-        if (newPass.length < 6) {
+        if (newPass.length < 8) {
           set({ isLoading: false });
-          return { success: false, error: 'Password must contain at least 6 characters.' };
+          return { success: false, error: 'Password must contain at least 8 characters.' };
         }
-
-        set({ isLoading: false });
-        return { success: true };
+        const token = new URLSearchParams(window.location.search).get('token');
+        if (!token) {
+          set({ isLoading: false });
+          return { success: false, error: 'This reset link is missing its token.' };
+        }
+        try {
+          await api.post('/api/auth/reset-password', { token, password: newPass });
+          set({ isLoading: false });
+          return { success: true };
+        } catch (error) {
+          set({ isLoading: false });
+          return { success: false, error: error instanceof Error ? error.message : 'Unable to reset password.' };
+        }
       },
 
       logout: () => {
-        set({
-          isAuthenticated: false,
-          user: null,
-          isLoading: false,
-        });
+        localStorage.removeItem('placement_os_token');
+        set({ isAuthenticated: false, user: null, isLoading: false });
+        import('./userStore').then((m) => m.useUserStore.getState().resetProfile());
       },
 
       setUser: (user) => {

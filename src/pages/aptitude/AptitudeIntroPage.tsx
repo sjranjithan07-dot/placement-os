@@ -22,9 +22,11 @@ import {
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import { useAuthStore } from '../../store/authStore';
 
 export const AptitudeIntroPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuthStore();
 
   const sections = [
     {
@@ -253,7 +255,7 @@ export const AptitudeIntroPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
             <span className="text-xs text-[#8E8EA0]">
-              Candidate Cockpit: <strong className="text-white">Akilan</strong> • System ready
+              Candidate Cockpit: <strong className="text-white">{user?.name || 'Candidate'}</strong> • System ready
             </span>
           </div>
 

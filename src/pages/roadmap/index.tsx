@@ -24,7 +24,7 @@ import { useUserStore } from '../../store/userStore';
 
 export const RoadmapPage: React.FC = () => {
   const navigate = useNavigate();
-  const { targetRole } = useUserStore();
+  const { targetRole, profile } = useUserStore();
   const [selectedDuration, setSelectedDuration] = useState<7 | 14 | 30>(7);
   const [planDays, setPlanDays] = useState<Record<number, DailyPlanItem[]>>({});
 
@@ -74,6 +74,12 @@ export const RoadmapPage: React.FC = () => {
 
   const progressPercent = Math.round((currentPlan.completedDays / currentPlan.totalDays) * 100);
 
+  const hasData =
+    profile.scores.readiness > 0 ||
+    profile.scores.aptitudeScore > 0 ||
+    profile.scores.codingScore > 0 ||
+    profile.scores.interviewScore > 0;
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto font-sans selection:bg-primary-500/30 selection:text-white pb-12">
       {/* Header Banner */}
@@ -85,9 +91,11 @@ export const RoadmapPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-2xl font-bold text-white tracking-tight">Personalized Placement Roadmap</h1>
-              <Badge variant="ai" size="sm">
-                Tailored for {targetRole || 'Full Stack Developer'}
-              </Badge>
+              {hasData && (
+                <Badge variant="ai" size="sm">
+                  Tailored for {targetRole || 'Full Stack Developer'}
+                </Badge>
+              )}
             </div>
             <p className="text-xs text-[#8E8EA0] mt-1">
               Curated daily preparation plan dynamically generated based on your verified skill gaps and target company benchmarks.
@@ -96,23 +104,43 @@ export const RoadmapPage: React.FC = () => {
         </div>
 
         {/* Duration Tabs: 7 DAYS, 14 DAYS, 30 DAYS */}
-        <div className="flex items-center p-1 rounded-xl bg-[#14141E] border border-[#262638]">
-          {([7, 14, 30] as const).map((duration) => (
-            <button
-              key={duration}
-              onClick={() => setSelectedDuration(duration)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                selectedDuration === duration
-                  ? 'bg-primary-600 text-white shadow-glow-primary'
-                  : 'text-[#8E8EA0] hover:text-white'
-              }`}
-            >
-              {duration} DAYS
-            </button>
-          ))}
-        </div>
+        {hasData && (
+          <div className="flex items-center p-1 rounded-xl bg-[#14141E] border border-[#262638]">
+            {([7, 14, 30] as const).map((duration) => (
+              <button
+                key={duration}
+                onClick={() => setSelectedDuration(duration)}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                  selectedDuration === duration
+                    ? 'bg-primary-600 text-white shadow-glow-primary'
+                    : 'text-[#8E8EA0] hover:text-white'
+                }`}
+              >
+                {duration} DAYS
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
+      {/* Empty State */}
+      {!hasData ? (
+        <div className="py-20 flex flex-col items-center justify-center text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-primary-500/10 border border-primary-500/20 flex items-center justify-center mx-auto">
+            <Compass className="w-8 h-8 text-primary-400" />
+          </div>
+          <h2 className="text-lg font-bold text-white">Your Roadmap is Waiting</h2>
+          <p className="text-sm text-[#8E8EA0] max-w-md leading-relaxed">
+            Take a diagnostic assessment first. We'll generate a personalized day-by-day plan based on your exact skill gaps.
+          </p>
+          <Link to="/app/assessment">
+            <Button variant="primary" size="md" leftIcon={<Target className="w-4 h-4" />}>
+              Take Assessment
+            </Button>
+          </Link>
+        </div>
+      ) : (
+        <>
       {/* Plan Summary Bar */}
       <Card variant="default" className="p-5 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="space-y-1 text-center md:text-left">
@@ -155,6 +183,8 @@ export const RoadmapPage: React.FC = () => {
           ))}
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };

@@ -1,0 +1,291 @@
+{
+  "schemaVersion": "presentation-finalization.v1",
+  "finalSha256": "87629c2d51ab414de094ea7b0e85974df78b038e29634cbf79457cb94af29414",
+  "byteCount": 65726,
+  "packageIntegrity": {
+    "chart_count": 0,
+    "claim_boundary": "Structural package checks only; no slide text, notes, formulas, chart values, or native PowerPoint execution were inspected.",
+    "finding_count": 0,
+    "findings": [],
+    "notes_parts_skipped": 11,
+    "relationship_part_count": 27,
+    "slide_count": 11,
+    "status": "pass",
+    "exitCode": 0,
+    "findingCount": 0,
+    "warnings": []
+  },
+  "presentationLayout": {
+    "finding_count": 0,
+    "findings": [],
+    "font_policy": {
+      "checked_text_script_count": 176,
+      "native_font_rendering_verified": false,
+      "observed_font_families": [
+        "Aptos"
+      ],
+      "observed_font_use_counts": {
+        "Aptos": 176
+      },
+      "passed": true,
+      "performed": true
+    },
+    "slide_count": 11,
+    "slide_size_in": [
+      13.3333,
+      7.5
+    ],
+    "warning_count": 20,
+    "warnings": [
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "7",
+        "overlap_height_in": 0.2604,
+        "overlap_width_in": 2.6042,
+        "right_object_id": "10",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "7",
+        "overlap_height_in": 0.2604,
+        "overlap_width_in": 2.6042,
+        "right_object_id": "13",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "7",
+        "overlap_height_in": 0.2604,
+        "overlap_width_in": 2.6042,
+        "right_object_id": "16",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "7",
+        "overlap_height_in": 0.2604,
+        "overlap_width_in": 2.6042,
+        "right_object_id": "19",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "8",
+        "overlap_height_in": 0.4375,
+        "overlap_width_in": 7.2917,
+        "right_object_id": "11",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "8",
+        "overlap_height_in": 0.4375,
+        "overlap_width_in": 7.2917,
+        "right_object_id": "14",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "8",
+        "overlap_height_in": 0.4375,
+        "overlap_width_in": 7.2917,
+        "right_object_id": "17",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "8",
+        "overlap_height_in": 0.4375,
+        "overlap_width_in": 7.2917,
+        "right_object_id": "20",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "10",
+        "overlap_height_in": 0.2604,
+        "overlap_width_in": 2.6042,
+        "right_object_id": "13",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "10",
+        "overlap_height_in": 0.2604,
+        "overlap_width_in": 2.6042,
+        "right_object_id": "16",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "10",
+        "overlap_height_in": 0.2604,
+        "overlap_width_in": 2.6042,
+        "right_object_id": "19",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "11",
+        "overlap_height_in": 0.4375,
+        "overlap_width_in": 7.2917,
+        "right_object_id": "14",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "11",
+        "overlap_height_in": 0.4375,
+        "overlap_width_in": 7.2917,
+        "right_object_id": "17",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "11",
+        "overlap_height_in": 0.4375,
+        "overlap_width_in": 7.2917,
+        "right_object_id": "20",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "13",
+        "overlap_height_in": 0.2604,
+        "overlap_width_in": 2.6042,
+        "right_object_id": "16",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "13",
+        "overlap_height_in": 0.2604,
+        "overlap_width_in": 2.6042,
+        "right_object_id": "19",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "14",
+        "overlap_height_in": 0.4375,
+        "overlap_width_in": 7.2917,
+        "right_object_id": "17",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "14",
+        "overlap_height_in": 0.4375,
+        "overlap_width_in": 7.2917,
+        "right_object_id": "20",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "16",
+        "overlap_height_in": 0.2604,
+        "overlap_width_in": 2.6042,
+        "right_object_id": "19",
+        "slide": 8
+      },
+      {
+        "kind": "substantial_text_frame_overlap",
+        "left_object_id": "17",
+        "overlap_height_in": 0.4375,
+        "overlap_width_in": 7.2917,
+        "right_object_id": "20",
+        "slide": 8
+      }
+    ],
+    "exitCode": 0,
+    "findingCount": 0,
+    "fontPolicy": {
+      "checked_text_script_count": 176,
+      "native_font_rendering_verified": false,
+      "observed_font_families": [
+        "Aptos"
+      ],
+      "observed_font_use_counts": {
+        "Aptos": 176
+      },
+      "passed": true,
+      "performed": true
+    }
+  },
+  "fontSelection": {
+    "basis": "design",
+    "approvedFamilies": [
+      "Aptos"
+    ],
+    "scriptFonts": {},
+    "referenceSha256": null,
+    "referenceFontsVerifiedInEncodedText": false,
+    "checked_text_script_count": 176,
+    "native_font_rendering_verified": false,
+    "observed_font_families": [
+      "Aptos"
+    ],
+    "observed_font_use_counts": {
+      "Aptos": 176
+    },
+    "passed": true,
+    "performed": true
+  },
+  "firstPartyImport": {
+    "performed": true,
+    "passed": true,
+    "slideCount": 11,
+    "sha256": "87629c2d51ab414de094ea7b0e85974df78b038e29634cbf79457cb94af29414",
+    "runtimeNodeModules": "C:\\Users\\Ranjithan\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\node\\node_modules",
+    "nodeExecutable": "C:\\Users\\Ranjithan\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\node\\bin\\node.exe"
+  },
+  "nativeTableArithmetic": {
+    "performed": true,
+    "checked_column_count": 0,
+    "checks": [],
+    "claim_boundary": "Displayed-value arithmetic with rounding tolerance; not source-data verification.",
+    "eligible_table_count": 0,
+    "finding_count": 0,
+    "findings": [],
+    "native_table_count": 0,
+    "passed": true,
+    "schema_version": "presentation-native-table-arithmetic.v1",
+    "skipped_tables": [],
+    "slide_count": 11,
+    "warning_count": 0,
+    "warnings": []
+  },
+  "nativeChartTitles": {
+    "performed": true,
+    "checks": [],
+    "finding_count": 0,
+    "findings": [],
+    "native_chart_count": 0,
+    "native_powerpoint_verified": false,
+    "passed": true,
+    "presentation_sha256": "87629c2d51ab414de094ea7b0e85974df78b038e29634cbf79457cb94af29414",
+    "schema_version": "presentation-native-chart-titles.v1",
+    "slide_count": 11,
+    "source_text_emitted": false,
+    "unresolved_linked_title_count": 0
+  },
+  "sourceDerivedPolicyFlags": [
+    "--expected-slide-size-emu",
+    "12192000,6858000",
+    "--validate-bullet-geometry",
+    "--validate-heading-fit",
+    "--cover-role",
+    "none",
+    "--approved-font-family",
+    "Aptos"
+  ],
+  "nativeChartValidation": {
+    "detectedOwnerSlides": [],
+    "detectedChartCount": 0,
+    "targetApplication": null,
+    "sourceChartOwnersExplicitlyDeclared": false,
+    "validatorRan": false,
+    "passed": true
+  }
+}

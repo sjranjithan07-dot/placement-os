@@ -1,0 +1,9 @@
+﻿python : C:\Users\Ranjithan\AppData\Local\Programs\Python\Python313\python.exe: 
+No module named pytest
+At line:1 char:55
++ ... \Desktop\placementos'; python -m pytest backend/tests -q 2>&1 | Out-F ...
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (C:\Users\Ranjit...le named pytest: 
+   String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

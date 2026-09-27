@@ -1,0 +1,45 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from .core.config import settings
+from .database import init_db
+from .routers import admin, ai_interview, auth, coding_engine, companies, dashboard, journeys, local_ai, notifications, practice, questions, resume, payments, vision
+from .services.rate_limit import enforce_request_limit
+
+@asynccontextmanager
+async def lifespan(_:FastAPI):
+    init_db()
+    yield
+
+app=FastAPI(title='PlacementAI API',version='0.1.0',description='Evidence-aware, adaptive company-specific placement readiness API.',lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(settings.allowed_origins),
+    allow_credentials=True,
+    allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allow_headers=['Authorization', 'Content-Type'],
+)
+
+@app.middleware('http')
+async def api_rate_limit(request: Request, call_next):
+    if request.url.path.startswith('/api/') and request.url.path != '/api/health' and request.method != 'OPTIONS':
+        client = request.client.host if request.client else 'unknown'
+        try:
+            enforce_request_limit(client)
+        except HTTPException as error:
+            return JSONResponse({'data': {'error': {'message': error.detail}}, 'status': error.status_code}, status_code=error.status_code)
+    return await call_next(request)
+app.include_router(auth.router); app.include_router(auth.profile_router); app.include_router(companies.router); app.include_router(journeys.router); app.include_router(resume.router); app.include_router(practice.router)
+app.include_router(dashboard.router)
+app.include_router(local_ai.router)
+app.include_router(ai_interview.router)
+app.include_router(notifications.router)
+app.include_router(admin.router)
+app.include_router(questions.router)
+app.include_router(coding_engine.router)
+app.include_router(payments.payments_router)
+app.include_router(vision.router)
+
+@app.get('/api/health',tags=['system'])
+def health(): return {'data':{'service':'placementai-fastapi','status':'ok'},'status':200}

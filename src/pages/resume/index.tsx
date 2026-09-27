@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   FileText,
   Upload,
@@ -19,8 +19,10 @@ import ProgressBar from '../../components/ui/ProgressBar';
 import Modal from '../../components/ui/Modal';
 import { MOCK_RESUME_ANALYSIS, MOCK_RESUME_METRICS } from '../../data/resume';
 import { ResumeMetric } from '../../types/resume';
+import api from '../../services/api';
 
 export const ResumePage: React.FC = () => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [analysis] = useState(MOCK_RESUME_ANALYSIS);
   const [atsScore, setAtsScore] = useState(analysis.overallScore);
   const [isScanning, setIsScanning] = useState(false);
@@ -28,6 +30,8 @@ export const ResumePage: React.FC = () => {
   const [addedKeywords, setAddedKeywords] = useState<string[]>([]);
   const [metrics, setMetrics] = useState<ResumeMetric[]>(MOCK_RESUME_METRICS);
   const [appliedFixes, setAppliedFixes] = useState<Record<string, boolean>>({});
+  const [uploadStatus, setUploadStatus] = useState('');
+  const [localAnalysis, setLocalAnalysis] = useState('');
 
   const missingKeywords = analysis.keywords.missingKeywords.filter((k) => !addedKeywords.includes(k));
   const foundKeywords = [...analysis.keywords.foundKeywords, ...addedKeywords];
@@ -37,6 +41,34 @@ export const ResumePage: React.FC = () => {
     setTimeout(() => {
       setIsScanning(false);
     }, 1200);
+  };
+
+  const handleResumeUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.type !== 'application/pdf' && file.type !== 'text/plain') {
+      setUploadStatus('Please choose a PDF or plain-text resume.');
+      return;
+    }
+    setIsScanning(true);
+    setUploadStatus('Uploading and extracting your resume...');
+    setLocalAnalysis('');
+    try {
+      const form = new FormData(); form.append('file', file);
+      const token = localStorage.getItem('placement_os_token');
+      const response = await fetch('/api/resumes/upload', { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload?.detail || 'Resume upload failed.');
+      setUploadStatus(`${payload.data.filename} uploaded. Running Groq cloud analysis...`);
+      const result = await api.post<{ analysis: string }>('/api/resumes/ai-analysis');
+      setLocalAnalysis(result.data.analysis);
+      setUploadStatus('Resume analysis is ready. Your resume can now unlock company Round 1.');
+    } catch (error) {
+      setUploadStatus(error instanceof Error ? error.message : 'Unable to analyze the resume.');
+    } finally {
+      setIsScanning(false);
+      event.target.value = '';
+    }
   };
 
   const handleAddKeyword = (kw: string) => {
@@ -75,7 +107,7 @@ export const ResumePage: React.FC = () => {
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-2xl font-bold text-white tracking-tight">ATS Resume Analyzer</h1>
               <Badge variant="ai" size="sm" dot>
-                Gemini ATS Engine v3.4
+                Groq ATS Engine
               </Badge>
               <Badge variant="primary" size="sm">
                 Target: {analysis.targetRole}
@@ -104,13 +136,17 @@ export const ResumePage: React.FC = () => {
           <Button
             variant="primary"
             size="sm"
-            onClick={() => handleSimulateScan()}
+            onClick={() => fileInputRef.current?.click()}
             leftIcon={<Upload className="w-4 h-4" />}
           >
             Upload New Version
           </Button>
+          <input ref={fileInputRef} type="file" accept="application/pdf,text/plain" className="hidden" onChange={handleResumeUpload} />
         </div>
       </div>
+
+      {uploadStatus && <div className="rounded-xl border border-primary-500/30 bg-primary-500/10 px-4 py-3 text-sm text-primary-100">{uploadStatus}</div>}
+      {localAnalysis && <div className="rounded-2xl border border-[#292936] bg-[#0F0F14] p-5"><div className="mb-2 flex items-center gap-2 text-sm font-semibold text-white"><Sparkles className="h-4 w-4 text-primary-400" /> Groq cloud resume coaching</div><p className="whitespace-pre-wrap text-sm leading-6 text-[#C4C4D0]">{localAnalysis}</p></div>}
 
       {/* Hero Score & Quick Metrics Overview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

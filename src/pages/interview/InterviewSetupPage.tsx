@@ -379,7 +379,7 @@ export const InterviewSetupPage: React.FC = () => {
               Device Check
             </Button>
 
-            <Link to="/app/interview/session">
+            <Link to="/app/company-interview/google/swe/technical">
               <Button
                 variant="primary"
                 size="sm"
@@ -417,7 +417,7 @@ export const InterviewSetupPage: React.FC = () => {
                 size="sm"
                 onClick={() => {
                   setIsDeviceCheckOpen(false);
-                  navigate('/app/interview/session');
+                  navigate('/app/company-interview/google/swe/technical');
                 }}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               >

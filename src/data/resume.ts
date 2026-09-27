@@ -84,7 +84,7 @@ export const MOCK_RESUME_SUGGESTIONS: AISuggestion[] = [
 export const MOCK_RESUME_ANALYSIS: ResumeATSAnalysis = {
   overallScore: 86,
   thresholdScore: 80,
-  fileName: 'Akilan_Resume_SDE_2026.pdf',
+  fileName: 'Resume_SDE.pdf',
   targetRole: 'Software Engineer',
   lastScannedText: 'Last scanned 12 mins ago',
   parserCompatibilityRate: 98.4,

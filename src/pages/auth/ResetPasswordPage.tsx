@@ -20,8 +20,8 @@ export const ResetPasswordPage: React.FC = () => {
     e.preventDefault();
     setErrorMsg('');
 
-    if (newPassword.length < 6) {
-      setErrorMsg('Password must be at least 6 characters long.');
+    if (newPassword.length < 8) {
+      setErrorMsg('Password must be at least 8 characters long.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -50,7 +50,7 @@ export const ResetPasswordPage: React.FC = () => {
     >
       <div className="text-center space-y-1">
         <h2 className="text-xl font-bold tracking-tight text-white">Choose New Password</h2>
-        <p className="text-xs text-[#8E8EA0]">Must contain at least 6 alphanumeric characters</p>
+        <p className="text-xs text-[#8E8EA0]">Must contain at least 8 characters</p>
       </div>
 
       {/* Error Alert State */}
@@ -102,7 +102,7 @@ export const ResetPasswordPage: React.FC = () => {
                 value={newPassword}
                 disabled={isLoading}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder="At least 8 characters"
                 className="os-input pl-9 pr-10"
                 required
               />

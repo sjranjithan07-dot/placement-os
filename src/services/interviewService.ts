@@ -13,7 +13,9 @@ export interface MockEvaluationResult {
 
 export class InterviewService {
   async evaluateTextAnswer(questionId: string, answerText: string): Promise<MockEvaluationResult> {
-    const wordCount = answerText.trim().split(/\s+/).length;
+    const { api } = await import('./api');
+    return (await api.post<MockEvaluationResult>('/api/interviews/evaluate', { questionId, answerText })).data;
+    /* const wordCount = answerText.trim().split(/\s+/).length;
     const hasNumbers = /\d+/.test(answerText);
     const hasStarMarkers = /situation|task|action|result|because|improved|built|achieved/i.test(answerText);
 
@@ -45,7 +47,7 @@ export class InterviewService {
         { label: 'Quantifiable Proof', status: hasNumbers ? 'good' : 'needs_improvement', note: hasNumbers ? 'Metrics cited in answer' : 'No percentages or latency numbers included' },
       ],
       suggestedAnswerSnippet: 'In my distributed URL shortener project, when the read traffic surged 4x during a campus launch (Situation), our single PostgreSQL instance hit 94% CPU utilization (Task). I implemented a Redis cache with a LRU eviction policy and read replicas (Action). This reduced median read latency from 240ms to 18ms and kept DB load under 35% (Result).',
-    });
+    }); */
   }
 }
 
