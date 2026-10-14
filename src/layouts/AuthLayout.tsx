@@ -25,9 +25,21 @@ export const AuthLayout: React.FC = () => {
 
       {/* ── OUTSIDE TOP BRAND NAVBAR ── */}
       <header className="w-full max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between z-10 shrink-0">
-        <Link to="/" className="flex items-center group">
-          <PlacementOSBrandLogo showSubtitle={true} />
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            to="/"
+            onClick={(e) => {
+              if (window.location.pathname.includes('/login')) {
+                e.preventDefault();
+                window.dispatchEvent(new CustomEvent('open-admin-key-modal'));
+              }
+            }}
+            className="flex items-center group cursor-pointer"
+            title="PlacementOS (Click to access Admin Portal)"
+          >
+            <PlacementOSBrandLogo showSubtitle={true} />
+          </Link>
+        </div>
         <div className="flex items-center gap-3">
           {/* Light / Dark Mode Toggle */}
           <CapgeminiThemeToggle />
