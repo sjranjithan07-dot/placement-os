@@ -72,11 +72,11 @@ export const AptitudeIntroPage: React.FC = () => {
       {/* Top Breadcrumb / Back Link */}
       <div className="flex items-center justify-between">
         <Link
-          to="/app/journey"
+          to="/app/assessment"
           className="inline-flex items-center gap-2 text-xs font-medium text-[#8E8EA0] hover:text-white transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to Placement Journey</span>
+          <span>Back to Assessment Center</span>
         </Link>
 
         <Badge variant="ai" size="sm" icon={<Sparkles className="w-3 h-3 text-primary-300" />}>

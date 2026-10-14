@@ -7,8 +7,7 @@ class LoginIn(BaseModel): email: str = Field(pattern=r'^\S+@\S+\.\S+$'); passwor
 class ForgotPasswordIn(BaseModel): email: str = Field(pattern=r'^\S+@\S+\.\S+$')
 class ResetPasswordIn(BaseModel): token: str = Field(min_length=32, max_length=256); password: str = Field(min_length=8, max_length=128)
 class AuthOut(BaseModel): user: dict; token: str
-class ProfileUpdate(BaseModel): name: str | None = Field(None, max_length=100); college: str | None = Field(None, max_length=150); degree: str | None = Field(None, max_length=150); branch: str | None = Field(None, max_length=100); graduationYear: str | None = Field(None, max_length=4); cgpa: str | None = Field(None, max_length=10); targetRole: str | None = Field(None, max_length=100); targetCompanies: list[str] | None = None; plan: str | None = None
-class VerifyPaymentIn(BaseModel): amount: float; status: str
+class ProfileUpdate(BaseModel): name: str | None = Field(None, max_length=100); college: str | None = Field(None, max_length=150); degree: str | None = Field(None, max_length=150); branch: str | None = Field(None, max_length=100); graduationYear: str | None = Field(None, max_length=4); cgpa: str | None = Field(None, max_length=10); targetRole: str | None = Field(None, max_length=100); targetCompanies: list[str] | None = None; plan: str | None = None; onboarding_completed: bool | None = None; github: str | None = None; leetcode: str | None = None; linkedin: str | None = None; codeforces: str | None = None
 class StartJourneyIn(BaseModel): company_id: str; role_id: str
 class AssessmentSubmitIn(BaseModel): company_id: str; role_id: str; round_id: str; score: float = Field(ge=0, le=100); topic_scores: dict[str, float] = {}; time_seconds: int = Field(ge=0, default=0)
 class QuestionSetIn(BaseModel): company_id: str; role_id: str; round_id: str; count: int = Field(default=5, ge=1, le=20)

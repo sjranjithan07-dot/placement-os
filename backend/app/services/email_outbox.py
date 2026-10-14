@@ -10,7 +10,11 @@ from ..database import connection
 
 def queue_email(user_id: str, email_type: str, subject: str, body: str, scheduled_for: str) -> None:
     with connection() as db:
-        db.execute('INSERT INTO email_outbox VALUES (?,?,?,?,?,?,?,?,?)', (str(uuid4()), user_id, email_type, subject, body, scheduled_for, None, 'PENDING', datetime.now(UTC).isoformat()))
+        db.execute(
+            '''INSERT INTO email_outbox (id, user_id, email_type, subject, body, scheduled_for, sent_at, status, created_at, read_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)''',
+            (str(uuid4()), user_id, email_type, subject, body, scheduled_for, None, 'PENDING', datetime.now(UTC).isoformat())
+        )
 
 
 def deliver_due() -> dict:

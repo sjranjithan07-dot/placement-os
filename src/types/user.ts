@@ -76,4 +76,9 @@ export interface UserProfile {
   streakDays: number;
   lastActive: string;
   readiness?: number;
+  onboarding_completed?: boolean;
+  github?: string;
+  leetcode?: string;
+  linkedin?: string;
+  codeforces?: string;
 }

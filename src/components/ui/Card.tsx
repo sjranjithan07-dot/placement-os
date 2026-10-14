@@ -10,10 +10,10 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
 
 const getVariantClass = (variant: CardVariant) => {
   return {
-    default:     'bg-white border-slate-200 shadow-sm',
-    interactive: 'bg-white border-slate-200 hover:bg-slate-50 hover:border-indigo-300 hover:shadow-md cursor-pointer transition-all duration-200 active:scale-[0.995]',
-    ai:          'bg-gradient-to-b from-indigo-50 to-white border-indigo-200',
-    subtle:      'bg-slate-50 border-slate-200',
+    default:     'bg-white/95 dark:bg-[#0B1528]/85 border-slate-200/90 dark:border-white/10 backdrop-blur-md shadow-sm dark:shadow-xl text-slate-900 dark:text-white',
+    interactive: 'bg-white/95 dark:bg-[#0B1528]/85 border-slate-200/90 dark:border-white/10 backdrop-blur-md hover:bg-slate-50 dark:hover:bg-[#101E38] hover:border-[#0070AD]/40 dark:hover:border-[#00C2FF]/40 hover:shadow-md dark:hover:shadow-[0_8px_30px_rgba(0,194,255,0.15)] cursor-pointer transition-all duration-300 active:scale-[0.995] text-slate-900 dark:text-white',
+    ai:          'bg-gradient-to-b from-sky-50/80 via-white to-sky-50/40 dark:from-[#0070AD]/25 dark:via-[#071326]/90 dark:to-[#0B1528]/90 border-sky-200 dark:border-[#00C2FF]/30 shadow-md dark:shadow-[0_8px_30px_rgba(0,194,255,0.18)] text-slate-900 dark:text-white',
+    subtle:      'bg-slate-50/90 dark:bg-[#070D18]/80 border-slate-200/80 dark:border-white/[0.06] text-slate-600 dark:text-[#94A3B8]',
   }[variant];
 };
 

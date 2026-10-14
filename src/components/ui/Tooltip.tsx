@@ -5,6 +5,7 @@ export interface TooltipProps {
   children: React.ReactNode;
   position?: 'top' | 'bottom' | 'left' | 'right';
   className?: string;
+  wrapperClassName?: string;
 }
 
 export const Tooltip: React.FC<TooltipProps> = ({
@@ -12,6 +13,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   children,
   position = 'top',
   className = '',
+  wrapperClassName = 'relative inline-flex',
 }) => {
   const [isVisible, setIsVisible] = useState(false);
 
@@ -24,7 +26,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
 
   return (
     <div
-      className="relative inline-flex"
+      className={wrapperClassName}
       onMouseEnter={() => setIsVisible(true)}
       onMouseLeave={() => setIsVisible(false)}
       onFocus={() => setIsVisible(true)}

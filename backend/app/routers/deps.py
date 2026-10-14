@@ -1,5 +1,6 @@
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from ..core.config import settings
 from ..database import connection
 from ..core.security import decode_token
 
@@ -13,4 +14,6 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
     if not row: raise HTTPException(401, 'Session user no longer exists')
     if settings_row and settings_row['suspended']:
         raise HTTPException(403, 'This account has been suspended. Contact support if you think this is a mistake.')
-    return dict(row)
+    data = dict(row)
+    data['role'] = 'admin' if str(data.get('email', '')).lower() in settings.admin_emails else 'student'
+    return data

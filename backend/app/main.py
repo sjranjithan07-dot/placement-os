@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from .core.config import settings
 from .database import init_db
-from .routers import admin, ai_interview, auth, coding_engine, companies, dashboard, journeys, local_ai, notifications, practice, questions, resume, payments, vision
+from .routers import admin, ai_interview, auth, coding_engine, companies, dashboard, journeys, local_ai, notifications, practice, questions, resume, suggestions, vision
 from .services.rate_limit import enforce_request_limit
 
 @asynccontextmanager
@@ -35,10 +35,10 @@ app.include_router(dashboard.router)
 app.include_router(local_ai.router)
 app.include_router(ai_interview.router)
 app.include_router(notifications.router)
+app.include_router(suggestions.router)
 app.include_router(admin.router)
 app.include_router(questions.router)
 app.include_router(coding_engine.router)
-app.include_router(payments.payments_router)
 app.include_router(vision.router)
 
 @app.get('/api/health',tags=['system'])

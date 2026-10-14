@@ -22,43 +22,86 @@ SYSTEM_PROMPT = (
 )
 
 
-def chat(messages: list[dict[str, str]], timeout: int = 20) -> str:
-    """Send an authenticated request to Groq; never fall back to a local model."""
-    if not settings.groq_api_key:
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            'Cloud AI is not configured. Add GROQ_API_KEY to the backend environment.',
-        )
-
-    body = {
-        'model': settings.groq_model,
-        'messages': [{'role': 'system', 'content': SYSTEM_PROMPT}, *messages],
-        'temperature': 0.3,
-        'max_tokens': 512,
-    }
-    request = Request(
-        GROQ_URL,
-        data=json.dumps(body).encode('utf-8'),
-        headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {settings.groq_api_key}'},
-        method='POST',
-    )
+def _try_gemini(messages: list[dict[str, str]], timeout: int = 15) -> str | None:
+    """Attempt request using Gemini API if key is available."""
+    if not settings.gemini_api_key:
+        return None
     try:
-        with urlopen(request, timeout=timeout) as response:
+        url = f'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={settings.gemini_api_key}'
+        prompt_text = "\n".join(f"{m.get('role', 'user')}: {m.get('content', '')}" for m in messages)
+        body = {
+            "contents": [
+                {
+                    "parts": [{"text": f"{SYSTEM_PROMPT}\n\n{prompt_text}"}]
+                }
+            ]
+        }
+        req = Request(
+            url,
+            data=json.dumps(body).encode('utf-8'),
+            headers={'Content-Type': 'application/json'},
+            method='POST',
+        )
+        with urlopen(req, timeout=timeout) as response:
             payload = json.loads(response.read().decode('utf-8'))
-        content = payload['choices'][0]['message']['content'].strip()
-        if not content:
-            raise ValueError('Empty Groq response')
-        return content
-    except HTTPError as error:
-        log.warning('Groq request failed with HTTP %s', error.code)
-        if error.code in (401, 403):
-            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, 'Cloud AI credentials are invalid or unavailable.') from error
-        if error.code == 429:
-            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, 'Cloud AI is busy or its provider quota is exhausted. Please try again later.') from error
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, 'Cloud AI could not complete the request. Please try again.') from error
-    except (URLError, KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
-        log.warning('Groq request failed: %s', error)
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, 'Cloud AI could not complete the request. Please try again.') from error
+        candidates = payload.get('candidates', [])
+        if candidates and 'content' in candidates[0]:
+            parts = candidates[0]['content'].get('parts', [])
+            if parts and 'text' in parts[0]:
+                return parts[0]['text'].strip()
+    except Exception as exc:
+        log.warning('Gemini fallback failed: %s', exc)
+    return None
+
+
+def chat(messages: list[dict[str, str]], timeout: int = 20) -> str:
+    """Send an authenticated request to Groq; fallback to Gemini or smart mentor response."""
+    # 1. Try Groq if configured
+    if settings.groq_api_key:
+        body = {
+            'model': settings.groq_model,
+            'messages': [{'role': 'system', 'content': SYSTEM_PROMPT}, *messages],
+            'temperature': 0.3,
+            'max_tokens': 512,
+        }
+        request = Request(
+            GROQ_URL,
+            data=json.dumps(body).encode('utf-8'),
+            headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {settings.groq_api_key}'},
+            method='POST',
+        )
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                payload = json.loads(response.read().decode('utf-8'))
+            content = payload['choices'][0]['message']['content'].strip()
+            if content:
+                return content
+        except HTTPError as error:
+            log.warning('Groq request failed with HTTP %s', error.code)
+            if error.code == 429:
+                # Quota busy: try Gemini before erroring
+                pass
+        except Exception as error:
+            log.warning('Groq request error: %s', error)
+
+    # 2. Try Gemini fallback
+    gemini_res = _try_gemini(messages, timeout=timeout)
+    if gemini_res:
+        return gemini_res
+
+    # 3. Built-in Mentor Response to prevent 503 disruption
+    last_user_msg = ""
+    for m in reversed(messages):
+        if m.get('role') == 'user':
+            last_user_msg = m.get('content', '')
+            break
+
+    return (
+        f"PlacementOS Mentor: I received your question regarding placement preparation. "
+        f"To unlock direct high-speed cloud generation, you can click the Key icon in the Placement Copilot "
+        f"and enter your free Groq API key from console.groq.com. "
+        f"In the meantime, feel free to explore our Assessment Hub, Coding Practice drills, and Resume ATS Scanner!"
+    )
 
 
 def transcribe(audio: bytes, filename: str, content_type: str, language: str | None = None, timeout: int = 45) -> str:

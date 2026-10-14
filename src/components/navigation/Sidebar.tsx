@@ -18,6 +18,8 @@ import {
   Map,
   ClipboardList,
 } from 'lucide-react';
+import { useUserStore } from '../../store/userStore';
+import { useAuthStore } from '../../store/authStore';
 
 export interface NavItemConfig {
   label: string;
@@ -39,25 +41,19 @@ export interface SidebarProps {
 
 const defaultNavGroups: NavGroupConfig[] = [
   {
-    title: 'Candidate Journey',
+    title: 'Core Workspace',
     items: [
-      { label: 'Overview', path: '/app/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
-      { label: 'Journey', path: '/app/journey', icon: <Compass className="w-4 h-4" /> },
-      { label: 'Assessments', path: '/app/assessment', icon: <ClipboardList className="w-4 h-4" />, badge: 'Diagnostic' },
-      { label: 'Skill Gaps', path: '/app/skill-gaps', icon: <AlertTriangle className="w-4 h-4" />, badge: 'Focus' },
-      { label: 'Practice Hub', path: '/app/practice', icon: <Code2 className="w-4 h-4" /> },
-      { label: 'Adaptive Roadmap', path: '/app/roadmap', icon: <Map className="w-4 h-4" /> },
-      { label: 'Progress Tracking', path: '/app/progress', icon: <LineChart className="w-4 h-4" />, badge: 'Live' },
+      { label: 'Dashboard', path: '/app/dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
+      { label: 'Assessments & Tests', path: '/app/assessment', icon: <ClipboardList className="w-4 h-4" />, badge: 'Tests' },
+      { label: 'ATS Resume Scorer', path: '/app/resume', icon: <FileText className="w-4 h-4" />, badge: 'ATS' },
     ],
   },
   {
-    title: 'Placement Assets & Drills',
+    title: 'Preparation & Targets',
     items: [
-      { label: 'ATS Resume Scorer', path: '/app/resume', icon: <FileText className="w-4 h-4" />, badge: 'ATS' },
       { label: 'Target Companies', path: '/app/companies', icon: <Building2 className="w-4 h-4" /> },
-      { label: 'Reassessment Calibrator', path: '/app/reassessment', icon: <RotateCcw className="w-4 h-4" />, badge: 'Calibrate' },
-      { label: 'AI Placement Mentor', path: '/app/mentor', icon: <Sparkles className="w-4 h-4" /> },
-      { label: 'Soft Skills', path: '/app/soft-skills', icon: <Smile className="w-4 h-4" /> },
+      { label: 'Adaptive Roadmap', path: '/app/roadmap', icon: <Map className="w-4 h-4" /> },
+      { label: 'Skill Gap Analysis', path: '/app/skill-gaps', icon: <AlertTriangle className="w-4 h-4" /> },
     ],
   },
   {
@@ -73,6 +69,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   collapsed = false,
   className = '',
 }) => {
+  const { profile } = useUserStore();
+  const { user } = useAuthStore();
+  const candidateName = profile.name || user?.name || 'Candidate';
+  const initial = candidateName.trim() ? candidateName.trim().charAt(0).toUpperCase() : 'C';
+  const readiness = profile?.scores?.readiness ?? profile?.readiness ?? 0;
+
   return (
     <aside
       className={`
@@ -110,7 +112,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 to={item.path}
                 className={({ isActive }) => `
                   flex items-center gap-3 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors
-                  ${isActive ? 'bg-[#181820] text-white border border-[#2E2E38] shadow-sm' : 'text-[#8E8EA0] hover:text-white hover:bg-[#121216]'}
+                  ${isActive ? 'bg-[#181824] text-white border border-[#2E2E38] shadow-sm' : 'text-[#8E8EA0] hover:text-white hover:bg-[#121216]'}
                   ${collapsed ? 'justify-center' : ''}
                 `}
                 title={collapsed ? item.label : undefined}
@@ -136,13 +138,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Footer / User Profile Status */}
       <div className="p-3 border-t border-[#222228] shrink-0">
         <div className="flex items-center gap-3 p-1.5 rounded-lg bg-[#111114] border border-[#222228]">
-          <div className="w-7 h-7 rounded-full bg-[#1A1A22] border border-[#2E2E38] flex items-center justify-center text-xs font-medium text-white shrink-0">
-            R
+          <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-primary-600 to-indigo-600 border border-primary-400/30 flex items-center justify-center text-xs font-bold text-white shrink-0">
+            {initial}
           </div>
           {!collapsed && (
             <div className="flex flex-col min-w-0 flex-1">
-              <span className="text-xs font-medium text-white truncate">Rohith K.</span>
-              <span className="text-[10px] text-emerald-400 font-mono">Tier-1 Ready (88%)</span>
+              <span className="text-xs font-medium text-white truncate">{candidateName}</span>
+              <span className="text-[10px] text-emerald-400 font-mono truncate">
+                {readiness > 0 ? `Readiness: ${readiness}%` : `${profile?.targetTier || 'Target'} Candidate`}
+              </span>
             </div>
           )}
         </div>

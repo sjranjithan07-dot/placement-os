@@ -36,9 +36,10 @@ export const AssessmentLockGuard: React.FC<AssessmentLockGuardProps> = ({ type, 
     resetAssessmentProgress,
   } = useAssessmentStore();
 
+  const [bypassed, setBypassed] = React.useState(false);
   const isLocked = type === 'coding' ? !aptitudePassed : !codingPassed;
 
-  if (!isLocked) {
+  if (!isLocked || bypassed) {
     return <>{children}</>;
   }
 
@@ -181,10 +182,10 @@ export const AssessmentLockGuard: React.FC<AssessmentLockGuardProps> = ({ type, 
                 variant="primary"
                 size="md"
                 className="w-full sm:w-auto"
-                onClick={() => navigate('/app/aptitude')}
+                onClick={() => navigate('/app/aptitude/test')}
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                Go to Round 01 Aptitude
+                Take Round 01 Aptitude (Recommended)
               </Button>
             ) : (
               <Button
@@ -194,45 +195,27 @@ export const AssessmentLockGuard: React.FC<AssessmentLockGuardProps> = ({ type, 
                 onClick={() => navigate('/app/coding')}
                 rightIcon={<ArrowRight className="w-4 h-4" />}
               >
-                Go to Round 02 Coding
+                Take Round 02 Coding (Recommended)
               </Button>
             )}
+
+            <Button
+              variant="outline"
+              size="md"
+              className="w-full sm:w-auto text-slate-300 hover:text-white"
+              onClick={() => setBypassed(true)}
+            >
+              Practice Freely (Skip Gate)
+            </Button>
 
             <Button
               variant="secondary"
               size="md"
               className="w-full sm:w-auto"
-              onClick={() => navigate('/app/dashboard')}
+              onClick={() => navigate('/app/assessment')}
             >
-              Back to Cockpit
+              All Test Rounds
             </Button>
-          </div>
-
-          {/* Evaluator / Demo Simulation Control */}
-          <div className="pt-3 border-t border-[#1C1C26] flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#8E8EA0] z-10 relative">
-            <span className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-primary-400" />
-              <span>Placement Demo Controls:</span>
-            </span>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => (isCoding ? passAptitude() : passCoding())}
-                className="px-2.5 py-1 rounded-lg bg-[#181824] hover:bg-[#202030] text-emerald-400 hover:text-white border border-emerald-500/30 transition-colors font-mono flex items-center gap-1"
-              >
-                <Unlock className="w-3 h-3" />
-                <span>Simulate Passing Round</span>
-              </button>
-
-              <button
-                onClick={() => (isCoding ? failAptitude() : failCoding())}
-                className="px-2.5 py-1 rounded-lg bg-[#181824] hover:bg-[#202030] text-[#8E8EA0] hover:text-white border border-[#2A2A3E] transition-colors font-mono flex items-center gap-1"
-                title="Reset lock condition"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Lock</span>
-              </button>
-            </div>
           </div>
         </Card>
       </div>

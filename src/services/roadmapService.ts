@@ -17,7 +17,7 @@ export interface StructuredRoadmapPlan {
   days: DailyPlanItem[];
 }
 
-const PLAN_7_DAYS: StructuredRoadmapPlan = {
+export const PLAN_7_DAYS: StructuredRoadmapPlan = {
   durationDays: 7,
   title: '7-Day Algorithmic & Interview Sprint',
   focusArea: 'Data Structures Edge Cases & STAR Behavioral Mastery',
@@ -34,7 +34,7 @@ const PLAN_7_DAYS: StructuredRoadmapPlan = {
   ],
 };
 
-const PLAN_14_DAYS: StructuredRoadmapPlan = {
+export const PLAN_14_DAYS: StructuredRoadmapPlan = {
   durationDays: 14,
   title: '14-Day Product Engineering Immersion',
   focusArea: 'Core Algorithms, Trees & Dynamic Programming',
@@ -52,7 +52,7 @@ const PLAN_14_DAYS: StructuredRoadmapPlan = {
   ],
 };
 
-const PLAN_30_DAYS: StructuredRoadmapPlan = {
+export const PLAN_30_DAYS: StructuredRoadmapPlan = {
   durationDays: 30,
   title: '30-Day Comprehensive Placement Mastery',
   focusArea: 'Full Algorithmic Suite, System Architecture & Bar Raiser Loops',
@@ -63,8 +63,22 @@ const PLAN_30_DAYS: StructuredRoadmapPlan = {
 
 export class RoadmapService {
   async getPlan(duration: 7 | 14 | 30): Promise<StructuredRoadmapPlan> {
-    const { api } = await import('./api');
-    return (await api.get<StructuredRoadmapPlan>('/api/roadmap', { duration })).data;
+    try {
+      const apiModule = await import('./api');
+      const api = apiModule.default || apiModule.api;
+      if (api) {
+        const response = await api.get<StructuredRoadmapPlan>(`/api/roadmap?duration=${duration}`);
+        if (response?.data?.days?.length) {
+          return response.data;
+        }
+      }
+    } catch {
+      // Graceful offline fallback
+    }
+
+    if (duration === 14) return JSON.parse(JSON.stringify(PLAN_14_DAYS));
+    if (duration === 30) return JSON.parse(JSON.stringify(PLAN_30_DAYS));
+    return JSON.parse(JSON.stringify(PLAN_7_DAYS));
   }
 }
 

@@ -220,10 +220,10 @@ export const CodingResultPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#1C1C24] pb-4">
         <div className="flex items-center gap-2">
           <Link
-            to="/app/coding"
+            to="/app/assessment"
             className="text-xs font-mono text-[#8E8EA0] hover:text-white transition-colors"
           >
-            ← Coding Assessment Hub
+            ← Assessment Hub
           </Link>
           <span className="text-[#3A3A4A]">•</span>
           <span className="text-xs text-primary-300 font-mono">
@@ -300,7 +300,7 @@ export const CodingResultPage: React.FC = () => {
 
             {/* Right: Primary CTAs */}
             <div className="shrink-0 flex flex-col gap-2.5 min-w-[200px]">
-              <Link to="/interview">
+              <Link to="/app/interview">
                 <Button
                   variant="primary"
                   size="lg"
@@ -740,12 +740,12 @@ export const CodingResultPage: React.FC = () => {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => navigate('/app/journey')}
+            onClick={() => navigate('/app/assessment')}
           >
-            Placement Journey
+            Assessment Center
           </Button>
 
-          <Link to="/interview">
+          <Link to="/app/interview">
             <Button
               variant="primary"
               size="sm"

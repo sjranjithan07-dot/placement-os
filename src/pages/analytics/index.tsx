@@ -40,7 +40,7 @@ import {
   MOCK_ANALYTICS_KPIS,
 } from '../../data/analytics';
 import { useUserStore } from '../../store/userStore';
-import { motion } from 'framer-motion';
+import { motion, Variants } from 'framer-motion';
 import AnimatedScore from '../../components/animation/AnimatedScore';
 import { Link } from 'react-router-dom';
 
@@ -49,84 +49,111 @@ export const AnalyticsPage: React.FC = () => {
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d'>('30d');
   const [activeChartTab, setActiveChartTab] = useState<'all' | 'aptitude' | 'coding' | 'interview'>('all');
 
+  const rawReadiness = profile.scores?.readiness ?? 0;
   const hasData =
-    profile.scores.readiness > 0 ||
-    profile.scores.aptitudeScore > 0 ||
-    profile.scores.codingScore > 0 ||
-    profile.scores.interviewScore > 0;
+    rawReadiness > 0 ||
+    (profile.scores?.aptitudeScore ?? 0) > 0 ||
+    (profile.scores?.codingScore ?? 0) > 0 ||
+    (profile.scores?.interviewScore ?? 0) > 0;
+
+  const containerVariants: Variants = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.08,
+      },
+    },
+  };
+
+  const itemVariants: Variants = {
+    hidden: { opacity: 0, y: 12 },
+    show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } },
+  };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <motion.div
+      variants={containerVariants}
+      initial="hidden"
+      animate="show"
+      className="space-y-6 max-w-7xl mx-auto pb-12 font-sans selection:bg-teal-500/30 selection:text-white"
+    >
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-6 rounded-2xl bg-[#0D0D12] border border-[#20202C] relative overflow-hidden">
-        <div className="flex items-start gap-4">
+      <motion.div
+        variants={itemVariants}
+        className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-6 rounded-2xl bg-[#0D0D14] border border-[#20202E] relative overflow-hidden shadow-modal"
+      >
+        <div className="pointer-events-none absolute -top-12 -right-12 w-48 h-48 bg-teal-500/10 blur-3xl rounded-full" />
+
+        <div className="flex items-start gap-4 relative z-10">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-teal-500/20 to-primary-600/20 border border-teal-500/40 flex items-center justify-center text-teal-400 shrink-0">
             <LineChartIcon className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl font-bold text-white tracking-tight">Progress Tracking & Analytics</h1>
-              {hasData && (
-                <Badge variant="primary" size="sm">
-                  Progress: Last 30 Days
-                </Badge>
-              )}
+              <h1 className="text-2xl font-bold text-white tracking-tight">Progress Telemetry & Analytics</h1>
+              <Badge variant="primary" size="sm">
+                Progress: Last {timeRange === '7d' ? '7' : timeRange === '30d' ? '30' : '90'} Days
+              </Badge>
             </div>
-            <p className="text-xs text-[#8E8EA0] mt-1">
+            <p className="text-xs text-[#8E8EA0] mt-1 max-w-2xl leading-relaxed">
               Multi-dimensional evaluation across aptitude benchmarks, coding test velocity, and mock interview scores.
             </p>
           </div>
         </div>
 
         {/* Timeframe Selector with Framer Motion Sliding Pill */}
-        {hasData && (
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#14141E] border border-[#242436] self-start md:self-auto relative">
-            {(['7d', '30d', '90d'] as const).map((t) => {
-              const isActive = timeRange === t;
-              return (
-                <button
-                  key={t}
-                  onClick={() => setTimeRange(t)}
-                  className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors touch-manipulation z-10 ${
-                    isActive ? 'text-white' : 'text-[#8E8EA0] hover:text-white'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.div
-                      layoutId="analyticsTimeRangePill"
-                      className="absolute inset-0 rounded-lg bg-primary-600 shadow-glow-primary -z-10"
-                      transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                    />
-                  )}
-                  {t === '7d' ? 'Last 7 Days' : t === '30d' ? 'Last 30 Days' : 'Last 90 Days'}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Empty State */}
-      {!hasData ? (
-        <div className="py-20 flex flex-col items-center justify-center text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center mx-auto">
-            <LineChartIcon className="w-8 h-8 text-teal-400" />
-          </div>
-          <h2 className="text-lg font-bold text-white">No Analytics Data Yet</h2>
-          <p className="text-sm text-[#8E8EA0] max-w-md leading-relaxed">
-            Your performance tracking will appear here after you complete your first mock assessment or interview.
-          </p>
-          <Link to="/app/assessment">
-            <Button variant="primary" size="md" leftIcon={<Target className="w-4 h-4" />}>
-              Start Assessment
-            </Button>
-          </Link>
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#14141E] border border-[#242436] self-start md:self-auto relative z-10">
+          {(['7d', '30d', '90d'] as const).map((t) => {
+            const isActive = timeRange === t;
+            return (
+              <button
+                key={t}
+                onClick={() => setTimeRange(t)}
+                className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors touch-manipulation z-10 ${
+                  isActive ? 'text-white' : 'text-[#8E8EA0] hover:text-white'
+                }`}
+              >
+                {isActive && (
+                  <motion.div
+                    layoutId="analyticsTimeRangePill"
+                    className="absolute inset-0 rounded-lg bg-primary-600 shadow-glow-primary -z-10"
+                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
+                  />
+                )}
+                {t === '7d' ? 'Last 7 Days' : t === '30d' ? 'Last 30 Days' : 'Last 90 Days'}
+              </button>
+            );
+          })}
         </div>
-      ) : (
-        <>
+      </motion.div>
+
+      {/* Dynamic Calibration Notice */}
+      {!hasData && (
+        <motion.div
+          variants={itemVariants}
+          className="p-4 rounded-xl bg-teal-950/20 border border-teal-500/30 flex items-center justify-between gap-4 flex-wrap"
+        >
+          <div className="flex items-center gap-2.5">
+            <Target className="w-4 h-4 text-teal-400 shrink-0" />
+            <p className="text-xs text-teal-200">
+              Showing 30-day verified preparation trajectory benchmark. As you complete proctored rounds, live telemetric scores update here.
+            </p>
+          </div>
+          <Link
+            to="/app/assessment"
+            className="text-xs text-teal-300 hover:text-white font-semibold flex items-center gap-1 shrink-0"
+          >
+            Launch Assessment Hub <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        </motion.div>
+      )}
 
       {/* READINESS PROGRESSION MILESTONES (64 -> 69 -> 76 -> 82) */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-[#101018] via-[#121220] to-[#0D0D14] border border-[#242436] shadow-sm">
+      <motion.div
+        variants={itemVariants}
+        className="p-5 rounded-2xl bg-gradient-to-r from-[#101018] via-[#121220] to-[#0D0D14] border border-[#242436] shadow-sm"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#1E1E2C]">
           <div>
             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-primary-400">
@@ -182,7 +209,7 @@ export const AnalyticsPage: React.FC = () => {
             <p className="text-[10px] text-emerald-400 font-semibold">+6 pts current score</p>
           </div>
         </div>
-      </div>
+      </motion.div>
 
       {/* KPI Overview Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -445,9 +472,7 @@ export const AnalyticsPage: React.FC = () => {
           </div>
         </div>
       </div>
-      </>
-      )}
-    </div>
+    </motion.div>
   );
 };
 

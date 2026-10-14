@@ -1,172 +1,469 @@
-/* Light PlacementOS workspace theme for all authenticated screens. */
+/* ==========================================================================
+   PLACEMENTOS MASTERCLASS DUAL-THEME WORKSPACE STYLING & BACKGROUND ANIMATIONS
+   Full support for Capgemini Bright Mode & Ultra-Deep Obsidian Dark Mode
+   ========================================================================== */
 
-body:has(#main-content) {
-  background: #f8fafc;
-  color: #0f172a;
+/* ── BRIGHT MODE (LIGHT) ── */
+html:not(.dark) body:has(#main-content) {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+  color-scheme: light !important;
 }
 
-body:has(#main-content) > #root {
-  background: #f8fafc;
-  color: #0f172a;
+html:not(.dark) body:has(#main-content) > #root {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
 }
 
-body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] {
-  background: linear-gradient(180deg, #f8fbff 0%, #eef4ff 100%) !important;
-  border-right: 1px solid #dfeafc !important;
-  box-shadow: 12px 0 28px rgba(148, 163, 184, 0.08) !important;
+html:not(.dark) body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-right: 1px solid rgba(226, 232, 240, 0.9) !important;
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.04) !important;
 }
 
-body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] > div:first-child {
-  background: rgba(255, 255, 255, 0.35);
-  border-bottom-color: rgba(148, 163, 184, 0.2);
+html:not(.dark) body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] > div:first-child {
+  background: rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
 }
 
-body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] nav a {
-  color: #334155 !important;
-  border-radius: 0.8rem;
-  transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+html:not(.dark) body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] nav a {
+  color: #475569 !important;
+  border-radius: 0.75rem;
+  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] nav a:hover {
+html:not(.dark) body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] nav a:hover {
+  background: rgba(0, 112, 173, 0.08) !important;
+  color: #0f172a !important;
   transform: translateX(2px);
-  background: rgba(99, 102, 241, 0.06) !important;
-  color: #1e293b !important;
 }
 
-body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] nav a[aria-current="page"] {
-  background: linear-gradient(90deg, rgba(99, 102, 241, 0.12), rgba(59, 130, 246, 0.08)) !important;
-  border-color: rgba(99, 102, 241, 0.2) !important;
-  color: #312e81 !important;
-  box-shadow: inset 3px 0 0 #6366f1;
+html:not(.dark) body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] nav a[aria-current="page"] {
+  background: rgba(0, 112, 173, 0.1) !important;
+  border: 1px solid rgba(0, 112, 173, 0.25) !important;
+  color: #0070AD !important;
+  box-shadow: 0 2px 8px rgba(0, 112, 173, 0.12) !important;
 }
 
-body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] .text-on-surface,
-body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] .text-on-surface-variant,
-body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] span,
-body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] div {
-  color: inherit;
+html:not(.dark) body:has(#main-content) > #root header {
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04) !important;
 }
 
-body:has(#main-content) > #root header {
-  background: rgba(255, 255, 255, 0.9) !important;
+html:not(.dark) body:has(#main-content) > #root main#main-content {
+  background: transparent !important;
   color: #0f172a !important;
-  border-bottom-color: #e2e8f0 !important;
-  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.03), 0 8px 24px rgba(15, 23, 42, 0.04) !important;
+  position: relative;
 }
 
-body:has(#main-content) > #root header a,
-body:has(#main-content) > #root header button,
-body:has(#main-content) > #root header span,
-body:has(#main-content) > #root header div {
-  color: #475569 !important;
+html:not(.dark) .os-card,
+html:not(.dark) .os-card-interactive {
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+  border-radius: 1rem !important;
+  transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04) !important;
 }
 
-body:has(#main-content) > #root header a:hover,
-body:has(#main-content) > #root header button:hover {
-  color: #312e81 !important;
+html:not(.dark) .cyber-grid-bg {
+  background-image: radial-gradient(rgba(0, 112, 173, 0.16) 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
 }
 
-body:has(#main-content) > #root main#main-content {
-  background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
-  color: #0f172a;
+/* ── UNIVERSAL BRIGHT MODE SAFETY NET FOR ALL POST-LOGIN WORKBENCH MODULES ── */
+/* 1. Main outer cards & container banners */
+html:not(.dark) #main-content [class*="bg-[#0B"],
+html:not(.dark) #main-content [class*="bg-[#0C"],
+html:not(.dark) #main-content [class*="bg-[#0D"],
+html:not(.dark) #main-content [class*="bg-[#0E"],
+html:not(.dark) #main-content [class*="bg-[#0F"],
+html:not(.dark) #main-content [class*="bg-[#10"],
+html:not(.dark) #main-content [class*="bg-[#11"],
+html:not(.dark) #main-content [class*="bg-[#07"],
+html:not(.dark) #main-content [class*="bg-[#08"],
+html:not(.dark) #main-content [class*="bg-[#09"],
+html:not(.dark) #main-content [class*="bg-[#0A0D14]"] {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+  border-color: rgba(226, 232, 240, 0.9) !important;
+  box-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.05) !important;
 }
 
-body:has(#main-content) > #root main#main-content h1,
-body:has(#main-content) > #root main#main-content h2,
-body:has(#main-content) > #root main#main-content h3,
-body:has(#main-content) > #root main#main-content h4,
-body:has(#main-content) > #root main#main-content strong,
-body:has(#main-content) > #root main#main-content .text-on-surface {
-  color: #0f172a !important;
+/* 2. Nested inner surfaces, stats tiles, badges, secondary boxes (Subtle Slate-50 / Slate-100 so it does not glare) */
+html:not(.dark) #main-content [class*="bg-[#12"],
+html:not(.dark) #main-content [class*="bg-[#13"],
+html:not(.dark) #main-content [class*="bg-[#14"],
+html:not(.dark) #main-content [class*="bg-[#15"],
+html:not(.dark) #main-content [class*="bg-[#16"],
+html:not(.dark) #main-content [class*="bg-[#17"],
+html:not(.dark) #main-content [class*="bg-[#18"],
+html:not(.dark) #main-content [class*="bg-[#19"],
+html:not(.dark) #main-content [class*="bg-[#1A"],
+html:not(.dark) #main-content [class*="bg-[#1B"],
+html:not(.dark) #main-content [class*="bg-[#1C"],
+html:not(.dark) #main-content [class*="bg-[#1D"],
+html:not(.dark) #main-content [class*="bg-[#1E"],
+html:not(.dark) #main-content [class*="bg-[#1F"],
+html:not(.dark) #main-content [class*="bg-[#20"],
+html:not(.dark) #main-content [class*="bg-[#22"],
+html:not(.dark) #main-content [class*="bg-[#24"],
+html:not(.dark) #main-content [class*="bg-[#26"] {
+  background-color: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
 }
 
-body:has(#main-content) > #root main#main-content p,
-body:has(#main-content) > #root main#main-content li,
-body:has(#main-content) > #root main#main-content label,
-body:has(#main-content) > #root main#main-content .text-on-surface-variant,
-body:has(#main-content) > #root main#main-content .text-slate-500,
-body:has(#main-content) > #root main#main-content .text-slate-400,
-body:has(#main-content) > #root main#main-content .text-outline {
-  color: #475569 !important;
-}
-
-body:has(#main-content) > #root main#main-content small,
-body:has(#main-content) > #root main#main-content .text-slate-500,
-body:has(#main-content) > #root main#main-content .text-slate-400,
-body:has(#main-content) > #root main#main-content .text-slate-600 {
-  color: #64748b !important;
-}
-
-body:has(#main-content) > #root main#main-content input,
-body:has(#main-content) > #root main#main-content textarea,
-body:has(#main-content) > #root main#main-content select {
-  background: #ffffff !important;
+/* 3. Inputs, selects & search bars */
+html:not(.dark) #main-content input:not([type="checkbox"]):not([type="radio"]),
+html:not(.dark) #main-content select,
+html:not(.dark) #main-content textarea {
+  background-color: #f8fafc !important;
   color: #0f172a !important;
   border-color: #cbd5e1 !important;
 }
-
-body:has(#main-content) > #root main#main-content input::placeholder,
-body:has(#main-content) > #root main#main-content textarea::placeholder {
+html:not(.dark) #main-content input::placeholder,
+html:not(.dark) #main-content textarea::placeholder {
   color: #94a3b8 !important;
 }
 
-body:has(#main-content) > #root main#main-content input:focus,
-body:has(#main-content) > #root main#main-content textarea:focus,
-body:has(#main-content) > #root main#main-content select:focus {
-  border-color: #6366f1 !important;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14) !important;
-  outline: none;
-}
-
-body:has(#main-content) > #root main#main-content a:not(.os-btn-primary):not(.os-btn-secondary) {
-  color: #4f46e5 !important;
-}
-
-body:has(#main-content) > #root main#main-content a:not(.os-btn-primary):not(.os-btn-secondary):hover {
-  color: #312e81 !important;
-}
-
-body:has(#main-content) > #root main#main-content .os-card,
-body:has(#main-content) > #root main#main-content [class*="bg-surface-container-low"],
-body:has(#main-content) > #root main#main-content [class*="bg-surface-container"] {
-  background: rgba(255, 255, 255, 0.96) !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04) !important;
-}
-
-body:has(#main-content) > #root main#main-content .os-card:hover {
-  box-shadow: 0 16px 36px rgba(79, 70, 229, 0.08) !important;
-}
-
-body:has(#main-content) > #root main#main-content [class*="bg-slate-900"],
-body:has(#main-content) > #root main#main-content [class*="bg-[#0A0A0F]"],
-body:has(#main-content) > #root main#main-content [class*="bg-[#0B0B0D]"] {
-  background: #ffffff !important;
+/* 4. Headings & High-contrast Text */
+html:not(.dark) #main-content h1,
+html:not(.dark) #main-content h2,
+html:not(.dark) #main-content h3,
+html:not(.dark) #main-content h4 {
   color: #0f172a !important;
 }
 
-body:has(#main-content) > #root nav[aria-label="Mobile Bottom Navigation"] {
-  background: rgba(255, 255, 255, 0.96) !important;
-  border-top-color: #e2e8f0 !important;
-  box-shadow: 0 -10px 28px rgba(15, 23, 42, 0.08);
-}
-
-body:has(#main-content) > #root nav[aria-label="Mobile Bottom Navigation"] a,
-body:has(#main-content) > #root nav[aria-label="Mobile Bottom Navigation"] button {
+/* 5. Muted / Subtitle text */
+html:not(.dark) #main-content [class*="text-[#8E8EA0]"],
+html:not(.dark) #main-content [class*="text-[#7E7E94]"],
+html:not(.dark) #main-content [class*="text-[#636375]"],
+html:not(.dark) #main-content [class*="text-[#666678]"],
+html:not(.dark) #main-content [class*="text-[#6B6B80]"],
+html:not(.dark) #main-content [class*="text-[#A0A0B4]"],
+html:not(.dark) #main-content [class*="text-[#A9A9B8]"],
+html:not(.dark) #main-content [class*="text-[#B0B0C4]"],
+html:not(.dark) #main-content [class*="text-[#B9B9C7]"],
+html:not(.dark) #main-content [class*="text-[#BFC0CD]"],
+html:not(.dark) #main-content [class*="text-[#C0C0D4]"],
+html:not(.dark) #main-content [class*="text-[#C4C4D4]"],
+html:not(.dark) #main-content [class*="text-[#D1D1DD]"],
+html:not(.dark) #main-content [class*="text-[#D2D2E0]"],
+html:not(.dark) #main-content [class*="text-[#555566]"],
+html:not(.dark) #main-content [class*="text-[#55556C]"],
+html:not(.dark) #main-content [class*="text-[#4D4D60]"] {
   color: #475569 !important;
 }
 
-body:has(#main-content) .page-container > * {
-  animation: post-login-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+/* 6. Text-white when NOT an action button or solid colored pill */
+html:not(.dark) #main-content h1.text-white,
+html:not(.dark) #main-content h2.text-white,
+html:not(.dark) #main-content h3.text-white,
+html:not(.dark) #main-content h4.text-white,
+html:not(.dark) #main-content p.text-white,
+html:not(.dark) #main-content strong.text-white,
+html:not(.dark) #main-content label.text-white {
+  color: #0f172a !important;
 }
 
-@keyframes post-login-rise {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+html:not(.dark) #main-content span.text-white:not([class*="bg-primary"]):not([class*="bg-[#0070AD]"]):not([class*="bg-emerald"]):not([class*="bg-rose"]):not([class*="bg-blue"]):not([class*="bg-indigo"]):not([class*="bg-gradient"]) {
+  color: #0f172a !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  body:has(#main-content) .page-container > * {
-    animation: none;
+/* 7. Borders */
+html:not(.dark) #main-content [class*="border-[#1"],
+html:not(.dark) #main-content [class*="border-[#2"],
+html:not(.dark) #main-content [class*="border-[#3"] {
+  border-color: rgba(226, 232, 240, 0.9) !important;
+}
+
+
+/* ── DARK MODE (CAPGEMINI MIDNIGHT NAVY LIKE PUBLIC VIEW PAGE) ── */
+html.dark body:has(#main-content) {
+  background-color: #050811 !important;
+  color: #f8fafc !important;
+  color-scheme: dark !important;
+}
+
+html.dark body:has(#main-content) > #root {
+  background-color: #050811 !important;
+  color: #f8fafc !important;
+}
+
+/* Desktop Persistent Sidebar — Frosted Midnight Glass (Like Public Header) */
+html.dark body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] {
+  background: rgba(5, 8, 17, 0.9) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 6px 0 28px rgba(0, 0, 0, 0.35) !important;
+}
+
+html.dark body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] > div:first-child {
+  background: rgba(5, 8, 17, 0.85);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+html.dark body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] nav a {
+  color: #94a3b8 !important;
+  border-radius: 0.75rem;
+  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.dark body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] nav a:hover {
+  background: rgba(0, 112, 173, 0.15) !important;
+  color: #ffffff !important;
+  transform: translateX(2px);
+}
+
+html.dark body:has(#main-content) aside[aria-label="Desktop Sidebar Navigation"] nav a[aria-current="page"] {
+  background: rgba(0, 112, 173, 0.22) !important;
+  border: 1px solid rgba(0, 194, 255, 0.4) !important;
+  color: #00C2FF !important;
+  box-shadow: 0 0 16px rgba(0, 194, 255, 0.22) !important;
+}
+
+/* Header Bar — Frosted Midnight Glass (Like Public Header) */
+html.dark body:has(#main-content) > #root header {
+  background: rgba(5, 8, 17, 0.9) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3) !important;
+}
+
+html.dark body:has(#main-content) > #root header a,
+html.dark body:has(#main-content) > #root header button,
+html.dark body:has(#main-content) > #root header span,
+html.dark body:has(#main-content) > #root header div {
+  color: inherit;
+}
+
+/* Main Viewport Container */
+html.dark body:has(#main-content) > #root main#main-content {
+  background: transparent !important;
+  color: #f8fafc !important;
+  position: relative;
+}
+
+/* Card Surface Components — Midnight Navy Glassmorphic like Public View Page */
+html.dark .os-card,
+html.dark .os-card-interactive,
+html.dark .cg-card-shadow {
+  background: rgba(11, 21, 40, 0.8) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 1rem !important;
+  transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+  box-shadow: 0 4px 24px -2px rgba(0, 0, 0, 0.25) !important;
+}
+
+html.dark .os-card-interactive:hover,
+html.dark .cg-card-shadow:hover {
+  transform: translateY(-3px) !important;
+  border-color: rgba(0, 194, 255, 0.4) !important;
+  box-shadow: 0 16px 36px -4px rgba(0, 112, 173, 0.25), 0 0 20px rgba(0, 194, 255, 0.18) !important;
+}
+
+/* Ambient Cybernetic Grid Background */
+html.dark .cyber-grid-bg {
+  background-image: radial-gradient(rgba(0, 194, 255, 0.14) 1.2px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+
+/* ── UNIVERSAL DARK MODE SAFETY NET FOR ALL POST-LOGIN WORKBENCH MODULES ── */
+/* 1. Main outer cards & container banners in dark mode */
+html.dark #main-content [class*="bg-[#0B"],
+html.dark #main-content [class*="bg-[#0C"],
+html.dark #main-content [class*="bg-[#0D"],
+html.dark #main-content [class*="bg-[#0E"],
+html.dark #main-content [class*="bg-[#0F"],
+html.dark #main-content [class*="bg-[#10"],
+html.dark #main-content [class*="bg-[#11"],
+html.dark #main-content [class*="bg-[#07"],
+html.dark #main-content [class*="bg-[#08"],
+html.dark #main-content [class*="bg-[#09"],
+html.dark #main-content [class*="bg-[#0A0D14]"] {
+  background-color: rgba(11, 21, 40, 0.88) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 4px 24px -2px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* 2. Nested inner surfaces, stats tiles, secondary boxes in dark mode */
+html.dark #main-content [class*="bg-[#12"],
+html.dark #main-content [class*="bg-[#13"],
+html.dark #main-content [class*="bg-[#14"],
+html.dark #main-content [class*="bg-[#15"],
+html.dark #main-content [class*="bg-[#16"],
+html.dark #main-content [class*="bg-[#17"],
+html.dark #main-content [class*="bg-[#18"],
+html.dark #main-content [class*="bg-[#19"],
+html.dark #main-content [class*="bg-[#1A"],
+html.dark #main-content [class*="bg-[#1B"],
+html.dark #main-content [class*="bg-[#1C"],
+html.dark #main-content [class*="bg-[#1D"],
+html.dark #main-content [class*="bg-[#1E"],
+html.dark #main-content [class*="bg-[#1F"],
+html.dark #main-content [class*="bg-[#20"],
+html.dark #main-content [class*="bg-[#22"],
+html.dark #main-content [class*="bg-[#24"],
+html.dark #main-content [class*="bg-[#26"] {
+  background-color: rgba(7, 13, 24, 0.85) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* 3. Inputs, selects & search bars in dark mode */
+html.dark #main-content input:not([type="checkbox"]):not([type="radio"]),
+html.dark #main-content select,
+html.dark #main-content textarea {
+  background-color: rgba(7, 13, 24, 0.9) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+html.dark #main-content input::placeholder,
+html.dark #main-content textarea::placeholder {
+  color: #64748b !important;
+}
+
+/* 4. Headings & High-contrast Text in dark mode */
+html.dark #main-content h1,
+html.dark #main-content h2,
+html.dark #main-content h3,
+html.dark #main-content h4 {
+  color: #ffffff !important;
+}
+
+/* 5. Subtitle & muted text in dark mode */
+html.dark #main-content [class*="text-[#8E8EA0]"],
+html.dark #main-content [class*="text-[#7E7E94]"],
+html.dark #main-content [class*="text-[#636375]"],
+html.dark #main-content [class*="text-[#666678]"],
+html.dark #main-content [class*="text-[#6B6B80]"],
+html.dark #main-content [class*="text-[#A0A0B4]"],
+html.dark #main-content [class*="text-[#A9A9B8]"],
+html.dark #main-content [class*="text-[#B0B0C4]"],
+html.dark #main-content [class*="text-[#B9B9C7]"],
+html.dark #main-content [class*="text-[#BFC0CD]"],
+html.dark #main-content [class*="text-[#C0C0D4]"],
+html.dark #main-content [class*="text-[#C4C4D4]"],
+html.dark #main-content [class*="text-[#D1D1DD]"],
+html.dark #main-content [class*="text-[#D2D2E0]"],
+html.dark #main-content [class*="text-[#555566]"],
+html.dark #main-content [class*="text-[#55556C]"],
+html.dark #main-content [class*="text-[#4D4D60]"] {
+  color: #94a3b8 !important;
+}
+
+/* 6. Borders in dark mode */
+html.dark #main-content [class*="border-[#1"],
+html.dark #main-content [class*="border-[#2"],
+html.dark #main-content [class*="border-[#3"] {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+
+/* Ambient Glowing Background Orbs & Keyframe Animations */
+@keyframes ambientDrift1 {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 0.35;
   }
+  50% {
+    transform: translate(40px, 30px) scale(1.15);
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 0.35;
+  }
+}
+
+@keyframes ambientDrift2 {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate(-35px, -25px) scale(1.2);
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 0.25;
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    opacity: 0.3;
+    filter: blur(80px);
+  }
+  50% {
+    opacity: 0.6;
+    filter: blur(95px);
+  }
+}
+
+.animate-ambient-1 {
+  animation: ambientDrift1 14s ease-in-out infinite;
+}
+
+.animate-ambient-2 {
+  animation: ambientDrift2 18s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 8s ease-in-out infinite;
+}
+
+/* Glow Utilities — Capgemini Brand Palette */
+.shadow-neon-primary,
+.shadow-glow-primary {
+  box-shadow: 0 0 25px rgba(0, 112, 173, 0.45) !important;
+}
+
+.shadow-neon-teal,
+.shadow-neon-cyan,
+.shadow-glow-ai {
+  box-shadow: 0 0 25px rgba(0, 194, 255, 0.4) !important;
+}
+
+.shadow-neon-purple {
+  box-shadow: 0 0 25px rgba(0, 112, 173, 0.35) !important;
+}
+
+.shadow-neon-emerald {
+  box-shadow: 0 0 25px rgba(16, 185, 129, 0.35) !important;
+}
+
+/* Post login button styles */
+.os-btn-primary {
+  background: #0070ad !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  box-shadow: 0 4px 15px rgba(0, 112, 173, 0.35) !important;
+  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.os-btn-primary:hover {
+  background: #005a8c !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 6px 22px rgba(0, 112, 173, 0.5) !important;
+}
+
+.os-btn-secondary {
+  background: rgba(11, 21, 40, 0.8) !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.os-btn-secondary:hover {
+  background: rgba(16, 30, 56, 0.9) !important;
+  color: #ffffff !important;
+  border-color: rgba(0, 194, 255, 0.4) !important;
 }

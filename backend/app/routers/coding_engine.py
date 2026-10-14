@@ -75,15 +75,15 @@ DEFAULT_PROBLEMS = [
     {
         'id': 'P1025',
         'title': 'Valid Parentheses Alignment',
-        'description': 'Given a string containing just the characters (, ), {, }, [ and ], determine if the input string is valid. Read the string from standard input. Output 	rue if valid, otherwise alse.',
-        'difficulty': 'Medium',
+        'description': 'Given a string containing just the characters (, ), {, }, [ and ], determine if the input string is valid. Read the string from standard input. Output "true" if valid, otherwise "false".',
+        'difficulty': 'Easy',
         'topics': 'Strings, Stack',
         'constraints': '1 <= s.length <= 10^4',
         'starter_code': {
-            'python': 'def is_valid():\n    import sys\n    s = sys.stdin.read().strip()\n    if not s: return\n    # TODO: Implement stack logic\n    print("true")\n\nis_valid()',
-            'javascript': 'const fs = require("fs");\nconst s = fs.readFileSync(0, "utf-8").trim();\nif (s) {\n  // TODO: Implement stack logic\n  console.log("true");\n}',
-            'cpp': '#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    string s;\n    if (cin >> s) {\n        // TODO: Implement stack logic\n        cout << "true" << endl;\n    }\n    return 0;\n}',
-            'java': 'import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        if (sc.hasNext()) {\n            String s = sc.next();\n            // TODO: Implement stack logic\n            System.out.println("true");\n        }\n    }\n}'
+            'python': 'def is_valid():\n    import sys\n    s = sys.stdin.read().strip()\n    if not s: return\n    stack = []\n    mapping = {")": "(", "}": "{", "]": "["}\n    for char in s:\n        if char in mapping:\n            top = stack.pop() if stack else "#"\n            if mapping[char] != top:\n                print("false")\n                return\n        else:\n            stack.append(char)\n    print("true" if not stack else "false")\n\nis_valid()',
+            'javascript': 'const fs = require("fs");\nconst s = fs.readFileSync(0, "utf-8").trim();\nif (!s) process.exit(0);\nconst stack = [];\nconst map = {")": "(", "}": "{", "]": "["};\nlet ok = true;\nfor (const ch of s) {\n  if (map[ch]) {\n    if (stack.pop() !== map[ch]) { ok = false; break; }\n  } else { stack.push(ch); }\n}\nconsole.log(ok && stack.length === 0 ? "true" : "false");',
+            'cpp': '#include <iostream>\n#include <string>\n#include <stack>\nusing namespace std;\n\nint main() {\n    string s;\n    if (!(cin >> s)) return 0;\n    stack<char> st;\n    for (char c : s) {\n        if (c == \'(\' || c == \'{\' || c == \'[\') st.push(c);\n        else {\n            if (st.empty()) { cout << "false"; return 0; }\n            char top = st.top(); st.pop();\n            if ((c == \')\' && top != \'(\') || (c == \'}\' && top != \'{\') || (c == \']\' && top != \'[\')) { cout << "false"; return 0; }\n        }\n    }\n    cout << (st.empty() ? "true" : "false");\n    return 0;\n}',
+            'java': 'import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        if (!sc.hasNext()) return;\n        String s = sc.next();\n        Stack<Character> st = new Stack<>();\n        for (char c : s.toCharArray()) {\n            if (c == \'(\' || c == \'{\' || c == \'[\') st.push(c);\n            else {\n                if (st.isEmpty()) { System.out.println("false"); return; }\n                char top = st.pop();\n                if ((c == \')\' && top != \'(\') || (c == \'}\' && top != \'{\') || (c == \']\' && top != \'[\')) { System.out.println("false"); return; }\n            }\n        }\n        System.out.println(st.isEmpty() ? "true" : "false");\n    }\n}'
         },
         'sample_tests': [
             {'input': '()', 'expected': 'true'},
@@ -96,6 +96,57 @@ DEFAULT_PROBLEMS = [
             {'input': '(]', 'expected': 'false'},
             {'input': '([)]', 'expected': 'false'},
             {'input': '{[]}', 'expected': 'true'}
+        ]
+    },
+    {
+        'id': 'P1026',
+        'title': 'Longest Substring Without Repeating Characters',
+        'description': 'Given a string s, find the length of the longest substring without duplicate characters. Output the maximum length as a single integer.',
+        'difficulty': 'Medium',
+        'topics': 'Sliding Window, Hash Set, Strings',
+        'constraints': '0 <= s.length <= 5 * 10^4',
+        'starter_code': {
+            'python': 'def longest_unique_sub():\n    import sys\n    s = sys.stdin.read().strip()\n    seen = {}\n    left = 0\n    max_len = 0\n    for right, char in enumerate(s):\n        if char in seen and seen[char] >= left:\n            left = seen[char] + 1\n        seen[char] = right\n        max_len = max(max_len, right - left + 1)\n    print(max_len)\n\nlongest_unique_sub()',
+            'javascript': 'const fs = require("fs");\nconst s = fs.readFileSync(0, "utf-8").trim();\nconst seen = new Map();\nlet left = 0, maxLen = 0;\nfor (let right = 0; right < s.length; right++) {\n  if (seen.has(s[right]) && seen.get(s[right]) >= left) {\n    left = seen.get(s[right]) + 1;\n  }\n  seen.set(s[right], right);\n  maxLen = Math.max(maxLen, right - left + 1);\n}\nconsole.log(maxLen);',
+            'cpp': '#include <iostream>\n#include <string>\n#include <unordered_map>\n#include <algorithm>\nusing namespace std;\nint main() {\n    string s;\n    if (!(cin >> s)) { cout << 0; return 0; }\n    unordered_map<char, int> seen;\n    int left = 0, maxLen = 0;\n    for (int right = 0; right < s.length(); right++) {\n        if (seen.count(s[right]) && seen[s[right]] >= left) left = seen[s[right]] + 1;\n        seen[s[right]] = right;\n        maxLen = max(maxLen, right - left + 1);\n    }\n    cout << maxLen;\n    return 0;\n}',
+            'java': 'import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        if (!sc.hasNext()) { System.out.println(0); return; }\n        String s = sc.next();\n        Map<Character, Integer> seen = new HashMap<>();\n        int left = 0, maxLen = 0;\n        for (int right = 0; right < s.length(); right++) {\n            char c = s.charAt(right);\n            if (seen.containsKey(c) && seen.get(c) >= left) left = seen.get(c) + 1;\n            seen.put(c, right);\n            maxLen = Math.max(maxLen, right - left + 1);\n        }\n        System.out.println(maxLen);\n    }\n}'
+        },
+        'sample_tests': [
+            {'input': 'abcabcbb', 'expected': '3'},
+            {'input': 'bbbbb', 'expected': '1'},
+            {'input': 'pwwkew', 'expected': '3'}
+        ],
+        'hidden_tests': [
+            {'input': 'abcabcbb', 'expected': '3'},
+            {'input': 'bbbbb', 'expected': '1'},
+            {'input': 'pwwkew', 'expected': '3'},
+            {'input': 'au', 'expected': '2'},
+            {'input': 'dvdf', 'expected': '3'}
+        ]
+    },
+    {
+        'id': 'P1027',
+        'title': 'Maximum Subarray Sum (Kadane\'s Algorithm)',
+        'description': 'Given an integer array nums, find the subarray with the largest sum and print that maximum sum. Input is whitespace-separated integers.',
+        'difficulty': 'Medium',
+        'topics': 'Dynamic Programming, Arrays',
+        'constraints': '1 <= nums.length <= 10^5, -10^4 <= nums[i] <= 10^4',
+        'starter_code': {
+            'python': 'def max_sub_array():\n    import sys\n    nums = [int(x) for x in sys.stdin.read().split()]\n    if not nums: return\n    max_so_far = nums[0]\n    curr_max = nums[0]\n    for x in nums[1:]:\n        curr_max = max(x, curr_max + x)\n        max_so_far = max(max_so_far, curr_max)\n    print(max_so_far)\n\nmax_sub_array()',
+            'javascript': 'const fs = require("fs");\nconst nums = fs.readFileSync(0, "utf-8").trim().split(/\\s+/).map(Number);\nif (!nums.length) process.exit(0);\nlet maxSoFar = nums[0], currMax = nums[0];\nfor (let i = 1; i < nums.length; i++) {\n  currMax = Math.max(nums[i], currMax + nums[i]);\n  maxSoFar = Math.max(maxSoFar, currMax);\n}\nconsole.log(maxSoFar);',
+            'cpp': '#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\nint main() {\n    vector<int> nums;\n    int val;\n    while (cin >> val) nums.push_back(val);\n    if (nums.empty()) return 0;\n    int maxSoFar = nums[0], currMax = nums[0];\n    for (size_t i = 1; i < nums.size(); i++) {\n        currMax = max(nums[i], currMax + nums[i]);\n        maxSoFar = max(maxSoFar, currMax);\n    }\n    cout << maxSoFar;\n    return 0;\n}',
+            'java': 'import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        List<Integer> nums = new ArrayList<>();\n        while (sc.hasNextInt()) nums.add(sc.nextInt());\n        if (nums.isEmpty()) return;\n        int maxSoFar = nums.get(0), currMax = nums.get(0);\n        for (int i = 1; i < nums.size(); i++) {\n            currMax = Math.max(nums.get(i), currMax + nums.get(i));\n            maxSoFar = Math.max(maxSoFar, currMax);\n        }\n        System.out.println(maxSoFar);\n    }\n}'
+        },
+        'sample_tests': [
+            {'input': '-2 1 -3 4 -1 2 1 -5 4', 'expected': '6'},
+            {'input': '1', 'expected': '1'},
+            {'input': '5 4 -1 7 8', 'expected': '23'}
+        ],
+        'hidden_tests': [
+            {'input': '-2 1 -3 4 -1 2 1 -5 4', 'expected': '6'},
+            {'input': '1', 'expected': '1'},
+            {'input': '5 4 -1 7 8', 'expected': '23'},
+            {'input': '-1 -2 -3', 'expected': '-1'}
         ]
     }
 ]

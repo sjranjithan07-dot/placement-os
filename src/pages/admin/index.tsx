@@ -1,39 +1,1267 @@
 import React, { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, BarChart3, Building2, CheckCircle2, LoaderCircle, Search, ShieldAlert, ShieldCheck, Trash2, UserCog, Users, Zap } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Users,
+  Zap,
+  BarChart3,
+  CheckCircle2,
+  AlertCircle,
+  Search,
+  RefreshCw,
+  X,
+  Mail,
+  Send,
+  MessageSquare,
+  MessageSquarePlus,
+  LoaderCircle,
+  UserCheck,
+  UserX,
+  Sliders,
+  Sparkles,
+  Layers,
+  GraduationCap,
+  Building2,
+  Calendar,
+  Flame,
+  ArrowRight,
+} from 'lucide-react';
 import Card from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
+import Badge from '../../components/ui/Badge';
 import api from '../../services/api';
+import { useAuthStore, isAdminUser } from '../../store/authStore';
 
-type Tab = 'overview' | 'candidates' | 'questions' | 'evidence' | 'audit';
-type Overview = { users: number; active_today: number; ai_requests_today: number; submissions: number; violations: number; suspended: number; evidence_reports: number; companies: number };
-type Candidate = { id: string; name: string; email: string; created_at: string; suspended: number; ai_daily_limit: number | null; ai_requests: number; submissions: number };
-type Report = { id: string; company_id: string; role_id: string; year: number; round_name: string; topic: string; subtopic: string; source: string; source_type: string; evidence_count: number; confidence_score: number; last_verified: string };
-type Company = { id: string; name: string; tier: string; roles: { id: string; name: string }[]; rounds: { id: string; name: string; type: string }[] };
-type Audit = { total_violations_logged: number; recent_violations: { id: string; user_name: string; user_email: string; test_id: string; violation_type: string; timestamp: string }[]; recent_submissions: { id: string; user_name: string; test_id: string; problem_id: string; language: string; status: string; submitted_at: string }[] };
-type AdminQuestion = { id: string; company_id: string; role_id: string; round_id: string; topic: string; difficulty: string; payload: string; active: number; created_at: string };
-const tabs: { id: Tab; label: string; icon: React.ElementType }[] = [{ id: 'overview', label: 'Operations', icon: BarChart3 }, { id: 'candidates', label: 'Candidates', icon: Users }, { id: 'questions', label: 'Question bank', icon: CheckCircle2 }, { id: 'evidence', label: 'Evidence', icon: Building2 }, { id: 'audit', label: 'Assessment audit', icon: ShieldAlert }];
+type Tab = 'candidates' | 'suggestions';
 
-export default function AdminPage() {
-  const [tab, setTab] = useState<Tab>('overview'); const [overview, setOverview] = useState<Overview | null>(null); const [candidates, setCandidates] = useState<Candidate[]>([]); const [reports, setReports] = useState<Report[]>([]); const [companies, setCompanies] = useState<Company[]>([]); const [questions, setQuestions] = useState<AdminQuestion[]>([]); const [audit, setAudit] = useState<Audit | null>(null); const [query, setQuery] = useState(''); const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [notice, setNotice] = useState(''); const [showEvidenceForm, setShowEvidenceForm] = useState(false); const [saving, setSaving] = useState(false);
-  const load = useCallback(async () => { setLoading(true); setError(''); try { const [o, u, r, c, q, a] = await Promise.all([api.get<Overview>('/api/admin/overview'), api.get<Candidate[]>('/api/admin/users'), api.get<Report[]>('/api/admin/historical-reports'), api.get<Company[]>('/api/admin/companies'), api.get<AdminQuestion[]>('/api/admin/questions'), api.get<Audit>('/api/coding/admin/audit')]); setOverview(o.data); setCandidates(u.data); setReports(r.data); setCompanies(c.data); setQuestions(q.data); setAudit(a.data); } catch (e) { setError(e instanceof Error ? e.message : 'Unable to load admin data.'); } finally { setLoading(false); } }, []);
-  useEffect(() => { void load(); }, [load]);
-  const visibleCandidates = useMemo(() => candidates.filter((c) => `${c.name} ${c.email}`.toLowerCase().includes(query.toLowerCase())), [candidates, query]);
-  const mutateCandidate = async (candidate: Candidate, values: { suspended?: boolean; ai_daily_limit?: number | null }) => { setSaving(true); setError(''); try { await api.patch(`/api/admin/users/${candidate.id}`, values); setNotice(`${candidate.name}'s access settings were updated.`); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Could not update candidate.'); } finally { setSaving(false); } };
-  const removeReport = async (report: Report) => { if (!window.confirm(`Remove the reviewed evidence record for ${report.company_id}?`)) return; try { await api.delete(`/api/admin/historical-reports/${report.id}`); setNotice('Evidence record removed.'); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Could not remove evidence.'); } };
-  const submitEvidence = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const f = new FormData(event.currentTarget); setSaving(true); setError(''); try { await api.post('/api/admin/historical-reports', { company_id: f.get('company_id'), role_id: f.get('role_id'), year: Number(f.get('year')), round_name: f.get('round_name'), topic: f.get('topic'), subtopic: f.get('subtopic'), question_type: f.get('question_type'), difficulty: f.get('difficulty'), candidate_experience: f.get('candidate_experience'), source: f.get('source'), source_type: f.get('source_type'), evidence_count: Number(f.get('evidence_count')), confidence_score: Number(f.get('confidence_score')), last_verified: new Date().toISOString(), notes: f.get('notes') }); setNotice('Evidence record added for reviewed preparation context.'); setShowEvidenceForm(false); await load(); } catch (e) { setError(e instanceof Error ? e.message : 'Could not add evidence.'); } finally { setSaving(false); } };
-  if (loading) return <div className="grid min-h-[50vh] place-items-center text-[#8E8EA0]"><LoaderCircle className="h-6 w-6 animate-spin" /></div>;
-  if (error && !overview) return <Card className="mx-auto max-w-xl p-6 border-amber-500/30"><ShieldAlert className="h-7 w-7 text-amber-400" /><h1 className="mt-3 font-semibold text-white">Admin access required</h1><p className="mt-2 text-sm text-[#B7B7C5]">{error}</p><p className="mt-3 text-xs text-[#8E8EA0]">Add the signed-in email to <code>ADMIN_EMAILS</code> in <code>backend/.env</code>, then restart the backend.</p></Card>;
-  return <div className="mx-auto max-w-7xl space-y-6 pb-10"><header className="flex flex-wrap items-start justify-between gap-4"><div><p className="inline-flex items-center gap-2 text-xs font-mono font-bold text-primary-300"><ShieldCheck className="h-4 w-4" /> PLACEMENTOS · ADMIN CONSOLE</p><h1 className="mt-2 text-3xl font-bold tracking-tight text-white">Operations with guardrails</h1><p className="mt-2 max-w-2xl text-sm text-[#8E8EA0]">Manage candidate access, daily AI limits, reviewed company evidence, and assessment integrity.</p></div><button onClick={() => void load()} className="rounded-xl border border-[#343446] px-3 py-2 text-xs font-semibold text-[#D7D7E2] hover:bg-[#171720]">Refresh data</button></header>{error && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</p>}{notice && <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{notice}</p>}<nav className="flex gap-2 overflow-x-auto border-b border-[#242432] pb-3">{tabs.map((item) => { const Icon = item.icon; return <button key={item.id} onClick={() => setTab(item.id)} className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${tab === item.id ? 'bg-primary-600 text-white' : 'text-[#9B9BAB] hover:bg-[#15151E] hover:text-white'}`}><Icon className="h-4 w-4" />{item.label}</button>; })}</nav>
-    {tab === 'overview' && <OverviewTab overview={overview} />}
-    {tab === 'candidates' && <CandidatesTab candidates={visibleCandidates} query={query} setQuery={setQuery} saving={saving} mutateCandidate={mutateCandidate} />}
-    {tab === 'questions' && <QuestionBank companies={companies} questions={questions} saving={saving} load={load} setError={setError} setNotice={setNotice} />}
-    {tab === 'evidence' && <div className="space-y-4"><div className="flex justify-between gap-3"><div><h2 className="font-semibold text-white">Company evidence register</h2><p className="mt-1 text-xs text-[#8E8EA0]">Blueprints are source-controlled; this adds reviewed context.</p></div><button onClick={() => setShowEvidenceForm((value) => !value)} className="rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white">{showEvidenceForm ? 'Close form' : 'Add evidence'}</button></div>{showEvidenceForm && <EvidenceForm companies={companies} saving={saving} onSubmit={submitEvidence} />}<EvidenceTable reports={reports} removeReport={removeReport} /></div>}
-    {tab === 'audit' && <AuditTab audit={audit} />}
-  </div>;
+interface Overview {
+  users: number;
+  active_today: number;
+  ai_requests_today: number;
+  submissions: number;
+  violations: number;
+  suspended: number;
+  attempts_total: number;
+  active_recovery: number;
+  suggestions: number;
+  pending_suggestions: number;
 }
 
-function OverviewTab({ overview }: { overview: Overview | null }) { const data: [string, number, React.ElementType, string][] = [['Registered candidates', overview?.users ?? 0, Users, 'text-white'], ['Active with AI today', overview?.active_today ?? 0, Zap, 'text-primary-300'], ['AI requests today', overview?.ai_requests_today ?? 0, BarChart3, 'text-cyan-300'], ['Suspended accounts', overview?.suspended ?? 0, UserCog, 'text-amber-300'], ['Coding submissions', overview?.submissions ?? 0, CheckCircle2, 'text-emerald-300'], ['Proctoring events', overview?.violations ?? 0, AlertTriangle, 'text-rose-300'], ['Reviewed evidence', overview?.evidence_reports ?? 0, ShieldCheck, 'text-violet-300'], ['Company blueprints', overview?.companies ?? 0, Building2, 'text-sky-300']]; return <div className="space-y-5"><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{data.map(([label, value, Icon, color]) => <Card key={label} className="p-4"><Icon className={`h-4 w-4 ${color}`} /><p className="mt-5 text-2xl font-bold text-white">{value}</p><p className="mt-1 text-xs text-[#8E8EA0]">{label}</p></Card>)}</div><Card className="p-5"><h2 className="font-semibold text-white">Operating rules</h2><ul className="mt-3 space-y-2 text-sm text-[#B7B7C5]"><li>• Suspend only for policy or security reasons; suspended candidates cannot use authenticated APIs.</li><li>• A custom AI limit of 0 disables AI for that candidate. Leave blank to use the global limit.</li><li>• Add evidence only from reviewed public or candidate-reported sources—not as a hiring guarantee.</li></ul></Card></div>; }
-function CandidatesTab({ candidates, query, setQuery, saving, mutateCandidate }: { candidates: Candidate[]; query: string; setQuery: (value: string) => void; saving: boolean; mutateCandidate: (candidate: Candidate, values: { suspended?: boolean; ai_daily_limit?: number | null }) => Promise<void> }) { return <Card className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#242432] p-4"><div><h2 className="font-semibold text-white">Candidate access</h2><p className="mt-1 text-xs text-[#8E8EA0]">Daily AI usage and account status are admin controlled.</p></div><label className="relative"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#727282]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search candidates" className="rounded-xl border border-[#30303E] bg-[#111118] py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-primary-400" /></label></div><div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead className="bg-[#14141E] text-[#8E8EA0]"><tr><th className="p-3">Candidate</th><th>AI usage</th><th>Submissions</th><th>Daily limit</th><th>Status</th><th className="p-3 text-right">Action</th></tr></thead><tbody className="divide-y divide-[#242432]">{candidates.map((candidate) => <tr key={candidate.id} className="text-[#D5D5E0]"><td className="p-3"><b className="block text-white">{candidate.name}</b><span className="text-[#8E8EA0]">{candidate.email}</span></td><td>{candidate.ai_requests}</td><td>{candidate.submissions}</td><td><input aria-label={`Daily AI limit for ${candidate.name}`} defaultValue={candidate.ai_daily_limit ?? ''} type="number" min="0" max="1000" onBlur={(e) => { const value = e.target.value; if (value !== String(candidate.ai_daily_limit ?? '')) void mutateCandidate(candidate, { ai_daily_limit: value === '' ? null : Number(value) }); }} className="w-16 rounded-lg border border-[#30303E] bg-[#111118] px-2 py-1 text-white" placeholder="Global" /></td><td><span className={`rounded-full px-2 py-1 font-medium ${candidate.suspended ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>{candidate.suspended ? 'Suspended' : 'Active'}</span></td><td className="p-3 text-right"><button disabled={saving} onClick={() => void mutateCandidate(candidate, { suspended: !Boolean(candidate.suspended) })} className={`rounded-lg px-2.5 py-1.5 font-semibold disabled:opacity-50 ${candidate.suspended ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}`}>{candidate.suspended ? 'Reactivate' : 'Suspend'}</button></td></tr>)}{!candidates.length && <tr><td colSpan={6} className="p-8 text-center text-[#8E8EA0]">No candidates match this search.</td></tr>}</tbody></table></div></Card>; }
-function EvidenceTable({ reports, removeReport }: { reports: Report[]; removeReport: (report: Report) => Promise<void> }) { return <Card className="overflow-x-auto"><table className="w-full text-left text-xs"><thead className="bg-[#14141E] text-[#8E8EA0]"><tr><th className="p-3">Company / role</th><th>Round & topic</th><th>Source</th><th>Confidence</th><th>Verified</th><th /></tr></thead><tbody className="divide-y divide-[#242432]">{reports.map((report) => <tr key={report.id} className="text-[#C9C9D6]"><td className="p-3"><b className="text-white">{report.company_id}</b><span className="block text-[#8E8EA0]">{report.role_id} · {report.year}</span></td><td>{report.round_name}<span className="block text-[#8E8EA0]">{report.topic} · {report.subtopic}</span></td><td className="max-w-44 truncate">{report.source}<span className="block text-[#8E8EA0]">{report.source_type}</span></td><td>{Math.round(report.confidence_score * 100)}% ({report.evidence_count})</td><td>{new Date(report.last_verified).toLocaleDateString()}</td><td className="p-3 text-right"><button onClick={() => void removeReport(report)} className="p-2 text-rose-300 hover:text-rose-200" title="Remove evidence"><Trash2 className="h-4 w-4" /></button></td></tr>)}{!reports.length && <tr><td colSpan={6} className="p-8 text-center text-[#8E8EA0]">No evidence records yet.</td></tr>}</tbody></table></Card>; }
-function AuditTab({ audit }: { audit: Audit | null }) { return <div className="grid gap-4 lg:grid-cols-2"><Card className="overflow-hidden"><div className="border-b border-[#242432] p-4"><h2 className="font-semibold text-white">Recent proctoring events</h2><p className="mt-1 text-xs text-[#8E8EA0]">{audit?.total_violations_logged ?? 0} events recorded</p></div><div className="divide-y divide-[#242432]">{audit?.recent_violations.map((item) => <div key={item.id} className="p-4 text-xs"><div className="flex justify-between gap-3"><b className="text-white">{item.user_name || 'Candidate'}</b><span className="text-rose-300">{item.violation_type}</span></div><p className="mt-1 text-[#8E8EA0]">{item.user_email} · {new Date(item.timestamp).toLocaleString()}</p></div>)}{!audit?.recent_violations.length && <p className="p-8 text-center text-sm text-[#8E8EA0]">No events recorded.</p>}</div></Card><Card className="overflow-hidden"><div className="border-b border-[#242432] p-4"><h2 className="font-semibold text-white">Recent coding submissions</h2></div><div className="divide-y divide-[#242432]">{audit?.recent_submissions.map((item) => <div key={item.id} className="p-4 text-xs"><div className="flex justify-between gap-3"><b className="text-white">{item.user_name || 'Candidate'}</b><span className="text-primary-300">{item.status}</span></div><p className="mt-1 text-[#8E8EA0]">{item.problem_id} · {item.language} · {new Date(item.submitted_at).toLocaleString()}</p></div>)}{!audit?.recent_submissions.length && <p className="p-8 text-center text-sm text-[#8E8EA0]">No submissions recorded.</p>}</div></Card></div>; }
-function EvidenceForm({ companies, saving, onSubmit }: { companies: Company[]; saving: boolean; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) { const [companyId, setCompanyId] = useState(companies[0]?.id ?? ''); const selected = companies.find((company) => company.id === companyId); const field = 'w-full rounded-xl border border-[#30303E] bg-[#111118] px-3 py-2 text-xs text-white outline-none focus:border-primary-400'; return <Card className="p-5"><form onSubmit={onSubmit} className="grid gap-3 md:grid-cols-2"><select name="company_id" value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={field} required>{companies.map((company) => <option key={company.id} value={company.id}>{company.name} · {company.tier}</option>)}</select><select name="role_id" className={field} required>{selected?.roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select><input name="round_name" className={field} placeholder="Practice area or reported stage" required /><input name="topic" className={field} placeholder="Topic" required /><input name="subtopic" className={field} placeholder="Subtopic" required /><input name="question_type" className={field} placeholder="Question type" defaultValue="Interview question" required /><select name="difficulty" className={field}><option>Easy</option><option>Medium</option><option>Hard</option></select><input name="year" className={field} type="number" min="2015" max="2100" defaultValue={new Date().getFullYear()} required /><select name="source_type" className={field}><option value="candidate_reported">Candidate-reported</option><option value="public_resource">Public resource</option><option value="official">Official</option></select><input name="source" type="url" className={field} placeholder="https:// source URL" required /><input name="evidence_count" className={field} type="number" min="0" defaultValue="1" required /><input name="confidence_score" className={field} type="number" min="0" max="1" step="0.01" defaultValue="0.5" required /><textarea name="candidate_experience" className={`${field} md:col-span-2`} placeholder="Candidate-reported context (optional)" /><textarea name="notes" className={`${field} md:col-span-2`} placeholder="Admin notes (optional)" /><div className="md:col-span-2 flex justify-end"><button disabled={saving} className="rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">{saving ? 'Saving…' : 'Add reviewed evidence'}</button></div></form></Card>; }
-function QuestionBank({ companies, questions, saving, load, setError, setNotice }: { companies: Company[]; questions: AdminQuestion[]; saving: boolean; load: () => Promise<void>; setError: (value: string) => void; setNotice: (value: string) => void }) { const [companyId, setCompanyId] = useState(companies[0]?.id ?? ''); const selected = companies.find((company) => company.id === companyId); const field = 'w-full rounded-xl border border-[#30303E] bg-[#111118] px-3 py-2 text-xs text-white outline-none focus:border-primary-400'; const submit = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget); const options = String(f.get('options')).split('\n').map((item) => item.trim()).filter(Boolean); try { await api.post('/api/admin/questions', { company_id: f.get('company_id'), role_id: f.get('role_id'), round_id: f.get('round_id'), topic: f.get('topic'), difficulty: f.get('difficulty'), prompt: f.get('prompt'), options, answer_index: Number(f.get('answer_index')) }); setNotice('Reviewed question added to the next eligible allocation.'); e.currentTarget.reset(); await load(); } catch (err) { setError(err instanceof Error ? err.message : 'Could not add question.'); } }; const toggle = async (question: AdminQuestion) => { try { await api.patch(`/api/admin/questions/${question.id}?active=${!question.active}`); setNotice(`Question ${question.active ? 'disabled' : 'enabled'}.`); await load(); } catch (err) { setError(err instanceof Error ? err.message : 'Could not update question.'); } }; return <div className="space-y-4"><Card className="p-5"><h2 className="font-semibold text-white">Add reviewed multiple-choice question</h2><p className="mt-1 text-xs text-[#8E8EA0]">Only non-coding rounds are supported here. Active questions are used before generated practice questions.</p><form onSubmit={(e) => void submit(e)} className="mt-4 grid gap-3 md:grid-cols-2"><select name="company_id" value={companyId} onChange={(e) => setCompanyId(e.target.value)} className={field}>{companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}</select><select name="role_id" className={field}>{selected?.roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select><select name="round_id" className={field}>{selected?.rounds.filter((round) => round.type !== 'coding').map((round) => <option key={round.id} value={round.id}>{round.name}</option>)}</select><input name="topic" className={field} placeholder="Topic" required /><select name="difficulty" className={field}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select><input name="answer_index" className={field} type="number" min="0" defaultValue="0" required /><textarea name="prompt" className={`${field} md:col-span-2`} placeholder="Question prompt" required /><textarea name="options" className={`${field} md:col-span-2`} placeholder={'One option per line\nCorrect answer must match the zero-based index above'} required /><div className="md:col-span-2 flex justify-end"><button disabled={saving} className="rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white">Add to question bank</button></div></form></Card><Card className="overflow-x-auto"><table className="w-full text-left text-xs"><thead className="bg-[#14141E] text-[#8E8EA0]"><tr><th className="p-3">Scope</th><th>Topic</th><th>Question</th><th>Status</th><th /></tr></thead><tbody className="divide-y divide-[#242432]">{questions.map((question) => { const payload = JSON.parse(question.payload) as { prompt?: string }; return <tr key={question.id} className="text-[#C9C9D6]"><td className="p-3">{question.company_id}<span className="block text-[#8E8EA0]">{question.role_id} · {question.round_id}</span></td><td>{question.topic}<span className="block text-[#8E8EA0]">{question.difficulty}</span></td><td className="max-w-md truncate">{payload.prompt}</td><td>{question.active ? <span className="text-emerald-300">Active</span> : <span className="text-amber-300">Disabled</span>}</td><td className="p-3"><button onClick={() => void toggle(question)} className="rounded-lg border border-[#393949] px-2 py-1 text-[#D7D7E2]">{question.active ? 'Disable' : 'Enable'}</button></td></tr>; })}{!questions.length && <tr><td colSpan={5} className="p-8 text-center text-[#8E8EA0]">No reviewed questions added yet.</td></tr>}</tbody></table></Card></div>; }
+interface Candidate {
+  id: string;
+  name: string;
+  email: string;
+  created_at: string;
+  last_login_at?: string | null;
+  login_count?: number;
+  suspended: number;
+  ai_daily_limit: number | null;
+  ai_requests: number;
+  submissions: number;
+  target_role: string;
+  target_companies: string[];
+  target_tier: string;
+  college?: string;
+  degree?: string;
+  branch?: string;
+  cgpa?: string;
+  readiness_score: number;
+  skills: string[];
+  attempts_count: number;
+  passed_count: number;
+  failed_count: number;
+  plans_count: number;
+  suggestions_count: number;
+}
+
+interface CandidateDetail {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    created_at: string;
+    last_login_at?: string | null;
+  };
+  recent_logins?: string[];
+  settings: {
+    ai_daily_limit: number | null;
+    suspended: number;
+  };
+  profile: {
+    targetRole?: string;
+    targetCompanies?: string[];
+    targetTier?: string;
+    scores?: {
+      readiness?: number;
+      aptitudeScore?: number;
+      codingScore?: number;
+      interviewScore?: number;
+    };
+    skills?: string[];
+    college?: string;
+    degree?: string;
+    branch?: string;
+    cgpa?: string;
+    gradYear?: string;
+  };
+  attempts: {
+    id: string;
+    company_id: string;
+    role_id: string;
+    round_id: string;
+    attempt_no: number;
+    score: number;
+    outcome: string;
+    created_at: string;
+  }[];
+  recovery_plans: {
+    id: string;
+    company_id: string;
+    failed_round_id: string;
+    retake_due: string;
+    payload?: {
+      weak_topics?: string[];
+      days?: { day: number; focus: string; activity: string; completed: boolean }[];
+    };
+    created_at: string;
+  }[];
+  emails: {
+    id: string;
+    email_type: string;
+    subject: string;
+    body: string;
+    scheduled_for: string;
+    sent_at: string | null;
+    status: string;
+    created_at: string;
+  }[];
+  suggestions: {
+    id: string;
+    category: string;
+    title: string;
+    message: string;
+    target_company: string | null;
+    status: string;
+    admin_reply: string | null;
+    created_at: string;
+  }[];
+  submissions: {
+    id: string;
+    problem_title?: string;
+    language: string;
+    status: string;
+    execution_time: number;
+    submitted_at: string;
+  }[];
+}
+
+interface SuggestionItem {
+  id: string;
+  user_id: string;
+  user_name: string;
+  user_email: string;
+  category: string;
+  title: string;
+  message: string;
+  target_company: string | null;
+  status: string;
+  admin_reply: string | null;
+  created_at: string;
+  last_login_at?: string | null;
+  target_role?: string;
+  target_tier?: string;
+  college?: string;
+  readiness_score?: number;
+}
+
+function formatRelativeTime(dateStr?: string | null): string {
+  if (!dateStr) return 'Never';
+  const diff = Date.now() - new Date(dateStr).getTime();
+  if (isNaN(diff)) return 'Recently';
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'Yesterday';
+  return `${days}d ago`;
+}
+
+export default function AdminPage() {
+  const navigate = useNavigate();
+  const { user: authUser } = useAuthStore();
+  const isAdmin = isAdminUser(authUser);
+
+  const [tab, setTab] = useState<Tab>('candidates');
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
+
+  const [query, setQuery] = useState('');
+  const [tierFilter, setTierFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  // Deep Candidate Inspector Modal
+  const [inspectUserId, setInspectUserId] = useState<string | null>(null);
+  const [candidateDetail, setCandidateDetail] = useState<CandidateDetail | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [customAiLimit, setCustomAiLimit] = useState<string>('');
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  // Direct Message to Student state
+  const [dmSubject, setDmSubject] = useState('');
+  const [dmBody, setDmBody] = useState('');
+  const [sendingDm, setSendingDm] = useState(false);
+
+  // Suggestion review modal state
+  const [inspectSuggestion, setInspectSuggestion] = useState<SuggestionItem | null>(null);
+  const [suggestionStatus, setSuggestionStatus] = useState<string>('REVIEWED');
+  const [suggestionReply, setSuggestionReply] = useState('');
+  const [savingSuggestion, setSavingSuggestion] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [o, u, sug] = await Promise.all([
+        api.get<Overview>('/api/admin/overview'),
+        api.get<Candidate[]>('/api/admin/users'),
+        api.get<SuggestionItem[]>('/api/admin/suggestions'),
+      ]);
+      setOverview(o.data);
+      setCandidates(u.data || []);
+      setSuggestions(sug.data || []);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Unable to load admin data.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const loadCandidateDetail = async (userId: string) => {
+    setInspectUserId(userId);
+    setLoadingDetail(true);
+    try {
+      const res = await api.get<CandidateDetail>(`/api/admin/users/${userId}/detail`);
+      setCandidateDetail(res.data);
+      setCustomAiLimit(res.data.settings.ai_daily_limit !== null ? String(res.data.settings.ai_daily_limit) : '');
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not fetch candidate details.');
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
+  const handleSaveSettings = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!inspectUserId) return;
+    setSavingSettings(true);
+    try {
+      const parsedLimit = customAiLimit.trim() === '' ? null : Number(customAiLimit);
+      await api.patch(`/api/admin/users/${inspectUserId}/settings`, {
+        ai_daily_limit: parsedLimit,
+      });
+      setNotice('Candidate AI quota limits updated successfully!');
+      await load();
+      await loadCandidateDetail(inspectUserId);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to update user quota settings.');
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleToggleSuspend = async () => {
+    if (!candidateDetail) return;
+    const nextSuspended = !Boolean(candidateDetail.settings.suspended);
+    try {
+      await api.patch(`/api/admin/users/${candidateDetail.user.id}/settings`, {
+        suspended: nextSuspended,
+      });
+      setNotice(nextSuspended ? 'Account suspended.' : 'Account reactivated.');
+      await load();
+      await loadCandidateDetail(candidateDetail.user.id);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not change account suspension state.');
+    }
+  };
+
+  const handleSendDm = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!inspectUserId || !dmSubject.trim() || !dmBody.trim()) return;
+    setSendingDm(true);
+    try {
+      await api.post(`/api/admin/users/${inspectUserId}/message`, {
+        subject: dmSubject.trim(),
+        body: dmBody.trim(),
+      });
+      setNotice(`Direct notification delivered to candidate!`);
+      setDmSubject('');
+      setDmBody('');
+      await loadCandidateDetail(inspectUserId);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not deliver message.');
+    } finally {
+      setSendingDm(false);
+    }
+  };
+
+  const handleUpdateSuggestion = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!inspectSuggestion) return;
+    setSavingSuggestion(true);
+    try {
+      await api.patch(`/api/admin/suggestions/${inspectSuggestion.id}`, {
+        status: suggestionStatus,
+        admin_reply: suggestionReply.trim() || null,
+      });
+      setNotice(`Suggestion status updated to ${suggestionStatus}!`);
+      setInspectSuggestion(null);
+      await load();
+      if (inspectUserId) {
+        await loadCandidateDetail(inspectUserId);
+      }
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Could not update suggestion.');
+    } finally {
+      setSavingSuggestion(false);
+    }
+  };
+
+  const visibleCandidates = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return candidates.filter((c) => {
+      const matchesQuery =
+        !q ||
+        c.name.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        (c.college && c.college.toLowerCase().includes(q)) ||
+        (c.target_role && c.target_role.toLowerCase().includes(q));
+
+      const matchesTier =
+        tierFilter === 'ALL' ||
+        (c.target_tier && c.target_tier.toLowerCase().includes(tierFilter.toLowerCase()));
+
+      const isToday = (dateStr?: string | null) => {
+        if (!dateStr) return false;
+        try {
+          return new Date(dateStr).toDateString() === new Date().toDateString();
+        } catch {
+          return false;
+        }
+      };
+
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'SUSPENDED' && Boolean(c.suspended)) ||
+        (statusFilter === 'ACTIVE' && !Boolean(c.suspended)) ||
+        (statusFilter === 'LOGGED_IN_TODAY' && isToday(c.last_login_at));
+
+      return matchesQuery && matchesTier && matchesStatus;
+    });
+  }, [candidates, query, tierFilter, statusFilter]);
+
+  if (!isAdmin) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
+        <div className="w-16 h-16 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mb-4">
+          <AlertCircle className="w-8 h-8" />
+        </div>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Admin Access Restricted</h2>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 max-w-md">
+          This portal is reserved for platform owners. Your current email ({authUser?.email}) does not match the configured admin address.
+        </p>
+        <Button variant="primary" size="md" onClick={() => navigate('/app/dashboard')} className="mt-6">
+          Return to Dashboard
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 pb-16">
+      {/* ── Page Header ── */}
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-5">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-[#0070AD]/15 text-[#0070AD] dark:bg-[#00C2FF]/15 dark:text-[#00C2FF] border border-[#0070AD]/30">
+              Admin Console
+            </span>
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+              s.j.ranjithan.07@gmail.com
+            </span>
+          </div>
+          <h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
+            User Details & Usage Statistics
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+            Complete real-time directory of registered candidates, academic profiles, AI telemetry, and activity.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={loading}
+          className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-colors shadow-sm cursor-pointer disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#0070AD]' : ''}`} />
+          Refresh Stats
+        </button>
+      </header>
+
+      {/* ── Platform & Usage Metric Cards ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Total Users</span>
+            <Users className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
+          </div>
+          <p className="mt-2 text-xl font-black text-slate-900 dark:text-white">{overview?.users ?? 0}</p>
+          <p className="text-[10px] text-slate-500 mt-0.5">Registered students</p>
+        </Card>
+
+        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Active Today</span>
+            <Zap className="w-3.5 h-3.5 text-amber-500" />
+          </div>
+          <p className="mt-2 text-xl font-black text-amber-600 dark:text-amber-400">{overview?.active_today ?? 0}</p>
+          <p className="text-[10px] text-slate-500 mt-0.5">Active with AI today</p>
+        </Card>
+
+        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">AI Usage Today</span>
+            <BarChart3 className="w-3.5 h-3.5 text-cyan-500" />
+          </div>
+          <p className="mt-2 text-xl font-black text-cyan-600 dark:text-cyan-400">{overview?.ai_requests_today ?? 0}</p>
+          <p className="text-[10px] text-slate-500 mt-0.5">Cloud AI requests</p>
+        </Card>
+
+        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Submissions</span>
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+          </div>
+          <p className="mt-2 text-xl font-black text-emerald-600 dark:text-emerald-400">{overview?.submissions ?? 0}</p>
+          <p className="text-[10px] text-slate-500 mt-0.5">Code submissions</p>
+        </Card>
+
+        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Tests Taken</span>
+            <Layers className="w-3.5 h-3.5 text-indigo-500" />
+          </div>
+          <p className="mt-2 text-xl font-black text-indigo-600 dark:text-indigo-400">{overview?.attempts_total ?? 0}</p>
+          <p className="text-[10px] text-slate-500 mt-0.5">Assessments completed</p>
+        </Card>
+
+        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Messages Inbox</span>
+            <MessageSquarePlus className="w-3.5 h-3.5 text-purple-500" />
+          </div>
+          <p className="mt-2 text-xl font-black text-purple-600 dark:text-purple-400">{overview?.suggestions ?? 0}</p>
+          <p className="text-[10px] text-slate-500 mt-0.5">{overview?.pending_suggestions ?? 0} pending review</p>
+        </Card>
+      </div>
+
+      {/* Notifications / Alerts */}
+      {error && (
+        <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 flex items-center justify-between">
+          <span>{error}</span>
+          <button onClick={() => setError('')} className="p-1 hover:text-white cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+        </p>
+      )}
+      {notice && (
+        <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300 flex items-center justify-between">
+          <span>{notice}</span>
+          <button onClick={() => setNotice('')} className="p-1 hover:text-white cursor-pointer"><X className="w-3.5 h-3.5" /></button>
+        </p>
+      )}
+
+      {/* ── Focused 2 Tabs ── */}
+      <nav className="flex gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
+        <button
+          type="button"
+          onClick={() => setTab('candidates')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+            tab === 'candidates'
+              ? 'bg-[#0070AD] text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>Users Directory & Usage Telemetry</span>
+          <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/20 text-current font-bold">
+            {candidates.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setTab('suggestions')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+            tab === 'suggestions'
+              ? 'bg-[#0070AD] text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <MessageSquarePlus className="w-4 h-4" />
+          <span>Student Messages & Feedback</span>
+          {(overview?.pending_suggestions ?? 0) > 0 && (
+            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-amber-400 text-slate-950 font-black">
+              {overview?.pending_suggestions}
+            </span>
+          )}
+        </button>
+      </nav>
+
+      {/* ================= TAB 1: USERS DIRECTORY & USAGE ================= */}
+      {tab === 'candidates' && (
+        <Card className="overflow-hidden border-slate-200/80 dark:border-white/10 shadow-lg">
+          {/* Table Header Filter Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 p-4 bg-slate-50/50 dark:bg-white/[0.02]">
+            <div className="relative flex-1 min-w-[240px] max-w-md">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by name, email, college, role…"
+                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] py-1.5 pl-8 pr-3 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD] shadow-sm"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <select
+                value={tierFilter}
+                onChange={(e) => setTierFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none focus:ring-2 focus:ring-[#0070AD]"
+              >
+                <option value="ALL">All Target Tiers</option>
+                <option value="Tier-1">Tier-1 Product</option>
+                <option value="Tier-2">Tier-2 Growth/SaaS</option>
+                <option value="Tier-3">Tier-3 Enterprise IT</option>
+              </select>
+
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none focus:ring-2 focus:ring-[#0070AD]"
+              >
+                <option value="ALL">All Status</option>
+                <option value="LOGGED_IN_TODAY">🟢 Active Today</option>
+                <option value="ACTIVE">Active Accounts</option>
+                <option value="SUSPENDED">Suspended</option>
+              </select>
+            </div>
+          </div>
+
+          {/* User Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-100/70 dark:bg-[#070D18] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-white/10">
+                <tr>
+                  <th className="p-3 font-semibold">User Details</th>
+                  <th className="p-3 font-semibold">Academic Profile</th>
+                  <th className="p-3 font-semibold">Target Goal & Tier</th>
+                  <th className="p-3 font-semibold">AI Usage (Requests)</th>
+                  <th className="p-3 font-semibold">Activity & Tests</th>
+                  <th className="p-3 font-semibold">Account Status</th>
+                  <th className="p-3 font-semibold text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-white/5">
+                {visibleCandidates.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-16 px-4 text-center">
+                      <div className="flex flex-col items-center justify-center max-w-sm mx-auto text-center space-y-3">
+                        <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-400">
+                          <Users className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                            Zero Registered Students
+                          </h4>
+                          <p className="text-xs text-slate-500 dark:text-gray-400 mt-1">
+                            No candidate accounts have logged in or registered yet. As soon as a student registers, their profile, degree, CGPA, target tier, and placement telemetry will appear here in real-time.
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ) : (
+                  visibleCandidates.map((cand) => {
+                    const isSuspended = Boolean(cand.suspended);
+                    const tier = cand.target_tier || 'Tier-1';
+                    const tierBadgeClass =
+                      tier === 'Tier-1'
+                        ? 'border-purple-500/30 text-purple-600 dark:text-purple-400 bg-purple-500/10'
+                        : tier === 'Tier-2'
+                        ? 'border-indigo-500/30 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10'
+                        : 'border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10';
+
+                    return (
+                      <tr
+                        key={cand.id}
+                        className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors"
+                      >
+                        {/* 1. User Name & Email */}
+                        <td className="p-3">
+                          <button
+                            type="button"
+                            onClick={() => void loadCandidateDetail(cand.id)}
+                            className="text-left group cursor-pointer"
+                          >
+                            <span className="block font-bold text-slate-900 dark:text-white group-hover:text-[#0070AD] dark:group-hover:text-[#00C2FF] transition-colors">
+                              {cand.name}
+                            </span>
+                            <span className="font-mono text-xs text-[#0070AD] dark:text-[#00C2FF] font-semibold underline underline-offset-2">
+                              {cand.email}
+                            </span>
+                          </button>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            {cand.last_login_at ? (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 font-semibold">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                <span>Logged in {formatRelativeTime(cand.last_login_at)}</span>
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                Joined {new Date(cand.created_at).toLocaleDateString()}
+                              </span>
+                            )}
+                            {Boolean(cand.login_count && cand.login_count > 1) && (
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
+                                · {cand.login_count} logins
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* 2. Academic Info */}
+                        <td className="p-3">
+                          <span className="block font-semibold text-slate-800 dark:text-slate-200">
+                            {cand.college || '—'}
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            {cand.degree || 'B.Tech'} {cand.branch ? `· ${cand.branch}` : ''}
+                            {cand.cgpa ? ` · ${cand.cgpa} CGPA` : ''}
+                          </span>
+                        </td>
+
+                        {/* 3. Target Track & Tier */}
+                        <td className="p-3">
+                          <span className="block font-semibold text-slate-800 dark:text-slate-200">
+                            {cand.target_role || 'Software Engineer'}
+                          </span>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${tierBadgeClass}`}>
+                              {tier}
+                            </span>
+                            {cand.target_companies && cand.target_companies.length > 0 && (
+                              <span className="text-[10px] text-slate-500 font-mono">
+                                ({cand.target_companies.length} companies)
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* 4. AI Usage */}
+                        <td className="p-3">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-slate-900 dark:text-white text-sm">
+                              {cand.ai_requests}
+                            </span>
+                            <span className="text-[10px] text-slate-500">requests</span>
+                          </div>
+                          <span className="text-[10px] font-mono text-slate-400 block mt-0.5">
+                            {cand.ai_daily_limit !== null ? `Limit: ${cand.ai_daily_limit}/day` : 'Default quota'}
+                          </span>
+                        </td>
+
+                        {/* 5. Activity & Readiness */}
+                        <td className="p-3">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
+                              {cand.attempts_count} tests
+                            </span>
+                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                              ({cand.passed_count} passed)
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-500 block mt-0.5">
+                            {cand.submissions} code submissions · {cand.readiness_score}% readiness
+                          </span>
+                        </td>
+
+                        {/* 6. Account Status */}
+                        <td className="p-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              isSuspended
+                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+                                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                            }`}
+                          >
+                            {isSuspended ? 'Suspended' : 'Active'}
+                          </span>
+                        </td>
+
+                        {/* 7. Action Button */}
+                        <td className="p-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void loadCandidateDetail(cand.id)}
+                              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-[#0070AD]/10 text-slate-600 dark:text-slate-300 hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-semibold"
+                              title="Send In-App Message to Student"
+                            >
+                              <Mail className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
+                              <span>Message</span>
+                            </button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void loadCandidateDetail(cand.id)}
+                              className="cursor-pointer text-xs"
+                            >
+                              View Details
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {/* ================= TAB 2: STUDENT MESSAGES & FEEDBACK ================= */}
+      {tab === 'suggestions' && (
+        <Card className="overflow-hidden border-slate-200/80 dark:border-white/10 shadow-lg">
+          <div className="border-b border-slate-200 dark:border-white/10 p-4 bg-slate-50/50 dark:bg-white/[0.02]">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+              Student Suggestions & Direct Feedback Inbox
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Messages submitted by candidates across the platform. You can review and send direct responses.
+            </p>
+          </div>
+
+          <div className="divide-y divide-slate-200 dark:divide-white/5">
+            {suggestions.length === 0 ? (
+              <div className="p-8 text-center text-xs text-slate-500">
+                No feedback or suggestions submitted yet.
+              </div>
+            ) : (
+              suggestions.map((sug) => (
+                <div
+                  key={sug.id}
+                  className="p-5 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
+                >
+                  <div className="space-y-2 flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-slate-900 dark:text-white text-sm">
+                        {sug.title}
+                      </span>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 font-bold">
+                        {sug.category}
+                      </span>
+                      {sug.target_company && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10">
+                          {sug.target_company}
+                        </span>
+                      )}
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                          sug.status === 'IMPLEMENTED'
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                            : sug.status === 'REVIEWED'
+                            ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                            : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                        }`}
+                      >
+                        {sug.status}
+                      </span>
+                    </div>
+
+                    {/* Candidate Identity, Academic & Live Progress Strip */}
+                    <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100/70 dark:bg-white/[0.02] p-2 rounded-xl border border-slate-200/80 dark:border-white/5">
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        👤 {sug.user_name} ({sug.user_email})
+                      </span>
+                      {sug.college && <span>🎓 {sug.college}</span>}
+                      <span>🎯 {sug.target_role || 'Software Engineer'} ({sug.target_tier || 'Tier-1'})</span>
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF]">
+                        📊 {sug.readiness_score ?? 0}% Readiness
+                      </span>
+                      <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+                        🟢 Login: {formatRelativeTime(sug.last_login_at)}
+                      </span>
+                      <span className="text-slate-400 font-mono">
+                        ⏱ Submitted {new Date(sug.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+
+                    <p className="text-slate-700 dark:text-slate-300 leading-relaxed text-xs">
+                      {sug.message}
+                    </p>
+
+                    {sug.admin_reply && (
+                      <div className="p-3 rounded-xl bg-gradient-to-r from-[#0070AD]/10 to-blue-500/10 text-xs text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/25 space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-[10px] uppercase font-mono tracking-wider flex items-center gap-1.5">
+                            <Mail className="w-3 h-3" />
+                            Admin In-App Response Delivered:
+                          </span>
+                          <span className="text-[10px] text-emerald-500 font-semibold">✓ Visible to student in-app</span>
+                        </div>
+                        <p className="text-slate-800 dark:text-slate-200">{sug.admin_reply}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setInspectSuggestion(sug);
+                        setSuggestionStatus(sug.status === 'PENDING' ? 'REVIEWED' : sug.status);
+                        setSuggestionReply(sug.admin_reply || '');
+                      }}
+                      rightIcon={<Send className="w-3.5 h-3.5" />}
+                      className="cursor-pointer text-xs"
+                    >
+                      {sug.admin_reply ? 'Update Response' : 'Reply & Send Message'}
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* ================= MODAL: CANDIDATE DEEP DOSSIER & USAGE ================= */}
+      {inspectUserId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-md overflow-y-auto">
+          <div className="relative w-full max-w-4xl rounded-3xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-2xl p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto no-scrollbar">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
+              <div>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0070AD] dark:text-[#00C2FF] block">
+                  Student Profile & Usage Dossier
+                </span>
+                <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">
+                  {candidateDetail?.user.name || 'Candidate Details'}
+                </h3>
+                <p className="font-mono text-xs text-[#0070AD] dark:text-[#00C2FF] font-semibold mt-0.5">
+                  {candidateDetail?.user.email}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setInspectUserId(null);
+                  setCandidateDetail(null);
+                }}
+                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {loadingDetail || !candidateDetail ? (
+              <div className="py-20 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
+                <LoaderCircle className="w-6 h-6 animate-spin text-[#0070AD]" />
+                <span>Loading student records and activity…</span>
+              </div>
+            ) : (
+              <div className="space-y-6 text-xs">
+                {/* 1. Academic & Target Blueprint Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-1.5">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Academic Details
+                    </span>
+                    <p className="font-bold text-slate-900 dark:text-white text-sm">
+                      {candidateDetail.profile.college || 'College not updated'}
+                    </p>
+                    <p className="text-slate-500">
+                      {candidateDetail.profile.degree || 'B.Tech'} {candidateDetail.profile.branch ? `· ${candidateDetail.profile.branch}` : ''}
+                    </p>
+                    <p className="text-slate-500 font-mono">
+                      {candidateDetail.profile.cgpa ? `CGPA: ${candidateDetail.profile.cgpa}` : ''}
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-1.5">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Target Role & Tier
+                    </span>
+                    <p className="font-bold text-slate-900 dark:text-white text-sm">
+                      {candidateDetail.profile.targetRole || 'Software Engineer'}
+                    </p>
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/30">
+                        {candidateDetail.profile.targetTier || 'Tier-1'}
+                      </span>
+                    </div>
+                    {candidateDetail.profile.targetCompanies && candidateDetail.profile.targetCompanies.length > 0 && (
+                      <p className="text-slate-500 text-[11px] truncate">
+                        Target: {candidateDetail.profile.targetCompanies.join(', ')}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-1.5">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                      Account & Live Status
+                    </span>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xl font-black text-slate-900 dark:text-white">
+                        {candidateDetail.profile.scores?.readiness ?? 0}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleToggleSuspend}
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold cursor-pointer transition-colors ${
+                          candidateDetail.settings.suspended
+                            ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
+                            : 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
+                        }`}
+                      >
+                        {candidateDetail.settings.suspended ? 'Suspended (Click to Reactivate)' : 'Active (Click to Suspend)'}
+                      </button>
+                    </div>
+                    <div className="pt-1 space-y-0.5 font-mono text-[10px]">
+                      <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        <span>Last Login: {candidateDetail.user.last_login_at ? formatRelativeTime(candidateDetail.user.last_login_at) : 'Never'}</span>
+                      </div>
+                      <span className="text-slate-400 block">
+                        Joined: {new Date(candidateDetail.user.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Diagnostic Scores Breakdown */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 rounded-2xl bg-[#0070AD]/5 dark:bg-[#0070AD]/10 border border-[#0070AD]/20">
+                  <div>
+                    <span className="text-[10px] text-slate-500 font-medium block">Overall Readiness</span>
+                    <span className="text-base font-extrabold text-[#0070AD] dark:text-[#00C2FF] font-mono">
+                      {candidateDetail.profile.scores?.readiness ?? 0}%
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-500 font-medium block">Aptitude Score</span>
+                    <span className="text-base font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">
+                      {candidateDetail.profile.scores?.aptitudeScore ?? 0}%
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-500 font-medium block">Coding Score</span>
+                    <span className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
+                      {candidateDetail.profile.scores?.codingScore ?? 0}%
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-500 font-medium block">Interview Score</span>
+                    <span className="text-base font-extrabold text-purple-600 dark:text-purple-400 font-mono">
+                      {candidateDetail.profile.scores?.interviewScore ?? 0}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* 2. AI Usage & Daily Limit Controller */}
+                <form onSubmit={handleSaveSettings} className="p-4 rounded-2xl bg-cyan-500/5 border border-cyan-500/20 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
+                      <Sliders className="w-3.5 h-3.5 text-cyan-500" />
+                      Candidate AI Daily Quota
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Leave empty to use global default (100 requests/day). Set to 0 to disable AI.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="0"
+                      max="1000"
+                      value={customAiLimit}
+                      onChange={(e) => setCustomAiLimit(e.target.value)}
+                      placeholder="Default"
+                      className="w-24 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD]"
+                    />
+                    <Button variant="primary" size="sm" type="submit" isLoading={savingSettings}>
+                      Save Limit
+                    </Button>
+                  </div>
+                </form>
+
+                {/* 3. Tests & Assessment History */}
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Assessment Attempts History ({candidateDetail.attempts.length})
+                  </h4>
+
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-100 dark:bg-[#070D18] text-slate-500">
+                        <tr>
+                          <th className="p-2.5">Company / Round</th>
+                          <th className="p-2.5">Score</th>
+                          <th className="p-2.5">Outcome</th>
+                          <th className="p-2.5">Attempt #</th>
+                          <th className="p-2.5">Date</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-white/5">
+                        {candidateDetail.attempts.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="p-4 text-center text-slate-400">
+                              No assessment attempts logged yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          candidateDetail.attempts.map((att) => (
+                            <tr key={att.id}>
+                              <td className="p-2.5 font-bold text-slate-900 dark:text-white">
+                                {att.company_id.toUpperCase()} · {att.round_id}
+                              </td>
+                              <td className="p-2.5 font-mono font-bold">{att.score}%</td>
+                              <td className="p-2.5">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    att.outcome.includes('PASS')
+                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                      : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                  }`}
+                                >
+                                  {att.outcome}
+                                </span>
+                              </td>
+                              <td className="p-2.5 text-slate-400">Attempt {att.attempt_no}</td>
+                              <td className="p-2.5 text-slate-400 font-mono">
+                                {new Date(att.created_at).toLocaleString()}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* 4. Coding Submissions */}
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Code Practice Submissions ({candidateDetail.submissions.length})
+                  </h4>
+
+                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-100 dark:bg-[#070D18] text-slate-500">
+                        <tr>
+                          <th className="p-2.5">Problem</th>
+                          <th className="p-2.5">Language</th>
+                          <th className="p-2.5">Status</th>
+                          <th className="p-2.5">Exec Time</th>
+                          <th className="p-2.5">Submitted</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-white/5">
+                        {candidateDetail.submissions.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="p-4 text-center text-slate-400">
+                              No code practice submissions logged yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          candidateDetail.submissions.map((sub) => (
+                            <tr key={sub.id}>
+                              <td className="p-2.5 font-bold text-slate-900 dark:text-white">
+                                {sub.problem_title || 'Coding Drill'}
+                              </td>
+                              <td className="p-2.5 font-mono uppercase">{sub.language}</td>
+                              <td className="p-2.5">
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                    sub.status === 'Accepted'
+                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                      : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                  }`}
+                                >
+                                  {sub.status}
+                                </span>
+                              </td>
+                              <td className="p-2.5 font-mono">{sub.execution_time}ms</td>
+                              <td className="p-2.5 text-slate-400 font-mono">
+                                {new Date(sub.submitted_at).toLocaleString()}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* 5. Direct Message / Email to Student */}
+                <form
+                  onSubmit={handleSendDm}
+                  className="p-5 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Mail className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
+                      <h4 className="font-bold text-slate-900 dark:text-white text-xs">
+                        Send In-App & Email Message to {candidateDetail.user.name}
+                      </h4>
+                    </div>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0070AD]/10 text-[#0070AD] dark:text-[#00C2FF] font-bold border border-[#0070AD]/25">
+                      From: s.j.ranjithan.07@gmail.com
+                    </span>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={dmSubject}
+                    onChange={(e) => setDmSubject(e.target.value)}
+                    placeholder="Subject (e.g. Assessment Feedback & Practice Guidance)"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD]"
+                    required
+                  />
+
+                  <textarea
+                    rows={3}
+                    value={dmBody}
+                    onChange={(e) => setDmBody(e.target.value)}
+                    placeholder="Write message… Delivered directly as an in-app message on the student's website and outbox email from s.j.ranjithan.07@gmail.com"
+                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD]"
+                    required
+                  />
+
+                  <div className="flex justify-end">
+                    <Button variant="primary" size="sm" type="submit" isLoading={sendingDm} rightIcon={<Send className="w-3.5 h-3.5" />}>
+                      Deliver In-App & Email Message
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: SUGGESTION REVIEW ================= */}
+      {inspectSuggestion && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-2xl p-6 space-y-4 text-xs">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+              <div>
+                <h4 className="font-bold text-sm text-slate-900 dark:text-white">Reply & Deliver In-App Message</h4>
+                <p className="text-[11px] text-slate-500">Delivered directly into candidate's web notification feed</p>
+              </div>
+              <button onClick={() => setInspectSuggestion(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Candidate Progress Snapshot */}
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 flex items-center justify-between">
+              <div>
+                <span className="font-bold text-slate-900 dark:text-white block text-xs">
+                  {inspectSuggestion.user_name}
+                </span>
+                <span className="text-[11px] text-slate-500 font-mono">
+                  {inspectSuggestion.user_email} {inspectSuggestion.college ? `· ${inspectSuggestion.college}` : ''}
+                </span>
+                <span className="text-[10px] text-[#0070AD] dark:text-[#00C2FF] font-semibold block mt-0.5">
+                  Target: {inspectSuggestion.target_role || 'Software Engineer'} ({inspectSuggestion.target_tier || 'Tier-1'})
+                </span>
+              </div>
+              <div className="text-right">
+                <span className="text-lg font-black text-[#0070AD] dark:text-[#00C2FF] block">
+                  {inspectSuggestion.readiness_score ?? 0}%
+                </span>
+                <span className="text-[10px] text-slate-400 font-mono">Readiness</span>
+              </div>
+            </div>
+
+            <div>
+              <span className="text-[10px] text-slate-400 uppercase font-bold block">Suggestion Subject</span>
+              <p className="font-bold text-slate-900 dark:text-white text-sm mt-0.5">{inspectSuggestion.title}</p>
+            </div>
+
+            <div>
+              <span className="text-[10px] text-slate-400 uppercase font-bold block">Candidate's Message</span>
+              <p className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap mt-0.5 max-h-32 overflow-y-auto">
+                {inspectSuggestion.message}
+              </p>
+            </div>
+
+            <form onSubmit={handleUpdateSuggestion} className="space-y-3 pt-1">
+              <div>
+                <label className="block text-[10px] text-slate-400 uppercase font-bold mb-1">
+                  Resolution Status
+                </label>
+                <select
+                  value={suggestionStatus}
+                  onChange={(e) => setSuggestionStatus(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD]"
+                >
+                  <option value="PENDING">PENDING (Under Review)</option>
+                  <option value="REVIEWED">REVIEWED (Accepted by Administrator)</option>
+                  <option value="PLANNED">PLANNED (Scheduled for Implementation)</option>
+                  <option value="IMPLEMENTED">IMPLEMENTED (Feature Shipped!)</option>
+                  <option value="REJECTED">REJECTED / CLOSED</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-slate-400 uppercase font-bold mb-1">
+                  Your Response (Delivered to candidate as in-app message)
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="e.g., Thank you! I reviewed your DSA progress and added new company blueprints..."
+                  value={suggestionReply}
+                  onChange={(e) => setSuggestionReply(e.target.value)}
+                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD]"
+                  required
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" size="sm" type="button" onClick={() => setInspectSuggestion(null)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" size="sm" type="submit" isLoading={savingSuggestion} rightIcon={<Send className="w-3.5 h-3.5" />}>
+                  Deliver In-App Message
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

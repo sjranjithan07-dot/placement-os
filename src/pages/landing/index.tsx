@@ -1,917 +1,1707 @@
-import React, { useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  ChevronDown,
+  X,
+  Code2,
+  BrainCircuit,
+  FileCheck,
+  Building2,
+  CheckCircle2,
+  Sparkles,
+  Zap,
+  Mic,
+  Activity,
+  Check,
+  Compass,
+  Play,
+  Eye,
+  Terminal,
+  Menu,
+} from 'lucide-react';
+import { PlacementOSBrandLogo, CapgeminiThemeToggle } from '../../components/common/CapgeminiBrand';
+import { CorporateFooter } from '../../components/common/CorporateFooter';
+import { PlacementOSVideoPlayer } from '../../components/landing/PlacementOSVideoPlayer';
+import CosmicParticleField from '../../components/animation/CosmicParticleField';
+import CompanyCutoffCalculator from '../../components/landing/CompanyCutoffCalculator';
+import TrustBar from './components/TrustBar';
+import api from '../../services/api';
+
+const MODAL_COMPANY_TRACKS = [
+  {
+    id: 'tcs',
+    name: 'TCS Digital',
+    badge: 'Digital & Ninja Assessment',
+    tier: 'Enterprise IT',
+    rounds: [
+      { round: 'Round 1 • Advanced Quant & Logic', score: '92.4%', desc: 'Numerical ability, data interpretation & verbal reasoning accuracy' },
+      { round: 'Round 2 • Hands-on Coding (DSA)', score: 'Passed 10/10', desc: 'Compiler logic, edge cases & memory optimization' },
+      { round: 'Round 3 • Technical & MR Interview', score: '88% Rubric', desc: 'Core CS fundamentals, OOP concepts & project deep-dive' },
+    ],
+  },
+  {
+    id: 'infosys',
+    name: 'Infosys',
+    badge: 'Specialist Programmer & DSE',
+    tier: 'Specialist IT',
+    rounds: [
+      { round: 'Round 1 • Reasoning & Pseudocode', score: '91.2%', desc: 'Mathematical reasoning, algorithmic puzzles & deduction' },
+      { round: 'Round 2 • Hands-on Programming', score: 'Passed 15/15', desc: 'Boundary condition validation & Big-O runtime benchmarks' },
+      { round: 'Round 3 • Technical HR Discussion', score: '85% Rubric', desc: 'Object-oriented programming, DBMS & communication delivery' },
+    ],
+  },
+  {
+    id: 'capgemini',
+    name: 'Capgemini',
+    badge: 'Senior Analyst & Software Engineer',
+    tier: 'Global Tech',
+    rounds: [
+      { round: 'Round 1 • Pseudocode', score: '94.5%', desc: 'Capgemini CRT syntax logic, control flow & data flow accuracy' },
+      { round: 'Round 2 • Monaco DSA', score: 'O(N log N)', desc: 'Time complexity verified across all 18 test cases' },
+      { round: 'Round 3 • AI HR STAR', score: '142 WPM', desc: 'Natural speech pace with 92% STAR rubric score' },
+    ],
+  },
+  {
+    id: 'google',
+    name: 'Google',
+    badge: 'L3/L4 Software Engineer',
+    tier: 'Tier-1 Product',
+    rounds: [
+      { round: 'Round 1 • DSA & Problem Solving', score: 'O(N log N)', desc: 'Graph, dynamic programming & tree complexity optimization' },
+      { round: 'Round 2 • System Design & Concurrency', score: 'Optimal', desc: 'Scalable architecture, thread safety & distributed caching' },
+      { round: 'Round 3 • Googliness & Leadership', score: '94% Rubric', desc: 'Navigating ambiguity, collaboration & engineering ownership' },
+    ],
+  },
+  {
+    id: 'amazon',
+    name: 'Amazon',
+    badge: 'SDE-1 & Cloud Distributed',
+    tier: 'Tier-1 Product',
+    rounds: [
+      { round: 'Round 1 • Online Assessment (OA2)', score: '2/2 Passed', desc: 'Array sliding windows, hash maps & dynamic programming' },
+      { round: 'Round 2 • Data Structures & Algorithms', score: 'O(N) Time', desc: 'Trie, graph traversal (BFS/DFS) & memory constraints' },
+      { round: 'Round 3 • Leadership Principles (LP)', score: '95% STAR', desc: 'Customer obsession, bias for action & deliver results evaluation' },
+    ],
+  },
+  {
+    id: 'zoho',
+    name: 'Zoho Corp',
+    badge: 'MTS Developer & Core Systems',
+    tier: 'Product SaaS',
+    rounds: [
+      { round: 'Round 1 • Core C/Java Programming', score: 'Passed 8/8', desc: 'Pointers, recursion, bitwise operations & memory management' },
+      { round: 'Round 2 • Complex Application Design', score: 'Clean Code', desc: 'Console-based applications, modular flow & zero external libraries' },
+      { round: 'Round 3 • Technical Face-to-Face', score: '89% Rubric', desc: 'Live code review, architectural reasoning & problem breakdown' },
+    ],
+  },
+];
 
 export default function LandingPage() {
-  // Landing page is light-themed — remove dark class while on this page
-  useEffect(() => {
-    document.documentElement.classList.remove('dark');
-    document.documentElement.style.colorScheme = 'light';
-    return () => {
-      // Restore dark theme when leaving landing
-      document.documentElement.classList.add('dark');
-      document.documentElement.style.colorScheme = 'dark';
-    };
-  }, []);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [showDemoModal, setShowDemoModal] = useState(false);
+  const [activeSuiteTab, setActiveSuiteTab] = useState<'interview' | 'codelab' | 'radar'>('interview');
+  const [selectedModalCompanyId, setSelectedModalCompanyId] = useState<string>('tcs');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // FAQ accordion
-  useEffect(() => {
-    document.querySelectorAll('.faq-toggle').forEach((button: any) => {
-      button.addEventListener('click', () => {
-        const content = button.nextElementSibling as HTMLElement;
-        const icon = button.querySelector('.material-symbols-outlined') as HTMLElement;
-        const isOpen = content?.style?.maxHeight && content.style.maxHeight !== '0px';
+  // Interactive Drive-Day Placement Readiness Self-Audit State
+  const AUDIT_PILLARS = [
+    {
+      id: 'dsa',
+      title: 'Monaco CodeLab & DSA',
+      tag: 'Coding Round',
+      items: [
+        { id: 'dsa_1', label: 'Two-Pointer & Sliding Window patterns solved in < 25 mins', level: 'Core' },
+        { id: 'dsa_2', label: 'Binary Search & Monotonic Stack boundary conditions validated', level: 'Core' },
+        { id: 'dsa_3', label: 'Trees, BFS/DFS & Graph cycle detection implemented clean', level: 'Advanced' },
+        { id: 'dsa_4', label: 'Dynamic Programming state transitions (1D & 2D) memoized', level: 'Advanced' },
+      ],
+    },
+    {
+      id: 'core',
+      title: 'Core CS Fundamentals',
+      tag: 'Technical Round',
+      items: [
+        { id: 'core_1', label: 'SQL complex JOINs, B-Tree indexing, transactions & ACID compliance', level: 'Core' },
+        { id: 'core_2', label: 'OS Virtual Memory, Paging, Deadlocks & Thread Concurrency', level: 'Core' },
+        { id: 'core_3', label: 'Computer Networks: TCP 3-way handshake, DNS, HTTPS & REST APIs', level: 'Core' },
+        { id: 'core_4', label: 'OOPs Principles: Polymorphism, Inheritance & SOLID Architecture', level: 'Fundamental' },
+      ],
+    },
+    {
+      id: 'aptitude',
+      title: 'Quantitative & Speed Aptitude',
+      tag: 'Aptitude Filter',
+      items: [
+        { id: 'apt_1', label: 'Time & Work, Speed & Distance mental math shortcuts (< 45s / Q)', level: 'Speed' },
+        { id: 'apt_2', label: 'Data Interpretation & Graph analysis with zero calculation lag', level: 'Accuracy' },
+        { id: 'apt_3', label: 'Syllogisms, Blood Relations & Logical Seating Arrangements', level: 'Logic' },
+      ],
+    },
+    {
+      id: 'interview',
+      title: 'Behavioral STAR & AI Telemetry',
+      tag: 'HR / Bar-Raiser',
+      items: [
+        { id: 'int_1', label: '5 structured STAR stories (Challenge, Conflict, Leadership, Tech Win)', level: 'Rubric' },
+        { id: 'int_2', label: 'Spoken pacing maintained at 130–160 WPM with < 4% filler words', level: 'Vocal' },
+        { id: 'int_3', label: 'ATS resume audit scored > 85 with quantifiable engineering impact', level: 'ATS Score' },
+      ],
+    },
+  ];
 
-        document.querySelectorAll('.faq-content').forEach((c: any) => (c.style.maxHeight = null));
-        document.querySelectorAll('.faq-toggle .material-symbols-outlined').forEach((i: any) => (i.style.transform = 'rotate(0deg)'));
+  const [activeAuditPillarId, setActiveAuditPillarId] = useState<'all' | 'dsa' | 'core' | 'aptitude' | 'interview'>('all');
+  const [checkedAuditItems, setCheckedAuditItems] = useState<Record<string, boolean>>({
+    dsa_1: true,
+    dsa_2: true,
+    apt_1: true,
+    core_1: true,
+    int_1: true,
+  });
 
-        if (!isOpen && content && icon) {
-          content.style.maxHeight = content.scrollHeight + 'px';
-          icon.style.transform = 'rotate(180deg)';
-        }
-      });
+  const toggleAuditItem = (id: string) => {
+    setCheckedAuditItems((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
+  const allAuditItems = AUDIT_PILLARS.flatMap((p) => p.items);
+  const completedAuditCount = allAuditItems.filter((item) => checkedAuditItems[item.id]).length;
+  const auditScorePct = Math.round((completedAuditCount / allAuditItems.length) * 100);
+
+  const checkAllAuditItems = () => {
+    const allChecked: Record<string, boolean> = {};
+    allAuditItems.forEach((i) => {
+      allChecked[i.id] = true;
     });
-  }, []);
+    setCheckedAuditItems(allChecked);
+  };
+
+  const resetAuditItems = () => {
+    setCheckedAuditItems({});
+  };
+
+  const [auditSyncMsg, setAuditSyncMsg] = useState<string>('Live Calibrated Against 2026 Engine');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const tier = auditScorePct >= 75 ? 'Tier-1' : auditScorePct >= 45 ? 'Enterprise IT' : 'Foundational';
+      api.post<{ message: string }>('/api/readiness-audit', {
+        score: auditScorePct,
+        completed_count: completedAuditCount,
+        total_count: allAuditItems.length,
+        tier,
+        checked_items: Object.keys(checkedAuditItems).filter((k) => checkedAuditItems[k]),
+      })
+      .then((res) => {
+        if (res?.data?.message) {
+          setAuditSyncMsg(res.data.message);
+        }
+      })
+      .catch(() => {});
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [auditScorePct, completedAuditCount]);
+
+
+
+  const currentModalCompany =
+    MODAL_COMPANY_TRACKS.find((c) => c.id === selectedModalCompanyId) || MODAL_COMPANY_TRACKS[0];
+
+  const pillars = [
+    {
+      icon: <Mic className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
+      tag: 'Neural Speech & Vision',
+      title: 'AI Mock Interviews',
+      desc: 'Practice realistic interviews with AI-powered feedback on communication, confidence, eye contact, speech pace (WPM), and STAR answer quality.',
+      cta: 'Voice & Vision Calibration',
+    },
+    {
+      icon: <Code2 className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
+      tag: 'Monaco Sandbox',
+      title: 'Coding Assessments',
+      desc: 'Solve company-style coding problems inside an integrated coding workspace with memory and runtime complexity profiling across Python, C++, and Java.',
+      cta: 'O(1) Engine Benchmarks',
+    },
+    {
+      icon: <Zap className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
+      tag: 'Adaptive Engine',
+      title: 'Aptitude Practice',
+      desc: 'Improve quantitative, logical, and verbal reasoning through adaptive assessments calibrated for speed under real campus drive pressure.',
+      cta: 'Speed & Accuracy Index',
+    },
+    {
+      icon: <FileCheck className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
+      tag: 'Resume Intelligence',
+      title: 'ATS Resume Scorer',
+      desc: 'Analyze your resume and identify missing skills, ATS parsability flaws, quantifiable metrics, and recommended impactful engineering project additions.',
+      cta: 'ATS Score & Gap Check',
+    },
+    {
+      icon: <Building2 className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
+      tag: 'Targeted Tracks',
+      title: 'Company Preparation',
+      desc: 'Prepare specifically for Capgemini, TCS, Infosys, Amazon, and Microsoft with vetted round workflows, pseudocode tests, and past drive patterns.',
+      cta: '13+ Company Hiring Tracks',
+    },
+    {
+      icon: <Compass className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
+      tag: 'Dynamic Adaptation',
+      title: 'Adaptive 7-Day Roadmap',
+      desc: 'Every practice quiz and mock interview triggers a recalculation, instantly shifting practice allocation to your chokepoints without cluttering mastered topics.',
+      cta: 'Personalized Daily Plan',
+    },
+  ];
+
+  const faqs = [
+    {
+      q: 'How realistic are the AI mock interviews?',
+      a: 'PlacementOS provides structured practice questions and feedback on your written or spoken response. Its acoustic & visual telemetry evaluates speaking pace (130-160 WPM), filler words, eye contact, and whether your responses adhere to the structured STAR (Situation, Task, Action, Result) framework.',
+    },
+    {
+      q: 'Are the company hiring patterns updated for 2025/2026?',
+      a: 'Yes. Company tracks are continuously calibrated with reviewed past drive patterns, including Capgemini (Pseudocode, Game-based aptitude, Tech/HR), TCS NQT, Infosys, Amazon, and FAANG recruitment syllabuses.',
+    },
+    {
+      q: 'Can I practice if I have zero coding experience?',
+      a: 'Yes. The initial assessment calibrates to your current baseline. If you are a novice, the system establishes a foundational syllabus prioritizing language fundamentals, loop logic, basic data structures, and aptitude problem solving before escalating to complex algorithmic trees.',
+    },
+    {
+      q: 'How does the 7-day adaptive roadmap change over time?',
+      a: 'Every practice problem, quiz, and mock interview you conclude triggers a recalculation. If you score high on dynamic programming but fail an unexpected SQL query, your upcoming roadmap instantly shifts practice allocation to database concepts without cluttering your schedule with mastered topics.',
+    },
+    {
+      q: 'What programming languages are supported in the Monaco IDE?',
+      a: 'Our sandbox supports Python 3, Java, C++, JavaScript, Go, and C#. All test cases compile against standard GNU and JVM toolchains matching corporate testing platforms with memory and Big-O runtime profiling.',
+    },
+    {
+      q: 'Is PlacementOS really 100% free with no paid subscriptions?',
+      a: 'Yes! All paywalls, payment forms, and subscription locks have been completely wiped out. All company tracks, AI mock interviews, Monaco coding sandbox, and ATS resume scoring are 100% unlocked and free.',
+    },
+    {
+      q: 'Do colleges and universities provide institutional access?',
+      a: 'Yes. PlacementOS Campus Enterprise provides batch-level cohort telemetries, placement cell admin dashboards, and centralized benchmarking for engineering colleges across India.',
+    },
+  ];
 
   return (
-    <div className="bg-white font-sans text-gray-900 antialiased min-h-screen"
-         style={{ fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' }}>
+    <div className="min-h-screen bg-[#FFFFFF] dark:bg-[#050811] text-[#1A1A1A] dark:text-[#F3F4F6] font-sans transition-colors duration-200 overflow-x-hidden relative">
+      {/* ── BACKGROUND COSMIC PARTICLE CONSTELLATION ANIMATION (Bright & Dark Mode) ── */}
+      <div className="pointer-events-none fixed inset-0 z-0 opacity-65 dark:opacity-85 transition-opacity">
+        <CosmicParticleField particleCount={65} />
+      </div>
 
-      {/* ── HEADER ── */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-xl border-b border-gray-100 shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
-        <div className="h-16 max-w-7xl mx-auto px-6 lg:px-12 flex items-center justify-between gap-8">
-          <div className="flex items-center gap-3">
-            {/* PlacementOS Logo — blue rounded square with arrow icon */}
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'linear-gradient(135deg, #4F46E5 0%, #3730A3 100%)' }}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                  <path d="M12 4L5 14h4v6h6v-6h4L12 4z" fill="white" strokeLinejoin="round"/>
-                </svg>
-              </div>
-              <div className="flex flex-col leading-none">
-                <span className="font-bold text-[17px] tracking-tight" style={{ color: '#1a1a2e' }}>Placement<span style={{ color: '#4F46E5' }}>OS</span></span>
-                <span className="text-[9px] font-semibold tracking-[0.12em] uppercase" style={{ color: '#4F46E5' }}>AI Placement Intelligence</span>
-              </div>
-            </div>
-          </div>
-          <nav className="hidden lg:flex items-center gap-6">
-            <a href="#product" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">Product</a>
-            <a href="#how-it-works" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">How It Works</a>
-            <a href="#ai-interview" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">AI Interview</a>
-            <a href="#companies" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">Companies</a>
-            <a href="#pricing" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">Pricing</a>
-            <a href="#faq" className="text-sm text-gray-500 hover:text-gray-900 transition-colors">FAQ</a>
+      {/* ── FIXED MAIN HEADER NAVBAR (Always stays at top while scrolling) ── */}
+      <header className="fixed top-0 left-0 right-0 z-50 bg-[#FFFFFF]/95 dark:bg-[#050811]/90 backdrop-blur-md border-b border-[#E5E7EB] dark:border-white/[0.08] shadow-sm transition-all">
+        <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 h-16 sm:h-18 flex items-center justify-between gap-4">
+          {/* Logo */}
+          <Link to="/" className="flex items-center group shrink-0">
+            <PlacementOSBrandLogo showSubtitle={false} />
+          </Link>
+
+          {/* Nav Items — Single-line whitespace-nowrap */}
+          <nav className="hidden lg:flex items-center gap-2 xl:gap-5 2xl:gap-7 text-[14px] xl:text-[15px] font-medium text-[#374151] dark:text-[#D1D5DB]">
+            <a href="#features" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
+              Features
+            </a>
+            <a href="#product-tour" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
+              Platform Tour
+            </a>
+            <a href="#codelab" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
+              CodeLab
+            </a>
+            <a href="#companies" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
+              Company Cutoffs
+            </a>
+            <a href="#roadmap" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
+              Roadmap
+            </a>
+            <a href="#audit" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
+              Readiness Audit
+            </a>
+            <a href="#faq" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
+              FAQ
+            </a>
           </nav>
-          <div className="flex items-center gap-4">
-            <Link className="font-label-md text-label-md text-on-surface-variant hover:text-on-surface px-3 py-2 transition-colors border border-outline-variant rounded-lg" to="/login">Sign In</Link>
-            <Link className="font-label-md text-label-md bg-[#4F46E5] hover:bg-[#4338CA] text-white px-5 py-2.5 rounded-xl transition-all font-semibold shadow-sm" to="/login">Start Preparing</Link>
+
+          {/* Right Action CTAs */}
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <CapgeminiThemeToggle />
+
+            <Link
+              to="/login"
+              className="whitespace-nowrap shrink-0 text-xs font-semibold text-[#374151] dark:text-white hover:text-[#0070AD] px-2.5 py-1.5 transition-colors inline-block"
+            >
+              Sign In
+            </Link>
+            <Link
+              to="/login"
+              className="cg-btn-primary !py-2 !px-3.5 sm:!px-4 text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 shadow-sm"
+            >
+              <span>Build My Plan</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            </Link>
+
+            {/* Mobile Hamburger Button */}
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="lg:hidden p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+              aria-label="Toggle menu"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
         </div>
+
+        {/* Mobile Dropdown Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-gray-200 dark:border-white/10 bg-white/98 dark:bg-[#071326]/98 backdrop-blur-md px-5 py-4 space-y-3 shadow-xl">
+            <nav className="flex flex-col space-y-1.5 text-sm font-medium text-gray-700 dark:text-gray-200">
+              <a
+                href="#features"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+              >
+                Platform Features
+              </a>
+              <a
+                href="#product-tour"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+              >
+                Platform Tour
+              </a>
+              <a
+                href="#codelab"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+              >
+                Monaco CodeLab
+              </a>
+              <a
+                href="#companies"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+              >
+                Company Cutoffs
+              </a>
+              <a
+                href="#roadmap"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+              >
+                7-Day Roadmap
+              </a>
+              <a
+                href="#audit"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+              >
+                Readiness Audit
+              </a>
+              <a
+                href="#faq"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+              >
+                FAQ
+              </a>
+            </nav>
+            <div className="pt-3 border-t border-gray-200 dark:border-white/10 flex flex-col gap-2">
+              <Link
+                to="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full text-center py-2.5 rounded-lg border border-gray-300 dark:border-white/20 text-sm font-semibold text-gray-800 dark:text-white"
+              >
+                Sign In
+              </Link>
+              <Link
+                to="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full text-center py-2.5 rounded-lg bg-[#0070AD] hover:bg-[#005a8c] text-sm font-semibold text-white shadow-md"
+              >
+                Build My Plan →
+              </Link>
+            </div>
+          </div>
+        )}
       </header>
+      {/* Spacer to prevent content jump under fixed navbar */}
+      <div className="h-16 shrink-0" aria-hidden="true" />
 
-      <main className="w-full pt-16 bg-white">
-        <div className="flex flex-col w-full overflow-hidden">
+      {/* ── 1. HERO SECTION (Capgemini Editorial Pattern + PlacementOS Radar Telemetry) ── */}
+      <section className="relative w-full overflow-hidden bg-[#F9FAFB] dark:bg-[#071326]/75 backdrop-blur-[2px] border-b border-[#E5E7EB] dark:border-white/10 min-h-[calc(100vh-4.5rem)] flex items-center py-8 lg:py-12">
+        <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          
+          {/* Left Column: Bold Typography & Capgemini Royal Blue Card */}
+          <div className="lg:col-span-7 space-y-7">
+            <span className="cg-section-tag tracking-wider text-xs sm:text-sm font-bold">— ZERO GUESSWORK PLACEMENT PREPARATION</span>
+            
+            <h1 className="text-3xl sm:text-5xl lg:text-[3.1rem] xl:text-[3.45rem] font-extrabold tracking-tight text-[#111827] dark:text-white leading-[1.12]">
+              Know your placement readiness before Day 1 of campus drives.
+            </h1>
+            
+            <p className="text-base sm:text-lg lg:text-xl text-[#4B5563] dark:text-[#CBD5E1] leading-relaxed max-w-2xl font-normal">
+              Diagnostic assessments, real-time AI mock interviews, Monaco coding sandbox with testcases, and company-specific preparation patterns tailored to your target offers.
+            </p>
 
-          {/* ── HERO ── */}
-          <section className="relative w-full max-w-7xl mx-auto px-6 lg:px-12 pt-12 pb-24 lg:pt-20 lg:pb-32">
-            <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-[700px] h-[450px] rounded-full blur-[140px] pointer-events-none -z-10" style={{ background: 'rgba(79,70,229,0.06)' }} />
-            <div className="absolute top-48 right-12 w-[380px] h-[380px] rounded-full blur-[120px] pointer-events-none -z-10" style={{ background: 'rgba(210,187,255,0.25)' }} />
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-              {/* Left */}
-              <div className="lg:col-span-7 flex flex-col items-start space-y-6">
-                <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border border-[#4F46E5]/20 bg-[#EEF2FF]">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#4F46E5] opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-[#4F46E5]" />
-                  </span>
-                  <span className="text-xs text-[#4F46E5] tracking-wider uppercase font-semibold">AI-Powered Placement Preparation</span>
-                </div>
-
-                <h1 style={{ fontSize: '3rem', lineHeight: '1.08', fontWeight: '700', letterSpacing: '-0.03em' }} className="text-gray-900">
-                  Your placement journey,<br />
-                  <span style={{ background: 'linear-gradient(90deg, #4F46E5, #7C3AED)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                    powered by intelligence.
-                  </span>
-                </h1>
-
-                <div className="space-y-2 max-w-xl">
-                  <p className="text-base font-semibold text-[#4F46E5] tracking-tight">Assess. Practice. Get Hired.</p>
-                  <p className="text-base text-gray-500 leading-relaxed">
-                    PlacementOS <span className="text-gray-700 font-medium">analyzes your skills</span>, simulates real interviews, identifies your gaps, and <span className="text-gray-700 font-medium">continuously adapts</span> your preparation.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-4 pt-2">
-                  <Link to="/login" className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl text-white font-semibold text-sm shadow-lg transition-all hover:opacity-90"
-                    style={{ background: '#4F46E5' }}>
-                    <span>Start Preparing</span>
-                    <span className="material-symbols-outlined text-lg">arrow_forward</span>
-                  </Link>
-                  <a href="#how-it-works" className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl border border-gray-200 bg-white text-gray-700 font-semibold text-sm hover:bg-gray-50 transition-all shadow-sm">
-                    <span className="material-symbols-outlined text-lg text-gray-400">terminal</span>
-                    <span>Explore Platform</span>
-                  </a>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-gray-500">
-                  {['AI-powered preparation', 'Company-specific practice', 'Adaptive learning'].map((t) => (
-                    <div key={t} className="flex items-center gap-2">
-                      <span className="material-symbols-outlined text-[#4F46E5] text-base" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                      <span>{t}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Right – Dashboard Showcase */}
-              <div className="lg:col-span-5 relative mt-8 lg:mt-0">
-                {/* Floating badge top — Mock Score */}
-                <div className="absolute -top-5 -left-4 z-20 hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white shadow-xl border border-gray-100">
-                  <div className="w-7 h-7 rounded-lg bg-gray-100 flex items-center justify-center text-[#4F46E5]">
-                    <span className="material-symbols-outlined text-sm">video_camera_front</span>
-                  </div>
-                  <div>
-                    <div className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Mock Score</div>
-                    <div className="text-xs text-gray-900 font-bold">88.4% Exceptional</div>
-                  </div>
-                </div>
-
-                {/* Floating badge bottom — Streak */}
-                <div className="absolute -bottom-4 -left-4 z-20 flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white shadow-xl border border-gray-100">
-                  <span className="text-lg">🔥</span>
-                  <div>
-                    <div className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold">Prep Consistency</div>
-                    <div className="text-xs text-[#4F46E5] font-bold">Streak: 14 Days</div>
-                  </div>
-                </div>
-
-                {/* Floating badge top-right — Google benchmark */}
-                <div className="absolute -top-7 right-2 z-20 hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gray-900 text-white text-xs font-semibold shadow-xl">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                  <span>Practice readiness: 84%</span>
-                </div>
-
-                {/* Glass Card */}
-                <div className="relative bg-white rounded-2xl shadow-2xl border border-gray-100 p-6 sm:p-7 space-y-5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] uppercase text-gray-400 tracking-wider font-semibold">Telemetry Radar</span>
-                      <h2 className="text-base font-bold text-gray-900 mt-0.5">Placement Readiness</h2>
-                    </div>
-                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-50 text-green-700 text-xs font-bold">
-                      <span>82%</span>
-                      <span>Excellent</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-5 p-4 rounded-xl bg-gray-50">
-                    <div className="relative flex-shrink-0 w-20 h-20">
-                      <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                        <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#E5E7EB" strokeWidth="3.5" />
-                        <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#4F46E5" strokeDasharray="82, 100" strokeLinecap="round" strokeWidth="3.5" />
-                      </svg>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-sm font-bold text-gray-900">82</span>
-                        <span className="text-[9px] text-gray-400 uppercase">Index</span>
-                      </div>
-                    </div>
-                    <div>
-                      <span className="text-sm font-semibold text-gray-900 block">Preparation focus</span>
-                      <p className="text-xs text-gray-500 mt-1 leading-relaxed">A sample readiness view from simulated practice. It does not predict interview outcomes or hiring decisions.</p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    {[
-                      { label: 'Coding & Problem Solving',        pct: 78, warn: null },
-                      { label: 'Technical Interview Delivery',    pct: 84, warn: null },
-                      { label: 'Quantitative & Logic Aptitude',   pct: 91, warn: null },
-                      { label: 'Spoken Communication & Clarity',  pct: 72, warn: '72% Focus' },
-                    ].map((s) => (
-                      <div key={s.label} className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-gray-700 font-medium">{s.label}</span>
-                          <span className={`font-semibold font-mono ${s.warn ? 'text-red-500' : 'text-[#4F46E5]'}`}>{s.warn ?? `${s.pct}%`}</span>
-                        </div>
-                        <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
-                          <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${s.pct}%`, background: s.warn ? '#EF4444' : '#4F46E5' }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="rounded-xl p-4 bg-gray-50 border border-gray-100 flex items-start gap-3">
-                    <span className="material-symbols-outlined text-[#4F46E5] text-lg flex-shrink-0 mt-0.5">auto_awesome</span>
-                    <div>
-                      <p className="text-xs text-gray-700">
-                        <strong className="font-semibold">AI Recommendation:</strong> Your technical skills are strong. Focus on communication this week.
-                      </p>
-                      <Link to="/login" className="inline-flex items-center gap-1 text-xs text-[#4F46E5] font-semibold mt-2 hover:underline">
-                        View My Roadmap <span className="material-symbols-outlined text-sm">arrow_forward</span>
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* ── STATS STRIP ── */}
-          <section className="w-full bg-gray-50 border-y border-gray-100 py-10">
-            <div className="max-w-7xl mx-auto px-6 lg:px-12">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-                {[
-                  { num: '10K+', label: 'Aspiring Engineers', color: 'text-gray-900' },
-                  { num: '50K+', label: 'Diagnostic Assessments', color: 'text-[#4F46E5]' },
-                  { num: '25K+', label: 'AI Mock Interviews Run', color: 'text-gray-900' },
-                  { num: '100+', label: 'Company Hiring Patterns', color: 'text-[#7C3AED]' },
-                ].map((s) => (
-                  <div key={s.label} className="flex flex-col items-center md:items-start space-y-1">
-                    <span className={`text-4xl font-bold tracking-tight font-mono ${s.color}`}>{s.num}</span>
-                    <span className="text-sm text-gray-500 font-medium">{s.label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* ── 6 CORE PILLARS ── */}
-          <section className="w-full max-w-7xl mx-auto px-6 lg:px-12 py-24 space-y-14" id="product">
-            <div className="max-w-2xl space-y-3">
-              <span className="text-xs text-[#4F46E5] uppercase tracking-widest font-semibold">Engineered for Excellence</span>
-              <h2 className="text-3xl font-bold text-gray-900 tracking-tight leading-snug">Everything you need to turn rejection into an offer letter.</h2>
-              <p className="text-base text-gray-500 leading-relaxed">High-fidelity simulation engines that replace generic tutorials with tailored, outcome-focused interview calibration.</p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {[
-                { icon: 'record_voice_over', title: 'AI Mock Interviews',  desc: 'Practice realistic interviews with AI-powered feedback on communication, confidence, eye contact and answer quality.',                                         cta: 'Voice & Vision Calibration' },
-                { icon: 'code_blocks',       title: 'Coding Assessments',  desc: 'Solve company-style coding problems inside an integrated coding workspace with memory and runtime complexity profiling.',                                           cta: 'O(1) Engine Benchmarks' },
-                { icon: 'calculate',         title: 'Aptitude Practice',   desc: 'Improve quantitative, logical and verbal reasoning through adaptive assessments calibrated for speed under pressure.',                                               cta: 'Speed & Accuracy Index' },
-                { icon: 'article',           title: 'Resume Intelligence', desc: 'Analyze your resume and identify missing skills, ATS parsability flaws, and recommended impactful project additions.',                                              cta: 'ATS Score & Gap Check' },
-                { icon: 'apartment',         title: 'Company Preparation', desc: "Prepare specifically for the companies and roles you're targeting with vetted questions from previous campus drive cycles.",                                         cta: '100+ Hiring Workflows' },
-                { icon: 'route',             title: 'Adaptive Roadmaps',   desc: 'Your preparation plan changes automatically based on your performance, prioritizing the high-yield topics that matter most.',                                        cta: 'Dynamic Prioritization' },
-              ].map((f) => (
-                <div key={f.title} className="p-7 rounded-2xl bg-white border border-gray-100 shadow-sm hover:shadow-md transition-all flex flex-col justify-between space-y-5">
-                  <div className="space-y-4">
-                    <div className="w-11 h-11 rounded-xl bg-[#EEF2FF] flex items-center justify-center text-[#4F46E5]">
-                      <span className="material-symbols-outlined text-xl">{f.icon}</span>
-                    </div>
-                    <h3 className="text-base font-bold text-gray-900">{f.title}</h3>
-                    <p className="text-sm text-gray-500 leading-relaxed">{f.desc}</p>
-                  </div>
-                  <Link to="/login" className="flex items-center text-[#4F46E5] text-sm font-semibold gap-0.5 hover:gap-1.5 transition-all cursor-pointer">
-                    <span>{f.cta}</span>
-                    <span className="material-symbols-outlined text-sm">chevron_right</span>
-                  </Link>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* ── HOW IT WORKS ── */}
-          <section className="w-full bg-[#F5F5FF] py-24" id="how-it-works">
-            <div className="max-w-7xl mx-auto px-6 lg:px-12 space-y-14">
-              <div className="text-center max-w-2xl mx-auto space-y-3">
-                <span className="text-xs text-[#4F46E5] uppercase tracking-widest font-semibold">The Diagnostic Architecture</span>
-                <h2 className="text-3xl font-bold text-gray-900 tracking-tight">Six steps from uncertainty to your top offer</h2>
-                <p className="text-sm text-gray-500">A closed <span className="text-[#4F46E5] font-medium">feedback loop</span> engineered to accelerate skill acquisition.</p>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-                {[
-                  { n: '01', title: 'Build Your Profile',    desc: 'Input branch, aspirational companies, target packages, and graduation date.' },
-                  { n: '02', title: 'Take Assessment',       desc: 'Complete a 45-minute baseline across coding, system logic, and communication.' },
-                  { n: '03', title: 'Identify Skill Gaps',   desc: 'Algorithms isolate root blindspots holding your overall readiness score back.' },
-                  { n: '04', title: 'Follow Roadmap',        desc: 'Execute a prioritized, day-by-day practice sprint tailored to company bars.' },
-                  { n: '05', title: 'Practice & Improve',    desc: 'Engage in multimodal AI video interviews and time-pressured coding tests.' },
-                  { n: '06', title: 'Reassess',              desc: 'Measure delta gains, recalculate probability curves, and repeat the cycle.' },
-                ].map((s) => (
-                  <div key={s.n} className="flex flex-col p-5 rounded-xl bg-white border border-gray-100 shadow-sm space-y-2.5">
-                    <span className="text-sm font-bold text-[#4F46E5] font-mono">{s.n}</span>
-                    <h4 className="text-sm font-bold text-gray-900 leading-snug">{s.title}</h4>
-                    <p className="text-xs text-gray-500 leading-relaxed">{s.desc}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* ── ADAPTIVE LOOP (DARK) ── */}
-          <section className="w-full py-24 relative overflow-hidden" style={{ background: '#0F0F1A' }}>
-            <div className="absolute top-1/2 left-1/4 -translate-y-1/2 w-96 h-96 rounded-full blur-[130px] pointer-events-none" style={{ background: 'rgba(79,70,229,0.15)' }} />
-            <div className="max-w-7xl mx-auto px-6 lg:px-12 space-y-14">
-              <div className="max-w-3xl space-y-4">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#4F46E5]/30 bg-[#4F46E5]/10">
-                  <span className="text-[10px] text-[#A5B4FC] uppercase tracking-widest font-semibold">Continuous Dynamic Optimization</span>
-                </div>
-                <h2 className="text-3xl font-bold text-white tracking-tight">Your preparation evolves with you.</h2>
-                <p className="text-base text-gray-400 leading-relaxed">
-                  PlacementOS <span className="text-[#A5B4FC] font-medium">continuously analyzes</span> your performance and adjusts your preparation around the areas where you need the <span className="text-[#A5B4FC] font-medium">most improvement</span>.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-
-                {/* Loop Visualizer */}
-                <div className="lg:col-span-6 flex flex-col items-center justify-center p-8 rounded-2xl border border-white/10" style={{ background: 'rgba(255,255,255,0.05)' }}>
-                  <div className="relative w-72 h-72 flex items-center justify-center">
-                    {/* Center core */}
-                    <div className="w-36 h-36 rounded-full flex flex-col items-center justify-center text-center p-3 z-10" style={{ background: 'rgba(79,70,229,0.25)', border: '1px solid rgba(79,70,229,0.4)' }}>
-                      <span className="text-[9px] text-[#A5B4FC] uppercase tracking-widest font-semibold">Telemetry</span>
-                      <span className="text-sm font-bold text-white mt-1">ADAPTIVE<br/>CORE</span>
-                    </div>
-                    {/* Orbit ring */}
-                    <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 100 100">
-                      <circle cx="50" cy="50" fill="none" r="44" stroke="rgba(255,255,255,0.1)" strokeDasharray="3 3" strokeWidth="1" />
-                    </svg>
-                    {/* Node labels */}
-                    {[
-                      { pos: 'top-0 left-1/2 -translate-x-1/2',   label: '1. ASSESS',    highlight: false },
-                      { pos: 'top-[20%] right-0',                   label: '2. ANALYZE',   highlight: false },
-                      { pos: 'bottom-[20%] right-0',                label: '3. PRACTICE',  highlight: false },
-                      { pos: 'bottom-0 left-1/2 -translate-x-1/2', label: '4. REVIEW',    highlight: false },
-                      { pos: 'bottom-[20%] left-0',                 label: '5. ADAPT',     highlight: false },
-                      { pos: 'top-[20%] left-0',                    label: '6. RE-ASSESS', highlight: true  },
-                    ].map((node) => (
-                      <div key={node.label} className={`absolute ${node.pos} px-2 py-1 rounded-lg text-[10px] font-bold shadow-md`}
-                        style={{ background: node.highlight ? '#4F46E5' : 'rgba(255,255,255,0.1)', color: node.highlight ? '#fff' : '#D1D5DB' }}>
-                        {node.label}
-                      </div>
-                    ))}
-                  </div>
-                  <span className="text-xs text-gray-500 font-mono mt-4">Active cycle: 14 iterations completed</span>
-                </div>
-
-                {/* Right panels */}
-                <div className="lg:col-span-6 space-y-4">
-                  {/* Baseline card */}
-                  <div className="p-5 rounded-2xl border border-white/10 space-y-4" style={{ background: 'rgba(255,255,255,0.05)' }}>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-[#A5B4FC] uppercase tracking-widest font-semibold">Diagnostic Baseline (Day 1)</span>
-                      <span className="text-xs text-gray-500 font-mono">Completed May 12</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-3">
-                      {[
-                        { label: 'Coding',    val: '72%',     warn: false },
-                        { label: 'Aptitude',  val: '84%',     warn: false },
-                        { label: 'Interview', val: '61% Low', warn: true  },
-                      ].map(c => (
-                        <div key={c.label} className="p-3 rounded-xl" style={{ background: 'rgba(255,255,255,0.07)' }}>
-                          <span className="text-[10px] uppercase tracking-wider font-semibold block" style={{ color: c.warn ? '#FCA5A5' : '#9CA3AF' }}>{c.label}</span>
-                          <span className="text-base font-bold font-mono" style={{ color: c.warn ? '#FCA5A5' : '#F9FAFB' }}>{c.val}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* AI Chokepoint */}
-                  <div className="p-5 rounded-2xl flex items-start gap-3 border border-[#4F46E5]/20" style={{ background: 'rgba(79,70,229,0.1)' }}>
-                    <span className="material-symbols-outlined text-[#A5B4FC] text-xl flex-shrink-0">troubleshoot</span>
-                    <div>
-                      <h4 className="text-sm font-bold text-white">AI Detected Chokepoint</h4>
-                      <p className="text-xs text-gray-400 mt-1 leading-relaxed">Strong DSA problem solving, but non-structured behavioral responses (STAR format missing in 4 out of 5 prompts). Spoken fluency drops during technical elaboration.</p>
-                    </div>
-                  </div>
-
-                  {/* 7-day allocation */}
-                  <div className="p-5 rounded-2xl border border-white/10 space-y-4" style={{ background: 'rgba(255,255,255,0.05)' }}>
-                    <span className="text-[10px] text-[#A5B4FC] uppercase tracking-widest font-semibold">New 7-Day Target Allocation</span>
-                    <div className="grid grid-cols-4 gap-2 text-center">
-                      {[
-                        { pct: '20%', label: 'Coding',    active: false },
-                        { pct: '15%', label: 'Aptitude',  active: false },
-                        { pct: '40%', label: 'Interview', active: true  },
-                        { pct: '25%', label: 'Core CS',   active: false },
-                      ].map(a => (
-                        <div key={a.label} className="p-3 rounded-xl text-center" style={{ background: a.active ? '#4F46E5' : 'rgba(255,255,255,0.07)' }}>
-                          <span className="text-sm font-bold font-mono block" style={{ color: '#F9FAFB' }}>{a.pct}</span>
-                          <span className="text-[10px] uppercase tracking-wider block mt-1" style={{ color: a.active ? '#C7D2FE' : '#6B7280' }}>{a.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* ── AI MOCK INTERVIEW ── */}
-          <section className="w-full max-w-7xl mx-auto px-6 lg:px-12 py-24 space-y-14" id="ai-interview">
-            <div className="max-w-2xl space-y-3">
-              <span className="text-xs text-[#4F46E5] uppercase tracking-widest font-semibold">Real-Time Acoustic & Visual Telemetry</span>
-              <h2 className="text-3xl font-bold text-gray-900 tracking-tight">Practice the interview before the interview happens.</h2>
-              <p className="text-base text-gray-500 leading-relaxed">No pre-recorded static tapes. Experience real-time adaptive questioning that probes <span className="text-[#4F46E5] font-medium">deeper</span> into your technical assertions.</p>
-            </div>
-            <div className="rounded-3xl bg-white border border-gray-100 shadow-xl p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-
-              {/* Left: Interview video */}
-              <div className="lg:col-span-7 flex flex-col space-y-4">
-                <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-gray-900 shadow-inner">
-                  <img className="w-full h-full object-cover" alt="Professional female tech interviewer in office setting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBMc1NEIt8v5i8oSq3_IC0841EqUlbf1_l1zcXEx6bje6xcsR0OFs6qQfpZt68iGAJ82Qm5PPlDS7KDZHeZTAdPo7BOwcNuDriO9_fignHHqxgoQ_N-EU18Qi5rlBIGYmAFyDLEHoZA0uU2yZvozy77BGvffYYUC8u-MXliAhkfKEu5-f4uvIMAvA_8uRrlP60QerD8oAARIPQi7jP7me7KC38zhQTzR8qJYLlmGJyVou50tbYBQnm4" />
-                  {/* Live badge + timer */}
-                  <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-white text-xs font-bold" style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)' }}>
-                      <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                      LIVE MOCK // GOOGLE L4 ROUND
-                    </div>
-                    <div className="px-3 py-1 rounded-full text-white text-xs font-mono" style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)' }}>00:18:42</div>
-                  </div>
-                  {/* Question overlay */}
-                  <div className="absolute bottom-3 left-3 right-3 p-4 rounded-xl space-y-2" style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)' }}>
-                    <div className="flex items-start gap-2">
-                      <span className="text-[10px] text-[#A5B4FC] uppercase font-semibold whitespace-nowrap">Interviewer AI</span>
-                      <span className="text-xs text-gray-200">"How would you ensure thread-safety in this shared cache implementation?"</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {[2,3,1,2.5,1.5,3,2].map((h, i) => (
-                        <span key={i} className="w-1 rounded-full bg-[#A5B4FC] animate-pulse" style={{ height: `${h * 4}px`, animationDelay: `${i * 80}ms` }} />
-                      ))}
-                      <span className="text-[10px] text-[#A5B4FC] uppercase ml-1">AI is listening...</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between px-1">
-                  <div className="flex items-center gap-2 text-xs text-gray-400">
-                    <span className="w-2 h-2 rounded-full bg-[#4F46E5] animate-ping" />
-                    Neural audio synthesis: 48kHz / Low Latency
-                  </div>
-                  <Link to="/login" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-sm font-semibold shadow hover:opacity-90 transition-all" style={{ background: '#4F46E5' }}>
-                    Start AI Interview
-                    <span className="material-symbols-outlined text-base">mic</span>
-                  </Link>
-                </div>
-              </div>
-
-              {/* Right: Behavioral Telemetry */}
-              <div className="lg:col-span-5 space-y-5">
-                <div>
-                  <span className="text-[10px] text-gray-400 uppercase tracking-widest font-semibold">Behavioral Telemetry</span>
-                  <h3 className="text-base font-bold text-gray-900 mt-1">Live Candidate Metrics</h3>
-                </div>
-                <div className="space-y-3">
-                  {[
-                    { icon: 'visibility', label: 'Eye Contact & Attention',  val: '92% Optimal', pct: 92, color: '#10B981' },
-                    { icon: 'psychology', label: 'Vocal Confidence Index',   val: '84% Solid',   pct: 84, color: '#4F46E5' },
-                    { icon: 'forum',      label: 'Structure (STAR Protocol)',val: '88% Aligned',  pct: 88, color: '#4F46E5' },
-                  ].map((m) => (
-                    <div key={m.label} className="p-4 rounded-xl bg-gray-50 border border-gray-100 space-y-2">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-gray-700 font-medium flex items-center gap-2">
-                          <span className="material-symbols-outlined text-base" style={{ color: m.color }}>{m.icon}</span>
-                          {m.label}
-                        </span>
-                        <span className="text-xs font-bold font-mono" style={{ color: m.color }}>{m.val}</span>
-                      </div>
-                      <div className="h-1.5 w-full bg-gray-200 rounded-full overflow-hidden">
-                        <div className="h-full rounded-full transition-all duration-700" style={{ width: `${m.pct}%`, background: m.color }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-4 rounded-xl bg-gray-50 border border-gray-100">
-                    <span className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold block">Speaking Pace</span>
-                    <div className="text-xl font-bold text-gray-900 font-mono mt-1">138 <span className="text-sm font-semibold text-gray-400">WPM</span></div>
-                    <span className="text-[10px] text-green-600 font-medium">75% Optimal Range</span>
-                  </div>
-                  <div className="p-4 rounded-xl bg-gray-50 border border-gray-100">
-                    <span className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold block">Filler Words Detected</span>
-                    <div className="text-xl font-bold text-gray-900 font-mono mt-1">6 <span className="text-sm font-semibold text-gray-400">Instances</span></div>
-                    <span className="text-[10px] text-gray-400 font-mono">"basically" "like"</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-          {/* ── SKILL GAP ── */}
-          <section className="w-full bg-[#F5F5FF] py-24">
-            <div className="max-w-7xl mx-auto px-6 lg:px-12 space-y-14">
-              <div className="max-w-2xl space-y-3">
-                <span className="text-xs text-[#4F46E5] uppercase tracking-widest font-semibold">Data-Driven Diagnostic</span>
-                <h2 className="text-3xl font-bold text-gray-900 tracking-tight">Know what is holding you back.</h2>
-                <p className="text-base text-gray-500 leading-relaxed">
-                  Candidates fail interviews not from a lack of intelligence, but from <span className="text-gray-700 font-medium">undetected micro-weaknesses</span>. We map your complete topology.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                {/* Left: competency bars */}
-                <div className="lg:col-span-7 p-7 rounded-2xl bg-white border border-gray-100 shadow-sm space-y-5">
-                  <div className="flex items-center justify-between pb-1">
-                    <h3 className="text-sm font-bold text-gray-900">Core Competency Matrix</h3>
-                    <span className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Percentile vs Top 5%</span>
-                  </div>
-                  {[
-                    { label: 'Data Structures & Algorithms',    pct: 78, gap: false },
-                    { label: 'Java & Object Oriented Design',   pct: 86, gap: false },
-                    { label: 'SQL & Relational Schema Modeling',pct: 61, gap: false },
-                    { label: 'DBMS & Operating Systems',        pct: 70, gap: false },
-                  ].map(b => (
-                    <div key={b.label} className="space-y-1.5">
-                      <div className="flex justify-between text-xs">
-                        <span className="text-gray-700 font-medium">{b.label}</span>
-                        <span className="font-mono font-semibold text-[#4F46E5]">{b.pct}%</span>
-                      </div>
-                      <div className="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
-                        <div className="h-full rounded-full" style={{ width: `${b.pct}%`, background: '#4F46E5' }} />
-                      </div>
-                    </div>
-                  ))}
-                  {/* Gap row */}
-                  <div className="p-3 rounded-xl border border-red-100 bg-red-50 space-y-1.5">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-red-600 font-bold flex items-center gap-1.5">
-                        <span className="material-symbols-outlined text-sm">priority_high</span>
-                        Communication & Articulation
-                      </span>
-                      <span className="font-mono font-bold text-red-600">54% Gap Detected</span>
-                    </div>
-                    <div className="h-2 w-full bg-red-100 rounded-full overflow-hidden">
-                      <div className="h-full rounded-full bg-red-500" style={{ width: '54%' }} />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right: prescription */}
-                <div className="lg:col-span-5 p-7 rounded-2xl bg-white border border-gray-100 shadow-sm flex flex-col space-y-5">
-                  <div className="w-10 h-10 rounded-xl bg-red-50 text-red-500 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-xl">troubleshoot</span>
-                  </div>
-                  <h3 className="text-base font-bold text-gray-900 leading-snug">Your biggest improvement opportunity is <span className="text-[#4F46E5]">communication.</span></h3>
-                  <p className="text-sm text-gray-500 leading-relaxed">While your technical coding solutions pass all test cases, technical panel reviewers penalize rambling introductions and disorganized project walkthroughs.</p>
-                  <div className="space-y-2">
-                    <span className="text-[10px] uppercase tracking-widest text-gray-400 font-semibold block">Immediate Prescription</span>
-                    {['3 Structured Mock Interviews (System Design)', '2 HR & Behavioral STAR Sessions', '1 Comprehensive Communication Baseline Re-test'].map(p => (
-                      <div key={p} className="flex items-center gap-2.5 text-sm text-gray-700 py-1">
-                        <span className="material-symbols-outlined text-[#4F46E5] text-base" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                        {p}
-                      </div>
-                    ))}
-                  </div>
-                  <Link to="/login" className="w-full py-3.5 rounded-xl text-white text-sm font-bold text-center block hover:opacity-90 transition-all mt-2" style={{ background: '#4F46E5' }}>
-                    Improve This Skill →
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* ── COMPANY CATALOG ── */}
-          <section className="w-full max-w-7xl mx-auto px-6 lg:px-12 py-24 space-y-16" id="companies">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-              <div className="max-w-2xl space-y-3">
-                <span className="font-label-caps text-label-caps text-primary uppercase tracking-wider font-semibold">Vetted Hiring Blueprints</span>
-                <h2 className="font-headline-lg text-headline-lg text-on-surface font-bold tracking-tight">Prepare for the role. Not just the company.</h2>
-                <p className="font-body-lg text-body-lg text-on-surface-variant">Access role-focused practice templates. Current job requirements and interview steps should always be verified on each employer’s official careers site.</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="font-label-md text-label-md text-on-surface-variant">Filtering:</span>
-                <span className="px-3 py-1 rounded-full bg-primary text-on-primary font-label-md text-label-md font-semibold">All Top Tech</span>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[
-                { name: 'Google', tier: 'Technology', focus: 'Algorithms, systems, communication' },
-                { name: 'Amazon', tier: 'Technology', focus: 'Coding, behavioral examples, delivery' },
-                { name: 'Microsoft', tier: 'Technology', focus: 'Problem solving, core CS, projects' },
-                { name: 'Goldman Sachs', tier: 'Financial services', focus: 'Programming, aptitude, communication' },
-                { name: 'TCS', tier: 'IT services', focus: 'Aptitude, programming foundations, projects' },
-                { name: 'Infosys', tier: 'IT services', focus: 'Programming, CS fundamentals, projects' },
-                { name: 'Accenture', tier: 'Consulting', focus: 'Reasoning, coding, communication' },
-                { name: 'Cognizant', tier: 'IT services', focus: 'Aptitude, core CS, interview practice' },
-                { name: 'Wipro', tier: 'IT services', focus: 'Aptitude, programming, communication' },
-              ].map((c) => (
-                <div key={c.name} className="p-6 rounded-2xl bg-white border border-gray-100 shadow-sm hover:shadow-md transition-all space-y-5 flex flex-col justify-between">
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-base font-bold text-gray-900">{c.name}</span>
-                      <span className="px-2.5 py-1 rounded-md bg-indigo-50 text-[10px] font-bold text-[#4F46E5] uppercase tracking-wider">{c.tier}</span>
-                    </div>
-                    <div className="space-y-1 text-xs text-gray-500">
-                      <div><strong className="text-gray-700">Practice focus:</strong> {c.focus}</div>
-                      <div><strong className="text-gray-700">Process:</strong> verify current details on the official careers site</div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-xs">
-                        <span className="text-gray-400">Practice readiness</span>
-                        <span className="font-mono font-bold text-[#4F46E5]">0%</span>
-                      </div>
-                      <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
-                        <div className="h-full rounded-full bg-[#4F46E5]" style={{ width: '0%' }} />
-                      </div>
-                    </div>
-                  </div>
-                  <Link to="/login" className="w-full py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold text-center block transition-all">
-                    View Preparation →
-                  </Link>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* ── 7-DAY ROADMAP ── */}
-          <section className="w-full bg-[#F5F5FF] py-24" id="roadmap">
-            <div className="max-w-7xl mx-auto px-6 lg:px-12 space-y-12">
-              <div className="max-w-2xl space-y-3">
-                <span className="text-xs text-[#4F46E5] uppercase tracking-widest font-semibold">Structured Micro-Sprints</span>
-                <h2 className="text-3xl font-bold text-gray-900 tracking-tight">A preparation plan built around you.</h2>
-                <p className="text-base text-gray-500 leading-relaxed">
-                  No infinite, overwhelming backlogs. A focused 7-day tactical loop that updates every evening based on <span className="text-[#4F46E5] font-medium">where you stumble</span>.
-                </p>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-                {[
-                  { day: '01', title: 'Assessment & Analysis',  desc: 'Diagnostic baseline across 3 core subjects.',          status: 'COMPLETED', done: true,  today: false, icon: null },
-                  { day: '02', title: 'Arrays + Strings',       desc: 'Sliding window, two pointers & hash maps.',             status: 'COMPLETED', done: true,  today: false, icon: null },
-                  { day: '03', title: 'DSA + Aptitude',         desc: 'Binary trees, logic deduction & speed tests.',          status: 'TODAY',     done: false, today: true,  icon: null },
-                  { day: '04', title: 'Technical Interview',    desc: 'Live code narration & edge case defending.',            status: 'UPCOMING',  done: false, today: false, icon: 'schedule' },
-                  { day: '05', title: 'Core CS Concepts',       desc: 'OS threads, indexing, network handshakes.',             status: 'UPCOMING',  done: false, today: false, icon: 'schedule' },
-                  { day: '06', title: 'AI Mock Interview',      desc: 'Full dress rehearsal with live telemetry.',             status: 'UPCOMING',  done: false, today: false, icon: 'schedule' },
-                  { day: '07', title: 'Final Assessment',       desc: 'Recalibrate index and finalize job readiness.',         status: 'MILESTONE', done: false, today: false, icon: 'flag' },
-                ].map((d) => (
-                  d.today ? (
-                    <div key={d.day} className="p-4 rounded-2xl flex flex-col justify-between space-y-4 relative overflow-hidden" style={{ background: '#4F46E5' }}>
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold font-mono text-indigo-200">DAY {d.day}</span>
-                          <span className="px-2 py-0.5 rounded-full bg-white text-[#4F46E5] text-[9px] font-bold uppercase tracking-wider">Today</span>
-                        </div>
-                        <h4 className="text-sm font-bold text-white leading-snug">{d.title}</h4>
-                        <p className="text-xs text-indigo-200 leading-relaxed">{d.desc}</p>
-                      </div>
-                      <button className="w-full py-2 rounded-lg bg-white text-[#4F46E5] text-xs font-bold hover:bg-indigo-50 transition-all">
-                        Resume Sprint
-                      </button>
-                    </div>
-                  ) : (
-                    <div key={d.day} className="p-4 rounded-2xl bg-white border border-gray-100 shadow-sm flex flex-col justify-between space-y-4">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold font-mono text-gray-400">DAY {d.day}</span>
-                          {d.done
-                            ? <span className="material-symbols-outlined text-[#4F46E5] text-base" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                            : <span className="material-symbols-outlined text-gray-300 text-base">{d.icon ?? 'schedule'}</span>
-                          }
-                        </div>
-                        <h4 className="text-sm font-bold text-gray-900 leading-snug">{d.title}</h4>
-                        <p className="text-xs text-gray-400 leading-relaxed">{d.desc}</p>
-                      </div>
-                      <span className={`px-2 py-1 rounded text-[10px] text-center font-bold uppercase tracking-wider ${
-                        d.done     ? 'bg-indigo-50 text-[#4F46E5]' :
-                        d.status === 'MILESTONE' ? 'bg-amber-50 text-amber-600' :
-                        'bg-gray-50 text-gray-400'
-                      }`}>
-                        {d.status}
-                      </span>
-                    </div>
-                  )
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* ── ANALYTICS ── */}
-          <section className="w-full max-w-7xl mx-auto px-6 lg:px-12 py-24 space-y-12">
-            <div className="max-w-2xl space-y-3">
-              <span className="text-xs text-[#4F46E5] uppercase tracking-widest font-semibold">Continuous Trajectory</span>
-              <h2 className="text-3xl font-bold text-gray-900 tracking-tight">Quantifiable progress, session over session.</h2>
-              <p className="text-base text-gray-500 leading-relaxed">
-                Watch your <span className="text-[#4F46E5] font-medium">Readiness Index</span> compound. PlacementOS converts subjective <span className="text-[#4F46E5] font-medium">interview feelings</span> into hard mathematical telemetry.
-              </p>
-            </div>
-            <div className="p-8 rounded-3xl bg-white border border-gray-100 shadow-xl space-y-8">
-              {/* Metrics row */}
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-6 pb-2 border-b border-gray-100">
-                {[
-                  { label: 'Overall Readiness',   val: '82%', delta: '+14%' },
-                  { label: 'Technical DSA',        val: '78%', delta: '+8%'  },
-                  { label: 'Communication',        val: '84%', delta: '+21%' },
-                  { label: 'Aptitude Logic',       val: '91%', delta: '+5%'  },
-                  { label: 'Interview Composure',  val: '76%', delta: '+12%' },
-                ].map((m) => (
-                  <div key={m.label} className="space-y-1">
-                    <span className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">{m.label}</span>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-bold text-gray-900 font-mono">{m.val}</span>
-                      <span className="text-xs font-bold text-[#4F46E5]">{m.delta}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              {/* Chart */}
-              <div className="w-full relative" style={{ height: '200px' }}>
-                <svg className="w-full h-full overflow-visible" fill="none" viewBox="0 0 1000 200" preserveAspectRatio="none">
-                  <defs>
-                    <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#4F46E5" stopOpacity="0.15"/>
-                      <stop offset="100%" stopColor="#4F46E5" stopOpacity="0.02"/>
-                    </linearGradient>
-                  </defs>
-                  {/* Grid lines */}
-                  {[40,80,120,160].map(y => <line key={y} x1="0" x2="1000" y1={y} y2={y} stroke="#F3F4F6" strokeWidth="1"/>)}
-                  {/* Area fill */}
-                  <path d="M 0 175 L 0 155 C 200 140, 350 110, 500 85 C 650 60, 800 50, 1000 20 L 1000 175 Z" fill="url(#areaGrad)"/>
-                  {/* Line */}
-                  <path d="M 0 155 C 200 140, 350 110, 500 85 C 650 60, 800 50, 1000 20" stroke="#4F46E5" strokeWidth="2.5" strokeLinecap="round" fill="none"/>
-                  {/* Dots */}
-                  <circle cx="0"    cy="155" r="5" fill="white" stroke="#4F46E5" strokeWidth="2.5"/>
-                  <circle cx="500"  cy="85"  r="5" fill="white" stroke="#4F46E5" strokeWidth="2.5"/>
-                  <circle cx="750"  cy="52"  r="5" fill="white" stroke="#4F46E5" strokeWidth="2.5"/>
-                  <circle cx="1000" cy="20"  r="6" fill="#4F46E5" stroke="white" strokeWidth="2.5"/>
-                </svg>
-              </div>
-              {/* X labels */}
-              <div className="flex justify-between text-xs text-gray-400 font-mono -mt-2">
-                <span>Sprint Day 1 (68%)</span>
-                <span>Sprint Day 3 (73%)</span>
-                <span>Sprint Day 5 (78%)</span>
-                <span className="text-[#4F46E5] font-semibold">Sprint Day 7 (82% Target Met)</span>
-              </div>
-            </div>
-          </section>
-
-
-          {/* ── PRICING ── */}
-          <section className="w-full max-w-7xl mx-auto px-6 lg:px-12 py-24 space-y-14" id="pricing">
-            <div className="text-center max-w-2xl mx-auto space-y-3">
-              <span className="text-xs text-[#4F46E5] uppercase tracking-widest font-semibold">Transparent Investment</span>
-              <h2 className="text-3xl font-bold text-gray-900 tracking-tight">Invest in your career launchpad</h2>
-              <p className="text-sm text-gray-500">Simple, outcome-focused pricing with <span className="text-gray-700 font-medium">zero hidden</span> subscriptions.</p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
-              {/* Free */}
-              <div className="p-7 rounded-2xl bg-white border border-gray-100 shadow-sm flex flex-col justify-between space-y-7">
-                <div className="space-y-5">
-                  <div>
-                    <h3 className="text-lg font-bold text-gray-900">Starter Diagnostic</h3>
-                    <p className="text-sm text-gray-500 mt-1">Baseline testing and foundational practice for students starting out.</p>
-                  </div>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-4xl font-bold text-gray-900 font-mono">₹0</span>
-                    <span className="text-sm text-gray-400">/ forever</span>
-                  </div>
-                  <div className="space-y-2.5">
-                    {['1 Comprehensive Diagnostic Assessment', 'Core Competency Skill Gap Breakdown', '1 Full AI Mock Interview Session'].map(f => (
-                      <div key={f} className="flex items-center gap-2.5 text-sm text-gray-700">
-                        <span className="material-symbols-outlined text-[#4F46E5] text-base" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                        {f}
-                      </div>
-                    ))}
-                    {['Adaptive Continuous Roadmaps', 'Company-Specific Hiring Blueprints'].map(f => (
-                      <div key={f} className="flex items-center gap-2.5 text-sm text-gray-400 line-through">
-                        <span className="material-symbols-outlined text-gray-300 text-base">cancel</span>
-                        {f}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <button className="w-full py-3 rounded-xl border border-gray-200 text-gray-700 text-sm font-semibold hover:bg-gray-50 transition-all">
-                  Get Started Free
+            {/* Solid Royal Blue Action Box */}
+            <div className="bg-[#0070AD] text-white p-6 sm:p-7 xl:p-8 rounded-2xl shadow-xl space-y-4 border border-white/10">
+              <div className="flex flex-wrap items-center gap-3.5">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-2 px-6 sm:px-7 py-3 sm:py-3.5 rounded-full bg-white text-[#0070AD] hover:bg-gray-100 font-bold text-sm sm:text-base transition-all shadow-md"
+                >
+                  <span>Build My Preparation Plan</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <button
+                  onClick={() => setShowDemoModal(true)}
+                  className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 sm:py-3.5 rounded-full border border-white/40 hover:bg-white/10 text-white font-medium text-xs sm:text-sm transition-all cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 fill-white" />
+                  <span>Interactive Cockpit Preview</span>
                 </button>
               </div>
 
-              {/* Pro */}
-              <div className="p-7 rounded-2xl bg-white border-2 border-[#4F46E5] shadow-xl flex flex-col justify-between space-y-7 relative">
-                <div className="absolute top-4 right-4 px-2.5 py-1 rounded-full text-white text-[10px] font-bold uppercase tracking-wider" style={{ background: '#4F46E5' }}>
-                  Most Popular
+              <div className="pt-2 flex flex-wrap items-center gap-4 sm:gap-6 text-xs sm:text-sm text-blue-100 font-medium">
+                <span className="flex items-center gap-1.5"><Check className="w-4 h-4 text-[#00C2FF]" /> 45-Min Baseline Diagnostic</span>
+                <span className="flex items-center gap-1.5"><Check className="w-4 h-4 text-[#00C2FF]" /> No Credit Card Required</span>
+                <span className="flex items-center gap-1.5"><Check className="w-4 h-4 text-[#00C2FF]" /> 100% Free & Unlocked</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: Live Telemetry Radar Cockpit (From original PlacementOS) */}
+          <div className="lg:col-span-5 relative">
+            <div className="relative bg-white dark:bg-[#0B1528] rounded-2xl shadow-2xl border border-[#E5E7EB] dark:border-white/10 p-6 sm:p-7 xl:p-8 space-y-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs uppercase text-[#6B7280] dark:text-[#9CA3AF] tracking-wider font-semibold">Telemetry Radar</span>
+                  <h3 className="text-lg sm:text-xl font-bold text-[#111827] dark:text-white mt-0.5">Placement Readiness Index</h3>
                 </div>
-                <div className="space-y-5">
-                  <div>
-                    <h3 className="text-lg font-bold text-gray-900">Placement Pro</h3>
-                    <p className="text-sm text-gray-500 mt-1">The full intelligence engine for students in campus placement cycles.</p>
+                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-bold border border-emerald-500/20">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>82% Excellent</span>
+                </div>
+              </div>
+
+              {/* Score Circular Gauge */}
+              <div className="flex items-center gap-5 p-4 sm:p-5 rounded-xl bg-[#F9FAFB] dark:bg-[#070D18] border border-[#E5E7EB] dark:border-white/5">
+                <div className="relative flex-shrink-0 w-20 h-20 sm:w-24 sm:h-24">
+                  <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                    <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#E5E7EB" strokeWidth="3.5" />
+                    <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#0070AD" strokeDasharray="82, 100" strokeLinecap="round" strokeWidth="3.5" />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-xl font-bold text-[#111827] dark:text-white">82</span>
+                    <span className="text-[10px] text-[#6B7280] dark:text-[#9CA3AF] uppercase font-semibold">Index</span>
                   </div>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-4xl font-bold font-mono" style={{ color: '#4F46E5' }}>₹499</span>
-                    <span className="text-sm text-gray-400">/ month</span>
+                </div>
+                <div>
+                  <span className="text-base font-bold text-[#111827] dark:text-white block">Preparation focus</span>
+                  <p className="text-xs sm:text-sm text-[#6B7280] dark:text-[#9CA3AF] mt-1 leading-relaxed">
+                    Live candidate telemetry calibrated across 4 evaluation pillars. Pinpoint gaps before on-campus drives.
+                  </p>
+                </div>
+              </div>
+
+              {/* Progress Bars */}
+              <div className="space-y-3.5">
+                {[
+                  { label: 'Coding & Problem Solving', pct: 78, warn: null },
+                  { label: 'Technical Interview Delivery', pct: 84, warn: null },
+                  { label: 'Quantitative & Logic Aptitude', pct: 91, warn: null },
+                  { label: 'Spoken Communication & Clarity', pct: 72, warn: '72% Focus Needed' },
+                ].map((s) => (
+                  <div key={s.label} className="space-y-1.5">
+                    <div className="flex justify-between text-xs sm:text-sm">
+                      <span className="text-[#374151] dark:text-[#CBD5E1] font-medium">{s.label}</span>
+                      <span className={`font-semibold font-mono ${s.warn ? 'text-red-500' : 'text-[#0070AD] dark:text-[#00C2FF]'}`}>{s.warn ?? `${s.pct}%`}</span>
+                    </div>
+                    <div className="h-2 w-full bg-[#E5E7EB] dark:bg-white/10 rounded-full overflow-hidden">
+                      <div className="h-full rounded-full transition-all duration-1000" style={{ width: `${s.pct}%`, background: s.warn ? '#EF4444' : '#0070AD' }} />
+                    </div>
                   </div>
-                  <div className="space-y-2.5">
-                    {[
-                      { t: 'Unlimited Adaptive 7-Day Roadmaps',                       bold: true  },
-                      { t: 'Unlimited AI Mock Interviews with Live Video Telemetry',   bold: true  },
-                      { t: 'All 100+ Company Tracks (TCS, Google, Amazon, etc.)',      bold: false },
-                      { t: 'Instant Resume Gap Scanner & ATS Optimizer',               bold: false },
-                      { t: 'Quant, Logical & Verbal Aptitude Adaptive Drills',         bold: false },
-                    ].map(f => (
-                      <div key={f.t} className="flex items-start gap-2.5 text-sm text-gray-700">
-                        <span className="material-symbols-outlined text-[#4F46E5] text-base mt-0.5" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                        <span className={f.bold ? 'font-semibold' : ''}>{f.t}</span>
+                ))}
+              </div>
+
+              {/* AI Recommendation Alert */}
+              <div className="rounded-xl p-4 sm:p-4.5 bg-[#0070AD]/10 dark:bg-[#0070AD]/20 border border-[#0070AD]/30 flex items-start gap-3">
+                <Sparkles className="w-5 h-5 text-[#0070AD] dark:text-[#00C2FF] flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs sm:text-sm text-[#111827] dark:text-[#CBD5E1] leading-relaxed">
+                    <strong className="font-semibold">AI Recommendation:</strong> Your technical DSA skills are strong (78%). Focus on verbal STAR articulation this week.
+                  </p>
+                  <Link to="/login" className="inline-flex items-center gap-1 text-xs sm:text-sm text-[#0070AD] dark:text-[#00C2FF] font-semibold mt-2 hover:underline">
+                    View My Roadmap <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      {/* ── 2. REALISTIC PLATFORM BENCHMARKS & SPECIFICATIONS ── */}
+      <section className="w-full bg-[#FFFFFF] dark:bg-[#050811] border-b border-[#E5E7EB] dark:border-white/10 py-8 sm:py-10">
+        <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+            {[
+              {
+                num: '4 Pillars',
+                title: 'Diagnostic Readiness Radar',
+                sub: 'Coding • Technical • Aptitude • Communication',
+              },
+              {
+                num: '13 Tracks',
+                title: 'Company Hiring Rubrics',
+                sub: 'Capgemini, TCS, Infosys, Google, Zoho & more',
+              },
+              {
+                num: '7-Day Sprint',
+                title: 'Adaptive Daily Roadmap',
+                sub: 'Bayesian recalibration against isolated gaps',
+              },
+              {
+                num: '100% Free',
+                title: 'Open Student Platform',
+                sub: 'Zero subscription paywalls or hidden fees',
+              },
+            ].map((s) => (
+              <div key={s.num} className="flex flex-col items-center md:items-start space-y-1">
+                <span className="text-3xl sm:text-4xl font-extrabold tracking-tight font-mono text-[#0070AD] dark:text-[#00C2FF]">
+                  {s.num}
+                </span>
+                <span className="text-xs sm:text-sm text-[#111827] dark:text-white font-bold">
+                  {s.title}
+                </span>
+                <span className="text-[11px] text-[#6B7280] dark:text-[#9CA3AF] text-center md:text-left">
+                  {s.sub}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── 3. RECRUITER TICKER & VERIFIED ALUMNI (TrustBar) ── */}
+      <section className="border-b border-[#E5E7EB] dark:border-white/10 bg-[#F9FAFB] dark:bg-[#070D18]">
+        <TrustBar />
+      </section>
+
+      {/* ── 4. 6 CORE PILLARS (Capgemini Card Grid Pattern) ── */}
+      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-20 space-y-12" id="product">
+        <div className="max-w-2xl space-y-3">
+          <span className="cg-section-tag">— ENGINEERED FOR EXCELLENCE</span>
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111827] dark:text-white leading-snug">
+            Everything you need to turn rejection into an offer letter.
+          </h2>
+          <p className="text-base text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+            High-fidelity simulation engines that replace generic tutorials with tailored, outcome-focused interview calibration.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {pillars.map((p, i) => (
+            <div
+              key={i}
+              className="group p-8 rounded-none bg-white dark:bg-[#0B1528] border border-[#E5E7EB] dark:border-white/10 cg-card-shadow flex flex-col justify-between space-y-6"
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="w-12 h-12 rounded-lg bg-[#0070AD]/10 dark:bg-white/10 flex items-center justify-center">
+                    {p.icon}
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#0070AD] dark:text-[#00C2FF] uppercase tracking-wider">
+                    — {p.tag}
+                  </span>
+                </div>
+                <h3 className="text-xl font-bold text-[#111827] dark:text-white tracking-tight">
+                  {p.title}
+                </h3>
+                <p className="text-sm text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+                  {p.desc}
+                </p>
+              </div>
+              <div className="pt-4 border-t border-[#F3F4F6] dark:border-white/10 flex items-center text-xs font-semibold text-[#0070AD] dark:text-[#00C2FF] group-hover:translate-x-1 transition-transform">
+                <span>{p.cta}</span>
+                <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── 5. CAPGEMINI "MAKE IT REAL" INTERACTIVE PLATFORM SUITE SHOWCASE ── */}
+      <section id="features" className="w-full bg-[#071326] text-white py-16 sm:py-24 border-y border-[#1E293B]/70 relative overflow-hidden scroll-mt-20">
+        <div id="product" className="sr-only" />
+        {/* Ambient background glow */}
+        <div className="absolute top-0 right-1/4 w-[500px] h-[350px] bg-[#0070AD]/20 rounded-full blur-[120px] pointer-events-none" />
+        <div className="absolute bottom-0 left-1/4 w-[400px] h-[300px] bg-[#00C2FF]/15 rounded-full blur-[100px] pointer-events-none" />
+
+        <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 relative z-10 space-y-10">
+          {/* Section Header */}
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-white/10 pb-8">
+            <div className="space-y-3 max-w-2xl">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#00C2FF] animate-pulse" />
+                <span className="text-[12px] font-semibold text-[#00C2FF] tracking-widest uppercase">
+                  — ALL-IN-ONE PLATFORM SUITE
+                </span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-[1.15]">
+                Make it real. <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#00C2FF] to-blue-400">Live platform telemetry.</span>
+              </h2>
+              <p className="text-sm sm:text-base text-gray-300 font-light leading-relaxed">
+                Experience the three integrated engines that power zero-guesswork placement readiness before your campus drives begin.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                onClick={() => setShowDemoModal(true)}
+                className="cg-btn-outline !border-white/30 !text-white hover:!border-[#00C2FF] hover:!text-[#00C2FF] !text-xs !py-2.5 !px-5 flex items-center gap-2 group cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5 fill-[#00C2FF] text-[#00C2FF] group-hover:scale-110 transition-transform" />
+                <span>Watch Interactive Walkthrough</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Module Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+            {/* Left Tabs (40%) */}
+            <div className="lg:col-span-5 flex flex-col justify-between space-y-3">
+              {[
+                {
+                  id: 'interview' as const,
+                  num: '01',
+                  tag: 'Neural Audio & Vision',
+                  title: 'AI Mock Interview Room',
+                  desc: 'Real-time adaptive questioning that assesses technical assertions, speech pacing (WPM), voice clarity, and STAR response depth.',
+                  stat: '98.4% Telemetry Precision',
+                  icon: Mic,
+                },
+                {
+                  id: 'codelab' as const,
+                  num: '02',
+                  tag: 'Monaco Sandbox Engine',
+                  title: 'Monaco Algorithmic CodeLab',
+                  desc: 'Full-fledged IDE with test runners, memory leak alerts, and real-time Big-O space/time benchmarking for Python, C++, and Java.',
+                  stat: '42ms Native Execution',
+                  icon: Terminal,
+                },
+                {
+                  id: 'radar' as const,
+                  num: '03',
+                  tag: 'Predictive Calibration',
+                  title: 'Placement Readiness Radar',
+                  desc: 'Comprehensive 4-pillar readiness index matched against verified Tier-1 company cutoffs (Capgemini, Amazon, TCS Digital, Google) to reveal exact pass probability.',
+                  stat: '82% Baseline Index',
+                  icon: Activity,
+                },
+              ].map((tab) => {
+                const isActive = activeSuiteTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveSuiteTab(tab.id)}
+                    className={`text-left p-5 rounded-xl border transition-all duration-200 cursor-pointer relative overflow-hidden ${
+                      isActive
+                        ? 'bg-[#0070AD]/20 border-[#00C2FF] shadow-lg shadow-[#0070AD]/10'
+                        : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06] hover:border-white/20'
+                    }`}
+                  >
+                    {isActive && (
+                      <div className="absolute left-0 top-0 bottom-0 w-1 bg-[#00C2FF]" />
+                    )}
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-xs font-mono font-bold ${isActive ? 'text-[#00C2FF]' : 'text-gray-400'}`}>
+                          {tab.num}
+                        </span>
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                          {tab.tag}
+                        </span>
                       </div>
-                    ))}
-                  </div>
-                </div>
-                <Link to="/login" className="w-full py-3.5 rounded-xl text-white text-sm font-bold text-center block hover:opacity-90 transition-all" style={{ background: '#4F46E5' }}>
-                  Unlock Pro Intelligence →
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/10 text-cyan-300">
+                        {tab.stat}
+                      </span>
+                    </div>
+
+                    <h3 className={`text-base font-bold mb-1.5 transition-colors ${isActive ? 'text-white' : 'text-gray-200'}`}>
+                      {tab.title}
+                    </h3>
+
+                    <p className="text-xs text-gray-300 leading-relaxed font-light mb-3">
+                      {tab.desc}
+                    </p>
+
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#00C2FF]">
+                      <span>{isActive ? 'Currently Inspecting' : 'Switch Preview'}</span>
+                      <ArrowRight className={`w-3 h-3 transition-transform ${isActive ? 'translate-x-1' : ''}`} />
+                    </div>
+                  </button>
+                );
+              })}
+
+              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/10 flex items-center justify-between text-xs text-gray-400">
+                <span className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#00C2FF]" />
+                  <span>100% Free Unlocked Platform</span>
+                </span>
+                <Link to="/login" className="text-[#00C2FF] hover:underline font-medium">
+                  Try Full Suite →
                 </Link>
               </div>
             </div>
-          </section>
 
-          {/* ── FAQ ── */}
-          <section className="w-full bg-surface-container-low py-24" id="faq">
-            <div className="max-w-4xl mx-auto px-6 lg:px-12 space-y-12">
-              <div className="text-center space-y-3">
-                <span className="font-label-caps text-label-caps text-primary uppercase tracking-wider font-semibold">Common Queries</span>
-                <h2 className="font-headline-lg text-headline-lg text-on-surface font-bold tracking-tight">Frequently Asked Questions</h2>
-                <p className="font-body-md text-body-md text-on-surface-variant">Everything you need to know about our algorithms and prep system.</p>
+            {/* Right Interactive Live Cockpit Frame (60%) */}
+            <div className="lg:col-span-7 bg-[#0B1528] rounded-2xl border border-white/15 overflow-hidden shadow-2xl flex flex-col justify-between min-h-[480px]">
+              {/* Cockpit Window Header */}
+              <div className="px-5 py-3.5 bg-[#08101E] border-b border-white/10 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2">
+                  <div className="w-2.5 h-2.5 rounded-full bg-red-500/80" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
+                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
+                  <span className="ml-2 font-mono text-[11px] text-gray-400">
+                    {activeSuiteTab === 'interview' && 'placementos://telemetry/ai-interview-room-v3'}
+                    {activeSuiteTab === 'codelab' && 'placementos://sandbox/monaco-engine-c++'}
+                    {activeSuiteTab === 'radar' && 'placementos://cockpit/readiness-index'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 font-mono text-[10px]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> LIVE STREAM
+                  </span>
+                </div>
               </div>
-              <div className="space-y-4" id="faq-container">
+
+              {/* Dynamic Content based on activeSuiteTab */}
+              <div className="p-6 flex-1 flex flex-col justify-between">
+                {activeSuiteTab === 'interview' && (
+                  <div className="space-y-5">
+                    {/* Simulated Camera & Waveform Feed */}
+                    <div className="relative rounded-xl bg-black/60 border border-white/10 p-4 overflow-hidden">
+                      <div className="flex items-center justify-between pb-3 border-b border-white/10 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                          <span className="font-mono text-gray-300">CANDIDATE FEED • 1080P 60FPS</span>
+                        </div>
+                        <div className="flex items-center gap-3 font-mono text-[11px] text-gray-400">
+                          <span>Eye Contact: <strong className="text-emerald-400">94%</strong></span>
+                          <span>Pace: <strong className="text-cyan-300">138 WPM</strong></span>
+                        </div>
+                      </div>
+
+                      {/* Video Reticle Mock */}
+                      <div className="py-6 flex flex-col items-center justify-center text-center relative">
+                        <div className="w-16 h-16 rounded-full border-2 border-[#00C2FF]/40 border-dashed flex items-center justify-center mb-2 bg-[#0070AD]/10">
+                          <Eye className="w-7 h-7 text-[#00C2FF]" />
+                        </div>
+                        <span className="text-xs font-mono text-gray-300">Facial Telemetry & Expression Calibrated</span>
+                        
+                        {/* Audio Waveform Simulator */}
+                        <div className="flex items-center gap-1 mt-4 h-6">
+                          {[40, 75, 55, 90, 100, 65, 80, 45, 95, 70, 85, 60, 40, 80, 90, 50].map((h, i) => (
+                            <div
+                              key={i}
+                              className="w-1 bg-gradient-to-t from-[#0070AD] to-[#00C2FF] rounded-full transition-all duration-300"
+                              style={{ height: `${h}%` }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Recruiter Question Bubble */}
+                    <div className="p-4 rounded-xl bg-[#0070AD]/15 border border-[#0070AD]/40 space-y-2">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-semibold text-[#00C2FF] uppercase tracking-wider flex items-center gap-1.5">
+                          <BrainCircuit className="w-3.5 h-3.5" /> AI Recruiter Prompt
+                        </span>
+                        <span className="text-gray-400 font-mono">STAR Depth: 8.8/10</span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-gray-100 font-light italic">
+                        "Can you walk me through how your LRU cache handles race conditions when eviction locks conflict?"
+                      </p>
+                    </div>
+
+                    {/* Telemetry Metric Badges */}
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10 text-center">
+                        <div className="text-[10px] text-gray-400 font-mono uppercase">STAR Quality</div>
+                        <div className="text-base font-bold text-emerald-400">88%</div>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10 text-center">
+                        <div className="text-[10px] text-gray-400 font-mono uppercase">Tech Accuracy</div>
+                        <div className="text-base font-bold text-cyan-300">92%</div>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-white/[0.04] border border-white/10 text-center">
+                        <div className="text-[10px] text-gray-400 font-mono uppercase">Speech Hesitation</div>
+                        <div className="text-base font-bold text-blue-300">0.8s (Low)</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeSuiteTab === 'codelab' && (
+                  <div className="space-y-4">
+                    {/* Code Editor Header */}
+                    <div className="flex items-center justify-between text-xs pb-2 border-b border-white/10">
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-1 rounded bg-[#0070AD] text-white font-mono text-[11px] font-semibold">
+                          LRUCache.cpp
+                        </span>
+                        <span className="text-gray-400 font-mono text-[11px]">C++20 (GCC 13.2)</span>
+                      </div>
+                      <span className="text-emerald-400 font-mono text-[11px]">✓ All 3 Edgecases Passing</span>
+                    </div>
+
+                    {/* Code Window */}
+                    <div className="rounded-xl bg-[#040810] border border-white/10 p-4 font-mono text-xs text-gray-300 overflow-x-auto space-y-1">
+                      <div><span className="text-purple-400">class</span> <span className="text-yellow-300">LRUCache</span> {'{'}</div>
+                      <div className="pl-4 text-gray-400">// Doubly linked list for O(1) eviction</div>
+                      <div className="pl-4"><span className="text-blue-400">list</span>&lt;<span className="text-blue-400">pair</span>&lt;<span className="text-emerald-300">int</span>, <span className="text-emerald-300">int</span>&gt;&gt; dll;</div>
+                      <div className="pl-4"><span className="text-blue-400">unordered_map</span>&lt;<span className="text-emerald-300">int</span>, <span className="text-purple-300">decltype</span>(dll.begin())&gt; cache;</div>
+                      <div className="pl-4"><span className="text-emerald-300">int</span> capacity;</div>
+                      <div className="pt-1"><span className="text-purple-400">public</span>:</div>
+                      <div className="pl-4"><span className="text-yellow-300">LRUCache</span>(<span className="text-emerald-300">int</span> cap) : capacity(cap) {'{}'}</div>
+                      <div className="pl-4"><span className="text-emerald-300">int</span> <span className="text-yellow-300">get</span>(<span className="text-emerald-300">int</span> key) {'{'} ... {'}'}</div>
+                      <div>{'}'};</div>
+                    </div>
+
+                    {/* Output Benchmark Drawer */}
+                    <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                        <div>
+                          <div className="font-bold text-white">Accepted • 100% Correctness</div>
+                          <div className="text-[11px] text-gray-300">Passed hidden corner cases (Null, duplicate keys, capacity overflow)</div>
+                        </div>
+                      </div>
+                      <div className="text-right font-mono text-[11px]">
+                        <span className="text-cyan-300 font-bold block">42ms • O(1)</span>
+                        <span className="text-gray-400">21.4 MB Footprint</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeSuiteTab === 'radar' && (
+                  <div className="space-y-5">
+                    {/* Top Gauge & Target Match */}
+                    <div className="flex items-center justify-between p-4 rounded-xl bg-white/[0.03] border border-white/10">
+                      <div className="flex items-center gap-4">
+                        <div className="w-16 h-16 rounded-full border-4 border-[#00C2FF] flex items-center justify-center bg-[#0070AD]/20 font-bold text-xl text-white">
+                          82%
+                        </div>
+                        <div>
+                          <div className="text-xs font-mono text-cyan-300 uppercase tracking-wider">Placement Readiness Score</div>
+                          <div className="text-base font-bold text-white">Cohort Percentile: Top 9%</div>
+                          <div className="text-xs text-gray-400">Calibrated for Tier-1 Product & Service campus drives</div>
+                        </div>
+                      </div>
+                      <span className="text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        82% Excellent
+                      </span>
+                    </div>
+
+                    {/* 4 Pillars Progress Bars */}
+                    <div className="space-y-2.5">
+                      {[
+                        { name: 'Coding & Algorithmic Problem Solving', pct: 78, bar: 'bg-[#0070AD]', status: 'Capgemini Cutoff: 75% ✓' },
+                        { name: 'Technical Interview Delivery & Depth', pct: 84, bar: 'bg-[#00C2FF]', status: 'Capgemini Cutoff: 70% ✓' },
+                        { name: 'Quantitative & Analytical Aptitude', pct: 91, bar: 'bg-emerald-400', status: 'Capgemini Cutoff: 70% ✓' },
+                        { name: 'Spoken Communication & Voice Clarity', pct: 72, bar: 'bg-rose-500', status: 'Capgemini Cutoff: 75% ⚠ Gap' },
+                      ].map((item, i) => (
+                        <div key={i} className="space-y-1">
+                          <div className="flex justify-between text-xs">
+                            <span className="text-gray-300">{item.name}</span>
+                            <span className="font-mono font-bold text-white">{item.pct}% <span className="text-[10px] text-gray-400 font-normal">({item.status})</span></span>
+                          </div>
+                          <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                            <div className={`h-full rounded-full ${item.bar}`} style={{ width: `${item.pct}%` }} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* AI Diagnostic Recommendation */}
+                    <div className="p-3 rounded-lg bg-cyan-950/40 border border-cyan-800/50 text-xs text-cyan-200 flex items-start gap-2">
+                      <Sparkles className="w-4 h-4 text-[#00C2FF] shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Prescriptive Gap Analysis:</strong> Boost Spoken Communication by completing 2 more AI Mock interview rounds to cross the 75% target threshold.
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Cockpit Action Bar */}
+              <div className="px-6 py-4 bg-[#08101E] border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <span className="text-xs text-gray-300 font-mono">
+                    {activeSuiteTab === 'interview' && 'Ready for live candidate microphone & camera test'}
+                    {activeSuiteTab === 'codelab' && 'Integrated compiler with 12 programming languages'}
+                    {activeSuiteTab === 'radar' && 'Telemetry calibrated against verified Tier-1 company cutoffs'}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setShowDemoModal(true)}
+                    className="text-xs text-gray-300 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <span>Full Simulation</span>
+                    <Play className="w-3 h-3 fill-current ml-0.5" />
+                  </button>
+                  <Link
+                    to="/login"
+                    className="cg-btn-primary !py-2 !px-4 text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <span>Launch {activeSuiteTab === 'interview' ? 'Interview Room' : activeSuiteTab === 'codelab' ? 'CodeLab' : 'Readiness Radar'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── 6. INTERACTIVE PLATFORM TOUR & VIDEO WALKTHROUGH ── */}
+      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-24 space-y-12" id="product-tour">
+        <div className="max-w-2xl space-y-3">
+          <span className="cg-section-tag">— COMPLETE PLATFORM WALKTHROUGH</span>
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111827] dark:text-white">
+            See how PlacementOS powers your preparation.
+          </h2>
+          <p className="text-base text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+            An interactive visual and acoustic walkthrough of the full preparation operating system — from diagnostic readiness scoring to real-time coding execution and adaptive company roadmaps.
+          </p>
+        </div>
+
+        <div className="rounded-2xl bg-white dark:bg-[#0B1528] border border-[#E5E7EB] dark:border-white/10 shadow-xl p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left: Platform Walkthrough Video Player */}
+          <div className="lg:col-span-7 flex flex-col space-y-4">
+            <PlacementOSVideoPlayer />
+
+            <div className="flex items-center justify-between px-1">
+              <div className="flex items-center gap-2 text-xs text-[#6B7280] dark:text-[#9CA3AF]">
+                <span className="w-2 h-2 rounded-full bg-[#0070AD] animate-ping" />
+                6-Scene Audio Engine & Speech Narration Active
+              </div>
+              <Link
+                to="/register"
+                className="cg-btn-primary !text-xs !py-2 !px-5"
+              >
+                <span>Start Free Diagnostic</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Right: Platform Tour Chapters & Architecture */}
+          <div className="lg:col-span-5 space-y-5">
+            <div>
+              <span className="text-[10px] text-[#6B7280] dark:text-[#9CA3AF] uppercase tracking-widest font-semibold font-mono">
+                WALKTHROUGH CHAPTERS
+              </span>
+              <h3 className="text-base font-bold text-[#111827] dark:text-white mt-1">
+                Unified Ecosystem Highlights
+              </h3>
+            </div>
+
+            <div className="space-y-3">
+              {[
+                {
+                  chapter: '01 / READINESS RADAR',
+                  title: '4-Pillar Baseline Index',
+                  score: '82% Avg',
+                  desc: 'Holistic diagnostic across Coding, Technical, Aptitude, and Communication.',
+                },
+                {
+                  chapter: '02 / AI MOCK SIMULATOR',
+                  title: 'Acoustic STAR Evaluation',
+                  score: 'Sub-300ms',
+                  desc: 'Real-time contextual interview dialogue with speech pace and clarity scoring.',
+                },
+                {
+                  chapter: '03 / MONACO CODELAB',
+                  title: 'Engineering Code Sandbox',
+                  score: '100% Tests',
+                  desc: 'Multi-language editor (Java, Python, C++) with instant test runner validation.',
+                },
+                {
+                  chapter: '04 / COMPANY ROADMAPS',
+                  title: 'Targeted Hiring Tracks',
+                  score: '7-Day Plan',
+                  desc: 'Tailored preparation for TCS, Infosys, Google, and Goldman Sachs.',
+                },
+              ].map((c) => (
+                <div
+                  key={c.chapter}
+                  className="p-3.5 rounded-xl bg-[#F9FAFB] dark:bg-[#070D18] border border-[#E5E7EB] dark:border-white/5 space-y-1.5 transition-all hover:border-[#0070AD]/40"
+                >
+                  <div className="flex items-center justify-between text-xs font-semibold">
+                    <span className="text-[10px] font-mono text-[#0070AD] dark:text-[#00C2FF] uppercase tracking-wider">
+                      {c.chapter}
+                    </span>
+                    <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-white dark:bg-white/10 text-[#111827] dark:text-white border border-[#E5E7EB] dark:border-white/10">
+                      {c.score}
+                    </span>
+                  </div>
+                  <h4 className="text-xs font-bold text-[#111827] dark:text-white">
+                    {c.title}
+                  </h4>
+                  <p className="text-[11px] text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+                    {c.desc}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-4 rounded-xl bg-gradient-to-br from-blue-500/5 to-cyan-500/5 border border-[#0070AD]/20 dark:border-[#00C2FF]/20 space-y-2">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#0070AD] dark:text-[#00C2FF]">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>100% Free For All Students</span>
+              </div>
+              <p className="text-xs text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+                Zero paywalls or hidden subscriptions. Take the 45-minute baseline diagnostic and receive an AI-calibrated preparation roadmap instantly.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── 7. ADAPTIVE 7-DAY ROADMAP & CHOKEPOINT (From Original PlacementOS) ── */}
+      <section className="w-full bg-[#F9FAFB] dark:bg-[#070E1B] py-16 sm:py-24 border-y border-[#E5E7EB] dark:border-white/10" id="roadmap">
+        <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 space-y-12">
+          <div className="max-w-2xl space-y-3">
+            <span className="cg-section-tag">— DYNAMIC ADAPTATION ENGINE</span>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111827] dark:text-white">
+              A preparation plan that rebuilds itself every single day.
+            </h2>
+            <p className="text-base text-[#4B5563] dark:text-[#9CA3AF]">
+              Never waste time revising topics you already ace. Our Bayesian learner constantly reallocates your daily sprint based on real performance data.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Step 1: Baseline */}
+            <div className="p-6 rounded-none bg-white dark:bg-[#0B1528] border border-[#E5E7EB] dark:border-white/10 space-y-4 cg-card-shadow">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase text-[#0070AD] dark:text-[#00C2FF]">
+                  STEP 01 • BASELINE
+                </span>
+                <span className="text-xs text-[#9CA3AF] font-mono">Day 1</span>
+              </div>
+              <h3 className="text-lg font-bold text-[#111827] dark:text-white">
+                45-Minute Diagnostic
+              </h3>
+              <p className="text-xs text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+                Initial benchmark test establishes your baseline scores across Quantitative, Coding Sandbox, and Vocal STAR articulation.
+              </p>
+              <div className="grid grid-cols-3 gap-2 pt-2 text-center text-xs">
+                <div className="p-2 bg-gray-50 dark:bg-white/5 rounded">Coding 72%</div>
+                <div className="p-2 bg-gray-50 dark:bg-white/5 rounded">Aptitude 84%</div>
+                <div className="p-2 bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-400 rounded">Voice 61%</div>
+              </div>
+            </div>
+
+            {/* Step 2: Chokepoint Detected */}
+            <div className="p-6 rounded-none bg-[#0070AD] text-white shadow-xl space-y-4 flex flex-col justify-between">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase text-[#00C2FF]">
+                    STEP 02 • AI CHOKEPOINT
+                  </span>
+                  <span className="text-xs text-blue-200 font-mono">Auto-Flagged</span>
+                </div>
+                <h3 className="text-lg font-bold text-white">
+                  Chokepoint Isolated
+                </h3>
+                <p className="text-xs text-blue-100 leading-relaxed font-light">
+                  "Strong DSA problem solving, but non-structured behavioral responses (STAR format missing in 4 out of 5 prompts). Spoken fluency drops during technical elaboration."
+                </p>
+              </div>
+              <span className="text-[11px] font-mono font-bold text-[#00C2FF]">
+                Triggering Sprint Recalculation →
+              </span>
+            </div>
+
+            {/* Step 3: Reallocated Plan */}
+            <div className="p-6 rounded-none bg-white dark:bg-[#0B1528] border border-[#E5E7EB] dark:border-white/10 space-y-4 cg-card-shadow">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase text-[#0070AD] dark:text-[#00C2FF]">
+                  STEP 03 • TARGET ALLOCATION
+                </span>
+                <span className="text-xs text-[#9CA3AF] font-mono">7-Day Sprint</span>
+              </div>
+              <h3 className="text-lg font-bold text-[#111827] dark:text-white">
+                Focused Daily Sprint
+              </h3>
+              <p className="text-xs text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+                40% of schedule automatically routed to Mock Behavioral Drills until STAR compliance reaches 90% benchmark.
+              </p>
+              <div className="grid grid-cols-4 gap-1 pt-2 text-center text-xs font-mono">
+                <div className="p-2 bg-gray-50 dark:bg-white/5 rounded">Coding 20%</div>
+                <div className="p-2 bg-gray-50 dark:bg-white/5 rounded">Aptitude 15%</div>
+                <div className="p-2 bg-[#0070AD] text-white rounded font-bold">Voice 40%</div>
+                <div className="p-2 bg-gray-50 dark:bg-white/5 rounded">Core 25%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── 8. MONACO CODING WORKSPACE SECTION (From Original PlacementOS) ── */}
+      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-24 space-y-12" id="codelab">
+        <div className="max-w-2xl space-y-3">
+          <span className="cg-section-tag">— MONACO-POWERED COMPILER ENGINE</span>
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111827] dark:text-white">
+            Real corporate compiler sandbox with edge case diagnostics.
+          </h2>
+          <p className="text-base text-[#4B5563] dark:text-[#9CA3AF]">
+            Practice in the exact Monaco editor environment used by top tech recruiters, with multi-language execution and instant Big-O complexity profiling.
+          </p>
+        </div>
+
+        <div className="rounded-2xl bg-[#070D18] border border-white/10 shadow-2xl p-6 lg:p-8 space-y-6 text-white font-mono">
+          <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <div className="flex items-center gap-3">
+              <span className="w-3 h-3 rounded-full bg-red-500" />
+              <span className="w-3 h-3 rounded-full bg-yellow-500" />
+              <span className="w-3 h-3 rounded-full bg-green-500" />
+              <span className="text-xs text-gray-400 ml-2">solution.cpp • Monaco 0.45.0</span>
+            </div>
+            <div className="flex items-center gap-3 text-xs text-gray-400">
+              <span className="px-2.5 py-1 rounded bg-white/5 border border-white/10 text-emerald-400">18 / 18 Tests Passed</span>
+              <span className="px-2.5 py-1 rounded bg-white/5 border border-white/10 text-[#00C2FF]">Runtime: 12ms (O(N))</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs font-mono">
+            <div className="lg:col-span-8 space-y-2 text-gray-300">
+              <p className="text-purple-400">class <span className="text-yellow-300">Solution</span> &#123;</p>
+              <p className="pl-4 text-purple-400">public:</p>
+              <p className="pl-8 text-blue-300">vector&lt;int&gt; <span className="text-yellow-300">twoSum</span>(vector&lt;int&gt;&amp; nums, int target) &#123;</p>
+              <p className="pl-12 text-gray-400">// Hash map lookup for O(N) time complexity</p>
+              <p className="pl-12 text-blue-300">unordered_map&lt;int, int&gt; lookup;</p>
+              <p className="pl-12 text-purple-400">for (int i = 0; i &lt; nums.size(); ++i) &#123;</p>
+              <p className="pl-16 text-purple-400">int complement = target - nums[i];</p>
+              <p className="pl-16 text-purple-400">if (lookup.count(complement)) return &#123;lookup[complement], i&#125;;</p>
+              <p className="pl-16 text-blue-300">lookup[nums[i]] = i;</p>
+              <p className="pl-12">&#125;</p>
+              <p className="pl-12 text-purple-400">return &#123;&#125;;</p>
+              <p className="pl-8">&#125;</p>
+              <p className="text-purple-400">&#125;;</p>
+            </div>
+
+            <div className="lg:col-span-4 p-4 rounded-xl bg-black/50 border border-white/5 space-y-3 font-sans">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#00C2FF]">
+                EXECUTION TELEMETRY
+              </span>
+              <div className="space-y-2 text-xs">
+                <div className="flex justify-between text-gray-400">
+                  <span>Time Complexity:</span>
+                  <span className="text-emerald-400 font-mono font-bold">O(N) Optimal</span>
+                </div>
+                <div className="flex justify-between text-gray-400">
+                  <span>Memory Footprint:</span>
+                  <span className="text-emerald-400 font-mono font-bold">10.4 MB</span>
+                </div>
+                <div className="flex justify-between text-gray-400">
+                  <span>Cyclomatic Score:</span>
+                  <span className="text-[#00C2FF] font-mono font-bold">2 (Clean)</span>
+                </div>
+              </div>
+              <div className="pt-4 border-t border-white/10">
+                <Link
+                  to="/login"
+                  className="cg-btn-primary w-full !text-xs !py-2"
+                >
+                  <span>Launch Full IDE</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── 9. COMPANY CUTOFF CALCULATOR & BLUEPRINTS ── */}
+      <section className="w-full bg-[#F9FAFB] dark:bg-[#070D18] py-16 sm:py-24 border-y border-[#E5E7EB] dark:border-white/10" id="companies">
+        <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 space-y-12">
+          <div className="max-w-3xl space-y-3">
+            <span className="cg-section-tag">— 2026 RECRUITMENT BENCHMARKS</span>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111827] dark:text-white">
+              Company-Specific Cutoff & Syllabus Blueprints
+            </h2>
+            <p className="text-sm sm:text-base text-[#4B5563] dark:text-[#9CA3AF]">
+              Simulate recruitment cutoffs calibrated for Capgemini, TCS, Infosys, and FAANG employers for 2026 campus drives.
+            </p>
+          </div>
+
+          <CompanyCutoffCalculator />
+        </div>
+      </section>
+
+      {/* ── 10. DRIVE-DAY PLACEMENT READINESS SELF-AUDIT & SCORECARD ── */}
+      <section className="w-full bg-[#FFFFFF] dark:bg-[#070E1B] py-16 sm:py-24 border-t border-[#E5E7EB] dark:border-white/10" id="audit">
+        <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 space-y-10">
+          <div className="max-w-2xl space-y-3">
+            <span className="cg-section-tag">— 2026 RECRUITMENT CALIBRATION</span>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111827] dark:text-white">
+              Drive-Day Placement Readiness Self-Audit
+            </h2>
+            <p className="text-base text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+              Audit your technical, analytical, and behavioral readiness against verified 2026 hiring criteria. Check off milestones below to calculate your live placement calibration.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: 4-Pillar Checklist (7 cols) */}
+            <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#0B1528] border border-[#E5E7EB] dark:border-white/10 shadow-xl p-6 sm:p-8 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#E5E7EB] dark:border-white/10 gap-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#111827] dark:text-white font-mono">
+                  <Activity className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
+                  <span>Interactive 4-Pillar Milestone Checklist</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={checkAllAuditItems}
+                    className="text-[11px] font-mono text-[#0070AD] dark:text-[#00C2FF] hover:underline font-semibold cursor-pointer"
+                  >
+                    Check All
+                  </button>
+                  <span className="text-gray-300 dark:text-gray-600">•</span>
+                  <button
+                    type="button"
+                    onClick={resetAuditItems}
+                    className="text-[11px] font-mono text-gray-500 hover:text-red-500 font-semibold cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+
+              {/* Pillar Category Filter Tabs */}
+              <div className="flex flex-wrap gap-2">
                 {[
-                  { q: 'How does PlacementOS detect my skill gaps?', a: 'When you take our initial diagnostic or complete mock tests, our models evaluate not only your final answer correctness, but also your execution latency, runtime efficiency, code structure, and verbal clarity. These parameters map directly into an underlying competency graph to isolate exact algorithmic or behavioral gaps.' },
-                  { q: 'How realistic are the AI mock interviews?', a: 'PlacementOS provides structured practice questions and feedback on your written or spoken response. Its feedback is coaching, not a measure of personality, employability, or an employer’s evaluation.' },
-                  { q: 'Are the company hiring patterns updated for 2025/2026?', a: 'Company pages are practice templates. We only publish employer-specific details when an administrator has added a reviewed source; processes, roles, and timing can change at any time.' },
-                  { q: 'Can I practice if I have zero coding experience?', a: 'Yes. The initial assessment calibrates to your current baseline. If you are a novice, the system establishes a foundational syllabus prioritizing language fundamentals, loop logic, basic data structures, and aptitude problem solving before escalating to complex algorithmic trees.' },
-                  { q: 'How does the 7-day adaptive roadmap change over time?', a: 'Every practice problem, quiz, and mock interview you conclude triggers a recalculation. If you score high on dynamic programming but fail an unexpected SQL transaction query, your upcoming roadmap instantly shifts practice allocation to database concepts without cluttering your schedule with mastered topics.' },
-                  { q: 'What programming languages are supported in the IDE?', a: 'Our sandbox supports C++, Java, Python 3, JavaScript, Go, and C#. All test cases compile against standard GNU and JVM toolchains matching corporate testing platforms.' },
-                  { q: 'Can I cancel or pause my Pro subscription anytime?', a: 'Yes. You can cancel with a single click from your account settings at any moment. Your Pro access will remain fully functional until the conclusion of your current billing period.' },
-                  { q: 'Do colleges and universities provide institutional access?', a: 'Yes, PlacementOS Campus Enterprise provides batch-level cohort telemetries, placement cell admin dashboards, and centralized benchmarking for engineering colleges across India.' },
-                ].map((item) => (
-                  <div key={item.q} className="rounded-2xl bg-surface-container-lowest shadow-sm overflow-hidden transition-all">
-                    <button className="faq-toggle w-full p-6 text-left flex items-center justify-between font-headline-sm text-headline-sm font-bold text-on-surface">
-                      <span>{item.q}</span>
-                      <span className="material-symbols-outlined transition-transform duration-300">expand_more</span>
-                    </button>
-                    <div className="faq-content max-h-0 overflow-hidden transition-all duration-300 px-6">
-                      <p className="font-body-md text-body-md text-on-surface-variant pb-6 leading-relaxed">{item.a}</p>
+                  { id: 'all' as const, label: 'All 14 Milestones' },
+                  { id: 'dsa' as const, label: '💻 Monaco DSA' },
+                  { id: 'core' as const, label: '⚙️ Core CS' },
+                  { id: 'aptitude' as const, label: '⚡ Aptitude' },
+                  { id: 'interview' as const, label: '🎙️ STAR Voice' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveAuditPillarId(tab.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold font-mono transition-all cursor-pointer border ${
+                      activeAuditPillarId === tab.id
+                        ? 'bg-[#0070AD] text-white border-[#0070AD] shadow-md shadow-blue-500/20'
+                        : 'bg-[#F9FAFB] dark:bg-white/5 text-[#4B5563] dark:text-[#CBD5E1] border-[#E5E7EB] dark:border-white/10 hover:border-[#0070AD]/50'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Checklist Items Grouped */}
+              <div className="space-y-4">
+                {AUDIT_PILLARS.filter(
+                  (pillar) => activeAuditPillarId === 'all' || activeAuditPillarId === pillar.id
+                ).map((pillar) => (
+                  <div key={pillar.id} className="space-y-2">
+                    <div className="flex items-center justify-between text-xs font-mono font-semibold text-[#0070AD] dark:text-[#00C2FF] px-1">
+                      <span>{pillar.title}</span>
+                      <span className="text-[10px] bg-blue-500/10 text-[#0070AD] dark:text-[#00C2FF] px-2 py-0.5 rounded-full border border-blue-500/20">
+                        {pillar.tag}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      {pillar.items.map((item) => {
+                        const isChecked = !!checkedAuditItems[item.id];
+                        return (
+                          <div
+                            key={item.id}
+                            onClick={() => toggleAuditItem(item.id)}
+                            className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer ${
+                              isChecked
+                                ? 'bg-blue-50/50 dark:bg-blue-950/20 border-[#0070AD]/40 dark:border-[#00C2FF]/30'
+                                : 'bg-[#F9FAFB] dark:bg-white/[0.02] border-[#E5E7EB] dark:border-white/10 hover:border-gray-400 dark:hover:border-white/20'
+                            }`}
+                          >
+                            <div
+                              className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                                isChecked
+                                  ? 'bg-[#0070AD] border-[#0070AD] text-white shadow-sm'
+                                  : 'border-gray-300 dark:border-white/20 bg-white dark:bg-black/20'
+                              }`}
+                            >
+                              {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                            </div>
+                            <div className="flex-1 flex items-center justify-between gap-2">
+                              <span
+                                className={`text-xs sm:text-sm leading-relaxed ${
+                                  isChecked
+                                    ? 'text-[#111827] dark:text-white font-medium'
+                                    : 'text-[#6B7280] dark:text-[#9CA3AF]'
+                                }`}
+                              >
+                                {item.label}
+                              </span>
+                              <span
+                                className={`text-[10px] font-mono px-2 py-0.5 rounded-full border shrink-0 ${
+                                  isChecked
+                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                                    : 'bg-gray-100 dark:bg-white/5 text-gray-500 border-gray-200 dark:border-white/10'
+                                }`}
+                              >
+                                {item.level}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 ))}
               </div>
             </div>
-          </section>
 
-          {/* ── FINAL CTA ── */}
-          <section className="w-full max-w-7xl mx-auto px-6 lg:px-12 py-20">
-            <div className="rounded-3xl p-10 md:p-14 relative overflow-hidden shadow-2xl flex flex-col items-center text-center space-y-7" style={{ background: '#1a1a2e' }}>
-              <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full blur-[100px] pointer-events-none" style={{ background: 'rgba(79,70,229,0.25)' }} />
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#4F46E5]/30 bg-[#4F46E5]/10">
-                <span className="text-[10px] text-[#A5B4FC] uppercase tracking-widest font-semibold">Zero Guesswork Placement</span>
-              </div>
-              <div className="max-w-2xl space-y-4">
-                <h2 className="text-3xl md:text-4xl font-bold text-white tracking-tight">
-                  Stop guessing if you're ready. Start knowing.
-                </h2>
-                <p className="text-base text-gray-400 leading-relaxed">
-                  Get your baseline readiness score in 45 minutes and step into your upcoming campus drive with complete calibration.
-                </p>
-              </div>
-              <Link to="/login" className="inline-flex items-center gap-2 px-8 py-4 rounded-xl text-white font-semibold text-sm shadow-xl hover:opacity-90 transition-all" style={{ background: '#4F46E5' }}>
-                Build My Preparation Plan
-                <span className="material-symbols-outlined text-lg">arrow_forward</span>
-              </Link>
-              <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-gray-400">
-                <span>✓ 45-Min Baseline Diagnostic</span>
-                <span>✓ No Credit Card Required</span>
-                <span>✓ Instant Skill Gap Report</span>
+            {/* Right: Live Telemetry Readiness Meter (5 cols) */}
+            <div className="lg:col-span-5 space-y-5">
+              <div className="p-6 rounded-2xl bg-white dark:bg-[#0B1528] border border-[#E5E7EB] dark:border-white/10 shadow-xl space-y-6">
+                <div className="flex items-center justify-between border-b border-[#E5E7EB] dark:border-white/10 pb-4">
+                  <div>
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-[#6B7280] dark:text-[#9CA3AF] font-semibold">
+                      LIVE CALIBRATION ENGINE
+                    </span>
+                    <h3 className="text-base font-bold text-[#111827] dark:text-white mt-0.5">
+                      Your Drive-Day Score
+                    </h3>
+                  </div>
+                  <span className="text-xs font-mono font-bold text-[#0070AD] dark:text-[#00C2FF] bg-blue-500/10 px-2.5 py-1 rounded-full border border-blue-500/20">
+                    {completedAuditCount} / {allAuditItems.length} Verified
+                  </span>
+                </div>
+
+                {/* Score Progress Gauge */}
+                <div className="space-y-3">
+                  <div className="flex items-baseline justify-between">
+                    <div className="text-4xl sm:text-5xl font-black font-mono text-[#111827] dark:text-white tracking-tight">
+                      {auditScorePct}
+                      <span className="text-2xl text-[#0070AD] dark:text-[#00C2FF]">%</span>
+                    </div>
+                    <span
+                      className={`text-xs font-mono font-bold px-3 py-1 rounded-full border ${
+                        auditScorePct >= 75
+                          ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                          : auditScorePct >= 45
+                          ? 'bg-blue-500/10 text-[#0070AD] dark:text-[#00C2FF] border-blue-500/30'
+                          : 'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                      }`}
+                    >
+                      {auditScorePct >= 75
+                        ? 'Tier-1 & Super Dream Ready'
+                        : auditScorePct >= 45
+                        ? 'Enterprise IT Calibrated'
+                        : 'Sprint Phase Required'}
+                    </span>
+                  </div>
+
+                  {/* Progress Bar */}
+                  <div className="w-full h-3 rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-[#0070AD] via-[#00C2FF] to-emerald-400 transition-all duration-500 rounded-full"
+                      style={{ width: `${Math.max(5, auditScorePct)}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-mono text-gray-500 dark:text-gray-400 pt-0.5">
+                    <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      <span>{auditSyncMsg}</span>
+                    </span>
+                    <span className="text-gray-400 dark:text-gray-500">100% Free Baseline</span>
+                  </div>
+                </div>
+
+                {/* Projected Outcomes */}
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <div className="p-3.5 rounded-xl bg-[#F9FAFB] dark:bg-[#070D18] border border-[#E5E7EB] dark:border-white/10 space-y-1">
+                    <span className="text-[10px] text-gray-500 font-mono uppercase">Target CTC Range</span>
+                    <div className="text-sm font-bold font-mono text-[#111827] dark:text-white">
+                      {auditScorePct >= 75
+                        ? '₹14 – ₹42 LPA'
+                        : auditScorePct >= 45
+                        ? '₹6.5 – ₹12 LPA'
+                        : '₹3.6 – ₹5.0 LPA'}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-[#F9FAFB] dark:bg-[#070D18] border border-[#E5E7EB] dark:border-white/10 space-y-1">
+                    <span className="text-[10px] text-gray-500 font-mono uppercase">Hiring Match</span>
+                    <div className="text-sm font-bold font-mono text-emerald-500 dark:text-emerald-400 truncate">
+                      {auditScorePct >= 75
+                        ? 'Product & Tier-1'
+                        : auditScorePct >= 45
+                        ? 'Capgemini / TCS / Infy'
+                        : 'Foundational Drives'}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Priority Next Action */}
+                <div className="p-4 rounded-xl bg-gradient-to-br from-blue-500/5 to-cyan-500/5 border border-[#0070AD]/20 dark:border-[#00C2FF]/20 space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#0070AD] dark:text-[#00C2FF]">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Recommended Next Step:</span>
+                  </div>
+                  <p className="text-xs text-[#4B5563] dark:text-[#CBD5E1] leading-relaxed">
+                    {auditScorePct >= 75
+                      ? 'Simulate full-length 45-minute multi-round interviews with voice telemetry to lock in your offer.'
+                      : auditScorePct >= 45
+                      ? 'Focus on hard DSA tree/graph boundaries and STAR framework behavioral responses to bridge into Tier-1.'
+                      : 'Take the 45-minute baseline diagnostic to isolate and repair your primary aptitude or syntax bottlenecks.'}
+                  </p>
+                </div>
+
+                {/* CTA Buttons */}
+                <div className="space-y-2 pt-2">
+                  <Link
+                    to="/login"
+                    className="cg-btn-primary w-full !text-xs !py-3 flex items-center justify-center gap-2"
+                  >
+                    <span>Launch 45-Min Baseline Diagnostic</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                  <a
+                    href="#companies"
+                    className="w-full py-2.5 rounded-xl text-center text-xs font-mono font-semibold text-[#4B5563] dark:text-[#CBD5E1] hover:text-[#0070AD] dark:hover:text-[#00C2FF] bg-[#F9FAFB] dark:bg-white/5 border border-[#E5E7EB] dark:border-white/10 block transition-colors"
+                  >
+                    View 13+ Company Hiring Tracks ↓
+                  </a>
+                </div>
               </div>
             </div>
-          </section>
-
+          </div>
         </div>
-      </main>
+      </section>
 
-      {/* ── FOOTER ── */}
-      <footer className="w-full bg-gray-50 border-t border-gray-100 py-12">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-8 pb-10">
-            {/* Brand */}
-            <div className="col-span-2">
-              <div className="flex items-center gap-2.5 mb-4">
-                <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: 'linear-gradient(135deg, #4F46E5 0%, #3730A3 100%)' }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                    <path d="M12 4L5 14h4v6h6v-6h4L12 4z" fill="white"/>
-                  </svg>
-                </div>
-                <div className="flex flex-col leading-none">
-                  <span className="font-bold text-sm tracking-tight text-gray-900">Placement<span style={{ color: '#4F46E5' }}>OS</span></span>
-                  <span className="text-[8px] font-semibold tracking-widest uppercase" style={{ color: '#4F46E5' }}>AI Placement Intelligence</span>
-                </div>
-              </div>
-              <p className="text-xs text-gray-500 max-w-xs leading-relaxed">
-                High-performance interview telemetry, real-time code benchmarking, and AI vocal evaluations designed for ambitious engineers.
+      {/* ── 11. CANDIDATE KNOWLEDGE BASE & FREQUENTLY ASKED QUESTIONS ── */}
+      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-24 border-t border-[#E5E7EB] dark:border-white/10" id="faq">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+          {/* Left Column (5 cols): Sticky Heading, Help Desk & Verification Badges */}
+          <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
+            <div className="space-y-3">
+              <span className="cg-section-tag">— CANDIDATE KNOWLEDGE BASE</span>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111827] dark:text-white">
+                Common Questions & Guidance
+              </h2>
+              <p className="text-sm sm:text-base text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+                Everything you need to know about preparing for technical placement cycles, AI evaluation metrics, compiler sandboxes, and platform access with PlacementOS.
               </p>
             </div>
-            {/* Link columns */}
-            {[
-              { title: 'Platform',     links: ['AI Mock Room', 'Coding Engine', 'Company Insights', 'Readiness Score'] },
-              { title: 'Curriculum',   links: ['Data Structures', 'System Architecture', 'Behavioral STAR', 'Resume Grader'] },
-              { title: 'Legal & Status', links: ['Privacy Policy', 'Terms of Service', 'Security Posture', 'System Telemetry'] },
-            ].map(col => (
-              <div key={col.title}>
-                <h4 className="text-[10px] uppercase tracking-widest text-gray-400 font-bold mb-4">{col.title}</h4>
-                <ul className="space-y-2.5">
-                  {col.links.map(l => (
-                    <li key={l} className="text-sm text-gray-500 hover:text-gray-900 transition-colors cursor-pointer">{l}</li>
-                  ))}
-                </ul>
+
+            {/* Quick Assistance & Diagnostic Card */}
+            <div className="p-6 rounded-2xl bg-[#F9FAFB] dark:bg-[#0B1528] border border-[#E5E7EB] dark:border-white/10 shadow-lg space-y-5">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0070AD] dark:text-[#00C2FF] font-mono">
+                <BrainCircuit className="w-4 h-4" />
+                <span>Placement Preparation Desk</span>
               </div>
-            ))}
+              <p className="text-xs text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
+                Have a specific campus drive query or need company syllabus clarification? Our curriculum is continuously calibrated based on real corporate drive patterns.
+              </p>
+              <div className="space-y-2.5 pt-1 text-xs">
+                <div className="flex items-center gap-2.5 text-[#374151] dark:text-[#CBD5E1]">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>Calibrated for 2026 TCS, Capgemini, Infosys & FAANG drives</span>
+                </div>
+                <div className="flex items-center gap-2.5 text-[#374151] dark:text-[#CBD5E1]">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>100% Free Forever — Zero subscriptions or hidden paywalls</span>
+                </div>
+                <div className="flex items-center gap-2.5 text-[#374151] dark:text-[#CBD5E1]">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>Monaco editor with real memory and time complexity profiling</span>
+                </div>
+              </div>
+              <div className="pt-2">
+                <Link
+                  to="/login"
+                  className="cg-btn-primary w-full !text-xs !py-2.5 flex items-center justify-center gap-2"
+                >
+                  <span>Start 45-Min Baseline Test</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
           </div>
-          <div className="pt-6 border-t border-gray-100 flex flex-col md:flex-row items-center justify-between gap-4">
-            <p className="text-xs text-gray-400">© 2025 PlacementOS Inc. Engineered for elite placement outcomes.</p>
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-xs text-gray-400 font-mono">Operational 99.98%</span>
+
+          {/* Right Column (7 cols): Full Accordion list taking the full right side */}
+          <div className="lg:col-span-7 space-y-3.5">
+            {faqs.map((faq, i) => {
+              const isOpen = openFaq === i;
+              return (
+                <div
+                  key={i}
+                  onClick={() => setOpenFaq(isOpen ? null : i)}
+                  className={`p-5 sm:p-6 rounded-xl border transition-all cursor-pointer ${
+                    isOpen
+                      ? 'bg-white dark:bg-[#0B1528] border-[#0070AD] dark:border-[#00C2FF] shadow-lg ring-1 ring-[#0070AD]/20 dark:ring-[#00C2FF]/20'
+                      : 'bg-[#F9FAFB] dark:bg-[#08101E] border-[#E5E7EB] dark:border-white/10 hover:border-[#0070AD]/40'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-4">
+                    <h4 className="text-sm sm:text-base font-bold text-[#111827] dark:text-white tracking-tight">
+                      {faq.q}
+                    </h4>
+                    <div
+                      className={`w-7 h-7 rounded-full border border-[#D1D5DB] dark:border-white/20 flex items-center justify-center shrink-0 text-[#6B7280] dark:text-white transition-transform ${
+                        isOpen ? 'rotate-180 text-[#0070AD] border-[#0070AD] dark:text-[#00C2FF] dark:border-[#00C2FF]' : ''
+                      }`}
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                    </div>
+                  </div>
+                  {isOpen && (
+                    <p className="text-xs sm:text-sm text-[#4B5563] dark:text-[#CBD5E1] leading-relaxed pt-3.5 border-t border-[#F3F4F6] dark:border-white/10 mt-3.5">
+                      {faq.a}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ── 12. FINAL CALL TO ACTION (From Original PlacementOS) ── */}
+      <section className="w-full bg-[#0070AD] text-white py-16 sm:py-20">
+        <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 flex flex-col md:flex-row items-center justify-between gap-8">
+          <div className="space-y-3 max-w-xl">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#00C2FF]">
+              — ZERO GUESSWORK PLACEMENT
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
+              Stop guessing if you're ready. Start knowing.
+            </h2>
+            <p className="text-sm sm:text-base text-blue-100">
+              Get your baseline readiness score in 45 minutes and step into your upcoming campus drive with complete calibration.
+            </p>
+          </div>
+          <Link
+            to="/login"
+            className="px-8 py-4 rounded-full bg-white text-[#0070AD] hover:bg-gray-100 font-bold text-sm transition-all shadow-xl flex items-center gap-2 shrink-0"
+          >
+            <span>Build My Preparation Plan</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </section>
+
+      {/* ── 13. CORPORATE FOOTER (PlacementOS Suite) ── */}
+      <CorporateFooter />
+
+      {/* ── INTERACTIVE DEMO PREVIEW MODAL ── */}
+      {showDemoModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#FFFFFF] dark:bg-[#0B1528] border border-[#E5E7EB] dark:border-white/10 w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden animate-scale-in">
+            {/* Modal Header */}
+            <div className="px-6 py-4 bg-[#0070AD] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <PlacementOSBrandLogo className="text-white" showSubtitle={false} />
+                <span className="text-xs bg-white/20 px-2.5 py-0.5 rounded-full font-mono uppercase">
+                  Multi-Company Telemetry Cockpit
+                </span>
+              </div>
+              <button
+                onClick={() => setShowDemoModal(false)}
+                className="w-8 h-8 rounded-full hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5 text-white" />
+              </button>
+            </div>
+
+            {/* Modal Body: Multi-Company Diagnostic Cockpit */}
+            <div className="p-6 space-y-6">
+              {/* Company Switcher Tabs */}
+              <div className="space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <span className="text-xs font-mono uppercase text-[#6B7280] dark:text-[#9CA3AF] tracking-wider font-semibold">
+                    Select Target Company Track:
+                  </span>
+                  <span className="text-[11px] font-mono text-[#0070AD] dark:text-[#00C2FF] font-semibold">
+                    {currentModalCompany.badge} • {currentModalCompany.tier}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {MODAL_COMPANY_TRACKS.map((comp) => (
+                    <button
+                      key={comp.id}
+                      onClick={() => setSelectedModalCompanyId(comp.id)}
+                      type="button"
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold font-mono transition-all cursor-pointer border ${
+                        selectedModalCompanyId === comp.id
+                          ? 'bg-[#0070AD] text-white border-[#0070AD] shadow-md shadow-blue-500/20'
+                          : 'bg-[#F9FAFB] dark:bg-white/5 text-[#4B5563] dark:text-[#CBD5E1] border-[#E5E7EB] dark:border-white/10 hover:border-[#0070AD]/50'
+                      }`}
+                    >
+                      {comp.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Dynamic 3 Round Telemetry Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {currentModalCompany.rounds.map((r, i) => (
+                  <div key={i} className="p-4 rounded-xl bg-[#F9FAFB] dark:bg-[#070E1B] border border-[#E5E7EB] dark:border-white/10 space-y-2">
+                    <span className="text-[10px] font-bold text-[#0070AD] dark:text-[#00C2FF] uppercase font-mono">
+                      {r.round}
+                    </span>
+                    <div className="text-2xl font-bold text-[#111827] dark:text-white font-mono">
+                      {r.score}
+                    </div>
+                    <p className="text-xs text-[#6B7280] dark:text-[#9CA3AF] leading-relaxed">
+                      {r.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Dynamic Bottom CTA Card */}
+              <div className="p-5 rounded-xl bg-[#0070AD]/10 dark:bg-[#0070AD]/20 border border-[#0070AD]/30 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h4 className="text-sm font-bold text-[#111827] dark:text-white">
+                    {currentModalCompany.name} Benchmarking Engine Ready
+                  </h4>
+                  <p className="text-xs text-[#4B5563] dark:text-[#CBD5E1]">
+                    Begin your real baseline evaluation and calibrate against {currentModalCompany.name} & Tier-1 hiring rubrics.
+                  </p>
+                </div>
+                <Link
+                  to="/register"
+                  className="cg-btn-primary !text-xs !py-2.5 !px-6 shrink-0"
+                >
+                  <span>Build My {currentModalCompany.name} Plan</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
             </div>
           </div>
         </div>
-      </footer>
-
+      )}
     </div>
   );
 }

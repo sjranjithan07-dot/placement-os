@@ -39,8 +39,8 @@ export const useAssessmentStore = create<AssessmentStoreState>()(
       timeRemaining: 3600, // 60 minutes
       markedQuestions: [],
 
-      // Akilan has passed Aptitude (88%), so Coding is unlocked. Coding is in progress, so Interview is locked!
-      aptitudePassed: true,
+      // Fresh candidates start with rounds locked until prerequisite rounds are completed
+      aptitudePassed: false,
       codingPassed: false,
 
       setCurrentQuestion: (index) => set({ currentQuestion: Math.max(0, index) }),

@@ -8,9 +8,14 @@ import Button from '../../components/ui/Button';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useBrowserSpeech } from '../../hooks/useBrowserSpeech';
+import { useUserStore } from '../../store/userStore';
+import { useAuthStore } from '../../store/authStore';
 
 export const InterviewAssessment: React.FC = () => {
   const navigate = useNavigate();
+  const { profile } = useUserStore();
+  const { user } = useAuthStore();
+  const candidateName = profile.name || user?.name || 'Candidate';
   const voice = useBrowserSpeech();
   const question = 'Describe a situation where you had to lead a technical migration with tight deadlines and incomplete specifications. What tradeoffs did you make?';
 
@@ -34,7 +39,7 @@ export const InterviewAssessment: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
-          <CameraPreview candidateName="Rohith Kumar (Live Candidate Stream)" isAiScanning={true} />
+          <CameraPreview candidateName={`${candidateName} (Live Candidate Stream)`} isAiScanning={true} />
           <QuestionPanel
             questionNumber={1}
             totalQuestions={4}

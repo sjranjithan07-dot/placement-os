@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import CosmicParticleField from '../../components/animation/CosmicParticleField';
 import {
   Sparkles, ArrowRight, ArrowLeft, GraduationCap, Code2,
   Briefcase, Building2, UploadCloud, CheckCircle2, Check,
@@ -8,8 +9,9 @@ import {
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
-import { useAuthStore } from '../../store';
+import { useAuthStore, isAdminUser, isCandidateOnboarded } from '../../store';
 import { useUserStore } from '../../store/userStore';
+import { PlacementOSBrandLogo, CapgeminiThemeToggle } from '../../components/common/CapgeminiBrand';
 
 const TARGET_ROLES = [
   { id: 'Software Engineer',    title: 'Software Engineer',    desc: 'DSA, System Design & Concurrency', icon: Code2 },
@@ -53,10 +55,60 @@ const TARGET_COMPANIES = [
 ];
 
 const PREP_GOALS = [
-  { id: 'tier1_product', title: 'Tier-1 Product Placement', desc: 'Targeting Google, Amazon, Microsoft with 30+ LPA benchmarks.', duration: '60–90 Days', icon: Target },
-  { id: '30day_blitz',   title: '30-Day Placement Blitz',   desc: 'Intensive sprints to clear imminent on-campus drive cutoffs.', duration: '30 Days',   icon: Zap },
-  { id: 'first_job',     title: 'First Tech Job',           desc: 'Aptitude, problem solving, and clean interview skills.', duration: '45 Days',   icon: Briefcase },
-  { id: 'mastery',       title: 'CS & System Mastery',      desc: 'Algorithms, System Design, LLD & behavioral loops.', duration: '90 Days',   icon: Layers },
+  {
+    id: 'tier1_product',
+    title: 'Tier-1 Product Placement',
+    tierBadge: 'Tier-1 · 25–45+ LPA',
+    desc: 'Targeting Google, Microsoft, Amazon, Adobe with 30+ LPA benchmarks, hard DSA & System Design.',
+    duration: '60–90 Days',
+    icon: Target,
+    badgeColor: 'border-purple-500/30 text-purple-600 dark:text-purple-400 bg-purple-500/10',
+  },
+  {
+    id: 'tier2_growth',
+    title: 'Tier-2 High-Growth & SaaS',
+    tierBadge: 'Tier-2 · 12–25 LPA',
+    desc: 'Targeting Zoho, Swiggy, Zomato, Razorpay, CRED with practical coding & machine rounds.',
+    duration: '45–60 Days',
+    icon: Sparkles,
+    badgeColor: 'border-indigo-500/30 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10',
+  },
+  {
+    id: 'tier3_service',
+    title: 'Tier-3 Enterprise IT Foundation',
+    tierBadge: 'Tier-3 · 4–10 LPA',
+    desc: 'Targeting TCS NQT, Infosys, Capgemini, Cognizant, Wipro with aptitude & core programming cutoffs.',
+    duration: '30–45 Days',
+    icon: Building2,
+    badgeColor: 'border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10',
+  },
+  {
+    id: '30day_blitz',
+    title: '30-Day Placement Blitz',
+    tierBadge: 'Sprint · Fast-Track',
+    desc: 'Intensive high-yield crash sprints to clear imminent on-campus drives and OA cutoffs.',
+    duration: '30 Days',
+    icon: Zap,
+    badgeColor: 'border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10',
+  },
+  {
+    id: 'mastery',
+    title: 'CS & System Design Mastery',
+    tierBadge: 'Core CS · Deep Dive',
+    desc: 'Deep foundational mastery across Operating Systems, DBMS, Networks, LLD, HLD, and behavioral loops.',
+    duration: '90 Days',
+    icon: Layers,
+    badgeColor: 'border-cyan-500/30 text-cyan-600 dark:text-cyan-400 bg-cyan-500/10',
+  },
+  {
+    id: 'first_job',
+    title: 'First Tech Job & Startups',
+    tierBadge: 'Applied · Web/Cloud',
+    desc: 'Strong aptitude base, clean interview communication, Git workflows, and project portfolio polishing.',
+    duration: '45 Days',
+    icon: Briefcase,
+    badgeColor: 'border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
+  },
 ];
 
 const STEPS = [
@@ -71,23 +123,29 @@ const STEPS = [
 export const OnboardingPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { setTargetRole, setTargetCompanies, updateProfile, saveProfileToBackend } = useUserStore();
+  const { profile, setTargetRole, setTargetCompanies, updateProfile, saveProfileToBackend } = useUserStore();
   const candidateName = user?.name || 'Candidate';
+
+  useEffect(() => {
+    if (isCandidateOnboarded(user, profile)) {
+      navigate('/app/dashboard', { replace: true });
+    }
+  }, [user, profile, navigate]);
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isDragOver, setIsDragOver] = useState(false);
   const [validationError, setValidationError] = useState('');
 
   const [formData, setFormData] = useState({
-    degree: 'B.Tech',
-    college: '',
-    branch: '',
-    graduationYear: '2026',
-    cgpa: '',
+    degree: profile?.degree || 'B.Tech',
+    college: profile?.college || '',
+    branch: profile?.branch || '',
+    graduationYear: profile?.graduationYear || '2026',
+    cgpa: profile?.cgpa || '',
     arrears: '0',
     resumeFile: null as { name: string; size: string } | null,
-    targetRole: 'Software Engineer',
-    targetCompanies: [] as string[],
+    targetRole: profile?.targetRole || 'Software Engineer',
+    targetCompanies: (profile?.targetCompanies && profile.targetCompanies.length > 0) ? profile.targetCompanies : [] as string[],
     prepGoal: 'tier1_product',
   });
 
@@ -125,84 +183,130 @@ export const OnboardingPage: React.FC = () => {
     if (currentStep < 6) {
       setCurrentStep(p => p + 1);
     } else {
+      if (user?.id) {
+        localStorage.setItem(`onboarding_completed_${user.id}`, 'true');
+      }
+      if (user?.email) {
+        localStorage.setItem(`onboarding_completed_${user.email.toLowerCase()}`, 'true');
+      }
+      localStorage.setItem('onboarding_completed', 'true');
       setTargetRole(formData.targetRole);
       setTargetCompanies(formData.targetCompanies);
-      updateProfile({ college: formData.college, degree: formData.degree, branch: formData.branch, graduationYear: formData.graduationYear, cgpa: formData.cgpa });
+      const educationEntry = formData.college ? [{
+        institution: formData.college,
+        degree: `${formData.degree} ${formData.branch ? `(${formData.branch})` : ''}`,
+        score: formData.cgpa ? `${formData.cgpa} CGPA` : 'Pursuing',
+        period: `Class of ${formData.graduationYear}`
+      }] : [];
+      const mappedTier: 'Tier-1' | 'Tier-2' | 'Tier-3' =
+        formData.prepGoal === 'tier1_product' || formData.prepGoal === 'mastery' ? 'Tier-1' :
+        formData.prepGoal === 'tier2_growth' || formData.prepGoal === '30day_blitz' ? 'Tier-2' : 'Tier-3';
+
+      updateProfile({
+        college: formData.college,
+        degree: formData.degree,
+        branch: formData.branch,
+        graduationYear: formData.graduationYear,
+        cgpa: formData.cgpa,
+        targetRole: formData.targetRole,
+        targetTier: mappedTier,
+        targetCompanies: formData.targetCompanies,
+        onboarding_completed: true,
+        education: educationEntry.length > 0 ? educationEntry : undefined,
+      } as any);
       // Persist to backend so profile survives across devices / sessions
       saveProfileToBackend({
         targetRole: formData.targetRole,
+        targetTier: mappedTier,
         targetCompanies: formData.targetCompanies,
         college: formData.college,
         degree: formData.degree,
         branch: formData.branch,
         graduationYear: formData.graduationYear,
         cgpa: formData.cgpa,
+        onboarding_completed: true,
       } as any);
-      navigate('/app/assessment');
+      navigate('/app/dashboard');
     }
   };
 
-  const inputCls = 'w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-sm text-on-surface focus:outline-none focus:border-primary transition-colors placeholder:text-outline';
-  const selectCls = 'w-full px-3 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-sm text-on-surface focus:outline-none focus:border-primary transition-colors';
+  const inputCls = 'w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-[#1A1A24]/60 backdrop-blur-sm border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#0070AD] dark:focus:border-primary-500 focus:ring-2 focus:ring-[#0070AD]/20 dark:focus:ring-primary-500/20 transition-all placeholder:text-slate-400 dark:placeholder:text-[#64748B] hover:border-slate-300 dark:hover:border-white/[0.2]';
+  const selectCls = 'w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-[#1A1A24]/60 backdrop-blur-sm border border-slate-200 dark:border-white/[0.1] text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#0070AD] dark:focus:border-primary-500 focus:ring-2 focus:ring-[#0070AD]/20 dark:focus:ring-primary-500/20 transition-all hover:border-slate-300 dark:hover:border-white/[0.2]';
 
   return (
-    <div className="min-h-screen bg-background text-on-surface flex flex-col selection:bg-primary/30">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#06060A] font-sans text-slate-900 dark:text-[#F3F3F8] flex flex-col selection:bg-[#0070AD]/30 selection:text-white relative overflow-hidden transition-colors duration-200">
+      
+      {/* ── COSMIC GLOWING BACKGROUND ORBS & GRID ── */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
+        <CosmicParticleField particleCount={40} interactive={true} />
+        <div className="absolute top-[-12%] left-[20%] w-[680px] h-[680px] rounded-full bg-sky-400/10 dark:bg-indigo-600/15 blur-[140px] animate-ambient-1" />
+        <div className="absolute top-[38%] right-[-10%] w-[580px] h-[580px] rounded-full bg-blue-500/10 dark:bg-purple-600/15 blur-[150px] animate-ambient-2" />
+        <div className="absolute bottom-[-10%] left-[-5%] w-[620px] h-[620px] rounded-full bg-teal-400/10 dark:bg-teal-500/10 blur-[160px] animate-ambient-1" />
+        <div className="absolute inset-0 cyber-grid-bg opacity-15 dark:opacity-35" />
+      </div>
 
       {/* ── Top bar ── */}
-      <header className="h-14 px-6 border-b border-outline-variant/20 bg-surface-container-lowest flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center font-bold text-xs text-on-primary">
-            OS
-          </div>
-          <div>
-            <span className="text-sm font-bold text-on-surface tracking-tight">PlacementOS</span>
-            <span className="text-[10px] text-outline block font-mono">Candidate Setup</span>
-          </div>
-        </div>
+      <header className="relative z-10 h-16 px-6 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/90 dark:bg-[#06060A]/80 backdrop-blur-xl shadow-sm dark:shadow-[0_4px_30px_rgba(0,0,0,0.6)] flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <span className="text-xs font-mono text-primary font-semibold">
-            {currentStep} / 6
+          <PlacementOSBrandLogo showSubtitle={false} />
+          <span className="hidden sm:inline-block text-[10px] font-bold text-[#0070AD] dark:text-[#00C2FF] px-2 py-0.5 rounded-full bg-[#0070AD]/10 dark:bg-[#00C2FF]/15 uppercase tracking-wider font-mono">
+            6-Step Calibrator
           </span>
-          <div className="w-28 h-1.5 rounded-full bg-surface-container-high overflow-hidden">
-            <motion.div
-              className="h-full bg-gradient-to-r from-primary to-tertiary rounded-full"
-              animate={{ width: `${(currentStep / 6) * 100}%` }}
-              transition={{ duration: 0.3 }}
-            />
+        </div>
+        <div className="flex items-center gap-3 sm:gap-4">
+          <CapgeminiThemeToggle />
+          <Link
+            to="/app/dashboard"
+            className="text-xs text-slate-500 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white transition-colors flex items-center gap-1 font-medium px-2.5 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.04]"
+          >
+            <span>Skip to Dashboard</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-mono text-[#0070AD] dark:text-primary-400 font-semibold">
+              {currentStep} / 6
+            </span>
+            <div className="w-20 sm:w-24 h-1.5 rounded-full bg-slate-200 dark:bg-white/[0.1] overflow-hidden">
+              <motion.div
+                className="h-full bg-gradient-to-r from-[#0070AD] via-sky-400 to-indigo-500 dark:from-indigo-500 dark:via-primary-500 dark:to-purple-500 rounded-full"
+                animate={{ width: `${(currentStep / 6) * 100}%` }}
+                transition={{ duration: 0.3 }}
+              />
+            </div>
           </div>
         </div>
       </header>
 
       {/* ── Body: sidebar + form ── */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden relative z-10">
 
         {/* ── Left sidebar — step timeline (hidden on mobile) ── */}
-        <aside className="hidden lg:flex flex-col w-64 shrink-0 border-r border-outline-variant/20 bg-surface-container-lowest px-6 py-8 gap-2">
-          <p className="text-xs font-mono text-outline uppercase tracking-widest mb-4">Setup Steps</p>
+        <aside className="hidden lg:flex flex-col w-72 shrink-0 border-r border-slate-200/80 dark:border-white/[0.08] bg-white/90 dark:bg-[#06060A]/50 backdrop-blur-md px-6 py-8 gap-2">
+          <p className="text-xs font-mono text-slate-400 dark:text-[#64748B] uppercase tracking-widest mb-6 px-4">Setup Steps</p>
           {STEPS.map(step => {
             const Icon = step.icon;
             const done    = currentStep > step.num;
             const active  = currentStep === step.num;
             return (
-              <div key={step.num} className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all ${active ? 'bg-primary/10 border border-primary/30' : 'border border-transparent'}`}>
-                <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold transition-all ${done ? 'bg-tertiary/20 text-tertiary' : active ? 'bg-primary text-on-primary' : 'bg-surface-container text-outline'}`}>
-                  {done ? <Check className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
+              <div key={step.num} className={`group flex items-center gap-4 px-4 py-3 rounded-2xl transition-all duration-300 ${active ? 'bg-[#0070AD]/10 dark:bg-gradient-to-r dark:from-primary-500/10 dark:to-transparent border-l-4 border-[#0070AD] dark:border-primary-500 shadow-sm' : 'border-l-4 border-transparent hover:bg-slate-100/60 dark:hover:bg-white/[0.04]'}`}>
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-sm transition-all duration-500 shadow-sm ${done ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 shadow-emerald-500/20' : active ? 'bg-[#0070AD] dark:bg-gradient-to-br dark:from-indigo-500 dark:via-primary-500 dark:to-purple-600 text-white shadow-md scale-110' : 'bg-slate-100 dark:bg-white/[0.05] text-slate-500 dark:text-[#94A3B8] group-hover:text-slate-900 dark:group-hover:text-white'}`}>
+                  {done ? <Check className="w-4 h-4" /> : <Icon className="w-4 h-4" />}
                 </div>
                 <div className="min-w-0">
-                  <p className={`text-xs font-semibold truncate ${active ? 'text-on-surface' : done ? 'text-on-surface-variant' : 'text-outline'}`}>
+                  <p className={`text-sm font-semibold truncate transition-colors ${active ? 'text-slate-900 dark:text-white' : done ? 'text-slate-600 dark:text-[#94A3B8]' : 'text-slate-400 dark:text-[#64748B] group-hover:text-slate-700 dark:group-hover:text-[#94A3B8]'}`}>
                     {step.label}
                   </p>
-                  <p className="text-[10px] font-mono text-outline">Step {step.num}</p>
+                  <p className="text-[10px] font-mono text-slate-400 dark:text-[#64748B]">Step {step.num}</p>
                 </div>
               </div>
             );
           })}
 
           {/* Divider + hint */}
-          <div className="mt-auto pt-6 border-t border-outline-variant/20">
-            <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-tertiary/5 border border-tertiary/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-tertiary animate-pulse shrink-0" />
-              <p className="text-[11px] text-on-surface-variant leading-tight">AI adapts your roadmap based on your answers</p>
+          <div className="mt-auto pt-6 border-t border-slate-200/80 dark:border-white/[0.08]">
+            <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse shrink-0" />
+              <p className="text-[11px] text-emerald-700 dark:text-[#94A3B8] leading-tight">AI adapts your roadmap based on your answers</p>
             </div>
           </div>
         </aside>
@@ -216,7 +320,7 @@ export const OnboardingPage: React.FC = () => {
               {validationError && (
                 <motion.div
                   initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-                  className="mb-4 flex items-center gap-2 p-3 rounded-xl bg-error-container/30 border border-error/30 text-xs text-error"
+                  className="mb-4 flex items-center gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-400"
                 >
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   {validationError}
@@ -225,37 +329,37 @@ export const OnboardingPage: React.FC = () => {
             </AnimatePresence>
 
             {/* Form card */}
-            <div className="rounded-2xl bg-surface-container-low border border-outline-variant/20 shadow-xl overflow-hidden">
+            <div className="relative z-10 rounded-3xl bg-white/95 dark:bg-[#0D0D18]/90 backdrop-blur-2xl shadow-xl dark:shadow-2xl border border-slate-200/90 dark:border-white/[0.09] overflow-hidden transition-colors">
 
               {/* Card top bar */}
-              <div className="px-6 py-4 border-b border-outline-variant/20 bg-surface-container flex items-center justify-between">
+              <div className="px-8 py-5 border-b border-slate-200/80 dark:border-white/[0.06] bg-slate-50/70 dark:bg-white/[0.02] flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] font-mono text-outline uppercase tracking-widest block">Step {currentStep} of 6</span>
-                  <span className="text-sm font-bold text-on-surface">{STEPS[currentStep - 1].label}</span>
+                  <span className="text-[10px] font-mono text-slate-400 dark:text-[#64748B] uppercase tracking-widest block">Step {currentStep} of 6</span>
+                  <span className="text-sm font-bold text-slate-900 dark:text-white">{STEPS[currentStep - 1].label}</span>
                 </div>
-                <Badge variant="primary" size="sm">
+                <div className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#0070AD]/10 dark:bg-indigo-500/20 text-[#0070AD] dark:text-indigo-300 text-xs font-semibold border border-[#0070AD]/20 dark:border-indigo-500/30">
                   {currentStep < 6 ? 'In Progress' : 'Ready'}
-                </Badge>
+                </div>
               </div>
 
-              <div className="px-6 py-6">
+              <div className="px-8 py-8">
                 <AnimatePresence mode="wait">
 
                   {/* ── STEP 1: Academic Profile ── */}
                   {currentStep === 1 && (
                     <motion.div key="s1" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="space-y-5">
                       <div>
-                        <h2 className="text-lg font-bold text-on-surface">Academic & College Profile</h2>
-                        <p className="text-sm text-on-surface-variant mt-1">Tell us where you're studying to calibrate your campus recruitment eligibility.</p>
+                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Academic & College Profile</h2>
+                        <p className="text-sm text-slate-600 dark:text-[#94A3B8] mt-1">Tell us where you're studying to calibrate your campus recruitment eligibility.</p>
                       </div>
                       <div className="space-y-4">
                         <div>
-                          <label className="text-xs font-mono text-outline block mb-1.5">College / University Name</label>
+                          <label className="text-xs font-mono text-slate-500 dark:text-[#64748B] block mb-1.5">College / University Name</label>
                           <input type="text" value={formData.college} onChange={e => setFormData({ ...formData, college: e.target.value })} placeholder="e.g. PSG College of Technology" className={inputCls} />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="text-xs font-mono text-outline block mb-1.5">Degree</label>
+                            <label className="text-xs font-mono text-slate-500 dark:text-[#64748B] block mb-1.5">Degree</label>
                             <select value={formData.degree} onChange={e => setFormData({ ...formData, degree: e.target.value })} className={selectCls}>
                               <option value="B.Tech">B.Tech / B.E.</option>
                               <option value="M.Tech">M.Tech / M.E.</option>
@@ -264,7 +368,7 @@ export const OnboardingPage: React.FC = () => {
                             </select>
                           </div>
                           <div>
-                            <label className="text-xs font-mono text-outline block mb-1.5">Graduation Year</label>
+                            <label className="text-xs font-mono text-slate-500 dark:text-[#64748B] block mb-1.5">Graduation Year</label>
                             <select value={formData.graduationYear} onChange={e => setFormData({ ...formData, graduationYear: e.target.value })} className={selectCls}>
                               <option value="2025">2025</option>
                               <option value="2026">2026</option>
@@ -275,11 +379,11 @@ export const OnboardingPage: React.FC = () => {
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="text-xs font-mono text-outline block mb-1.5">Branch / Major</label>
+                            <label className="text-xs font-mono text-slate-500 dark:text-[#64748B] block mb-1.5">Branch / Major</label>
                             <input type="text" value={formData.branch} onChange={e => setFormData({ ...formData, branch: e.target.value })} placeholder="e.g. Computer Science" className={inputCls} />
                           </div>
                           <div>
-                            <label className="text-xs font-mono text-outline block mb-1.5">Current CGPA</label>
+                            <label className="text-xs font-mono text-slate-500 dark:text-[#64748B] block mb-1.5">Current CGPA</label>
                             <input type="text" value={formData.cgpa} onChange={e => setFormData({ ...formData, cgpa: e.target.value })} placeholder="e.g. 8.8" className={`${inputCls} font-mono`} />
                           </div>
                         </div>
@@ -291,37 +395,37 @@ export const OnboardingPage: React.FC = () => {
                   {currentStep === 2 && (
                     <motion.div key="s2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="space-y-5">
                       <div>
-                        <h2 className="text-lg font-bold text-on-surface">Resume Baseline Scan</h2>
-                        <p className="text-sm text-on-surface-variant mt-1">Our AI parser checks ATS keywords, quantifiable metrics, and tech stack alignment.</p>
+                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Resume Baseline Scan</h2>
+                        <p className="text-sm text-slate-600 dark:text-[#94A3B8] mt-1">Our AI parser checks ATS keywords, quantifiable metrics, and tech stack alignment.</p>
                       </div>
                       <div
                         onDragOver={e => { e.preventDefault(); setIsDragOver(true); }}
                         onDragLeave={() => setIsDragOver(false)}
                         onDrop={handleDrop}
-                        className={`border-2 border-dashed rounded-2xl p-10 text-center cursor-pointer transition-all ${isDragOver ? 'border-primary bg-primary/5' : 'border-outline-variant/40 bg-surface-container hover:border-primary/50'}`}
+                        className={`border-2 border-dashed rounded-2xl p-10 text-center cursor-pointer transition-all ${isDragOver ? 'border-[#0070AD] dark:border-primary-500 bg-[#0070AD]/10 dark:bg-primary-500/10' : 'border-slate-300 dark:border-white/[0.1] bg-slate-50/60 dark:bg-white/[0.02] hover:border-[#0070AD]/60 dark:hover:border-primary-500/50'}`}
                       >
                         <input type="file" accept=".pdf,.docx,.doc" onChange={handleFileInput} className="hidden" id="resume-upload" />
                         <label htmlFor="resume-upload" className="cursor-pointer space-y-3 block">
-                          <div className="w-12 h-12 rounded-2xl bg-surface-container-high border border-outline-variant/30 flex items-center justify-center mx-auto">
-                            <UploadCloud className="w-5 h-5 text-primary" />
+                          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/[0.1] flex items-center justify-center mx-auto text-[#0070AD] dark:text-primary-400">
+                            <UploadCloud className="w-5 h-5" />
                           </div>
                           <div>
-                            <p className="text-sm font-semibold text-on-surface">Drop your resume here</p>
-                            <p className="text-xs text-outline mt-0.5">or <span className="text-primary underline">browse files</span> · PDF / DOCX · Max 5MB</p>
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">Drop your resume here</p>
+                            <p className="text-xs text-slate-500 dark:text-[#64748B] mt-0.5">or <span className="text-[#0070AD] dark:text-primary-400 underline font-medium">browse files</span> · PDF / DOCX · Max 5MB</p>
                           </div>
                         </label>
                       </div>
                       {formData.resumeFile && (
-                        <div className="flex items-center gap-3 p-3.5 rounded-xl bg-tertiary/5 border border-tertiary/20">
-                          <File className="w-4 h-4 text-tertiary shrink-0" />
+                        <div className="flex items-center gap-3 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20">
+                          <File className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <div className="flex-1 min-w-0">
-                            <p className="text-xs font-bold text-on-surface truncate">{formData.resumeFile.name}</p>
-                            <p className="text-[10px] font-mono text-outline">{formData.resumeFile.size}</p>
+                            <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{formData.resumeFile.name}</p>
+                            <p className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400/70">{formData.resumeFile.size}</p>
                           </div>
-                          <CheckCircle2 className="w-4 h-4 text-tertiary shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         </div>
                       )}
-                      <p className="text-xs text-outline text-center">Skipping is fine — you can upload later from the Resume page.</p>
+                      <p className="text-xs text-slate-400 dark:text-[#64748B] text-center">Skipping is fine — you can upload later from the Resume page.</p>
                     </motion.div>
                   )}
 
@@ -329,8 +433,8 @@ export const OnboardingPage: React.FC = () => {
                   {currentStep === 3 && (
                     <motion.div key="s3" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="space-y-5">
                       <div>
-                        <h2 className="text-lg font-bold text-on-surface">Select Target Role</h2>
-                        <p className="text-sm text-on-surface-variant mt-1">This sets benchmark cutoffs, interview question patterns, and your roadmap topics.</p>
+                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Select Target Role</h2>
+                        <p className="text-sm text-slate-600 dark:text-[#94A3B8] mt-1">This sets benchmark cutoffs, interview question patterns, and your roadmap topics.</p>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         {TARGET_ROLES.map(role => {
@@ -338,14 +442,14 @@ export const OnboardingPage: React.FC = () => {
                           const Icon = role.icon;
                           return (
                             <button key={role.id} type="button" onClick={() => setFormData({ ...formData, targetRole: role.id })}
-                              className={`p-4 rounded-xl border text-left flex items-start gap-3 transition-all ${active ? 'bg-primary/10 border-primary/50 shadow-md' : 'bg-surface-container border-outline-variant/20 hover:border-primary/30'}`}
+                              className={`p-4 rounded-xl border text-left flex items-start gap-3 transition-all ${active ? 'bg-[#0070AD]/10 dark:bg-indigo-500/20 border-[#0070AD] dark:border-indigo-500/50 shadow-sm' : 'bg-slate-50/80 dark:bg-white/[0.02] border-slate-200 dark:border-white/[0.08] hover:border-[#0070AD]/40 dark:hover:border-indigo-500/30'}`}
                             >
-                              <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${active ? 'bg-primary text-on-primary' : 'bg-surface-container-high text-primary'}`}>
+                              <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${active ? 'bg-[#0070AD] dark:bg-indigo-500 text-white' : 'bg-slate-100 dark:bg-white/[0.05] text-[#0070AD] dark:text-indigo-400'}`}>
                                 <Icon className="w-4 h-4" />
                               </div>
                               <div>
-                                <p className={`text-xs font-bold ${active ? 'text-on-surface' : 'text-on-surface-variant'}`}>{role.title}</p>
-                                <p className="text-[11px] text-outline mt-0.5 line-clamp-2">{role.desc}</p>
+                                <p className={`text-xs font-bold ${active ? 'text-[#0070AD] dark:text-white' : 'text-slate-800 dark:text-[#94A3B8]'}`}>{role.title}</p>
+                                <p className="text-[11px] text-slate-500 dark:text-[#64748B] mt-0.5 line-clamp-2">{role.desc}</p>
                               </div>
                             </button>
                           );
@@ -358,15 +462,15 @@ export const OnboardingPage: React.FC = () => {
                   {currentStep === 4 && (
                     <motion.div key="s4" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="space-y-5">
                       <div>
-                        <h2 className="text-lg font-bold text-on-surface">Target Companies</h2>
-                        <p className="text-sm text-on-surface-variant mt-1">Pick your dream employers — grouped by tier. This calibrates question difficulty and hiring rubrics.</p>
+                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Target Companies</h2>
+                        <p className="text-sm text-slate-600 dark:text-[#94A3B8] mt-1">Pick your dream employers — grouped by tier. This calibrates question difficulty and hiring rubrics.</p>
                       </div>
 
                       {/* Tier groups */}
                       {[
-                        { tier: 'Tier-1', label: 'Tier-1', sub: 'FAANG & Top Product', color: 'text-tertiary', bg: 'bg-tertiary/10 border-tertiary/30' },
-                        { tier: 'Tier-2', label: 'Tier-2', sub: 'High Growth & SaaS Unicorns', color: 'text-primary', bg: 'bg-primary/10 border-primary/30' },
-                        { tier: 'Tier-3', label: 'Tier-3', sub: 'Enterprise IT & Services', color: 'text-secondary', bg: 'bg-secondary/10 border-secondary/30' },
+                        { tier: 'Tier-1', label: 'Tier-1', sub: 'FAANG & Top Product', color: 'text-purple-700 dark:text-purple-300', bg: 'bg-purple-50 dark:bg-purple-500/10 border-purple-200 dark:border-purple-500/30', checkActive: 'bg-purple-600 dark:bg-purple-500 border-purple-600 dark:border-purple-400 text-white' },
+                        { tier: 'Tier-2', label: 'Tier-2', sub: 'High Growth & SaaS Unicorns', color: 'text-indigo-700 dark:text-indigo-300', bg: 'bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30', checkActive: 'bg-indigo-600 dark:bg-indigo-500 border-indigo-600 dark:border-indigo-400 text-white' },
+                        { tier: 'Tier-3', label: 'Tier-3', sub: 'Enterprise IT & Services', color: 'text-teal-700 dark:text-teal-300', bg: 'bg-teal-50 dark:bg-teal-500/10 border-teal-200 dark:border-teal-500/30', checkActive: 'bg-teal-600 dark:bg-teal-500 border-teal-600 dark:border-teal-400 text-white' },
                       ].map(group => (
                         <div key={group.tier} className="space-y-2">
                           {/* Tier header */}
@@ -380,11 +484,11 @@ export const OnboardingPage: React.FC = () => {
                               const active = formData.targetCompanies.includes(co.id);
                               return (
                                 <button key={co.id} type="button" onClick={() => toggleCompany(co.id)}
-                                  className={`px-3 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all ${active ? `${group.bg} ${group.color} font-bold` : 'bg-surface-container border-outline-variant/20 text-on-surface-variant hover:border-outline/40'}`}
+                                  className={`px-3 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all ${active ? `${group.bg} ${group.color} font-bold shadow-sm` : 'bg-slate-50/80 dark:bg-white/[0.02] border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-[#94A3B8] hover:border-slate-300 dark:hover:border-white/[0.2]'}`}
                                 >
                                   <span className="text-xs font-semibold truncate">{co.name}</span>
-                                  <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all ${active ? 'bg-current border-current' : 'border-outline-variant/30'}`}>
-                                    {active && <Check className="w-2.5 h-2.5 text-surface-container-lowest" />}
+                                  <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all ${active ? `${group.checkActive} shadow-sm` : 'border-slate-300 dark:border-white/20 bg-transparent'}`}>
+                                    {active && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
                                   </div>
                                 </button>
                               );
@@ -394,7 +498,7 @@ export const OnboardingPage: React.FC = () => {
                       ))}
 
                       {formData.targetCompanies.length > 0 && (
-                        <p className="text-xs font-mono text-outline text-right">
+                        <p className="text-xs font-mono text-slate-500 dark:text-[#64748B] text-right">
                           {formData.targetCompanies.length} selected
                         </p>
                       )}
@@ -405,8 +509,8 @@ export const OnboardingPage: React.FC = () => {
                   {currentStep === 5 && (
                     <motion.div key="s5" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} className="space-y-5">
                       <div>
-                        <h2 className="text-lg font-bold text-on-surface">Preparation Goal</h2>
-                        <p className="text-sm text-on-surface-variant mt-1">Sets roadmap pacing and assessment intensity thresholds.</p>
+                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Preparation Goal</h2>
+                        <p className="text-sm text-slate-600 dark:text-[#94A3B8] mt-1">Sets roadmap pacing and assessment intensity thresholds.</p>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {PREP_GOALS.map(goal => {
@@ -414,22 +518,27 @@ export const OnboardingPage: React.FC = () => {
                           const Icon = goal.icon;
                           return (
                             <button key={goal.id} type="button" onClick={() => setFormData({ ...formData, prepGoal: goal.id })}
-                              className={`p-4 rounded-xl border text-left flex flex-col gap-3 transition-all ${active ? 'bg-primary/10 border-primary/50 shadow-md' : 'bg-surface-container border-outline-variant/20 hover:border-primary/30'}`}
+                              className={`p-4 rounded-xl border text-left flex flex-col justify-between gap-3 transition-all cursor-pointer ${active ? 'bg-[#0070AD]/10 dark:bg-indigo-500/20 border-[#0070AD] dark:border-indigo-500/50 shadow-md ring-1 ring-[#0070AD]/30 dark:ring-indigo-500/30' : 'bg-slate-50/80 dark:bg-white/[0.02] border-slate-200 dark:border-white/[0.08] hover:border-[#0070AD]/40 dark:hover:border-indigo-500/30 hover:bg-slate-100/50 dark:hover:bg-white/[0.04]'}`}
                             >
                               {/* Top row: icon + title + duration */}
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="flex items-center gap-2.5">
-                                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${active ? 'bg-primary text-on-primary' : 'bg-surface-container-high text-primary'}`}>
+                              <div className="flex items-start justify-between gap-2 w-full">
+                                <div className="flex items-start gap-2.5">
+                                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${active ? 'bg-[#0070AD] dark:bg-indigo-500 text-white shadow-sm' : 'bg-slate-100 dark:bg-white/[0.05] text-[#0070AD] dark:text-indigo-400'}`}>
                                     <Icon className="w-4 h-4" />
                                   </div>
-                                  <span className={`text-sm font-bold leading-tight ${active ? 'text-on-surface' : 'text-on-surface-variant'}`}>{goal.title}</span>
+                                  <div>
+                                    <span className={`text-sm font-bold leading-tight block ${active ? 'text-[#0070AD] dark:text-white' : 'text-slate-800 dark:text-slate-200'}`}>{goal.title}</span>
+                                    <span className={`text-[10px] font-mono px-2 py-0.5 rounded border inline-block mt-1 font-semibold ${goal.badgeColor}`}>
+                                      {goal.tierBadge}
+                                    </span>
+                                  </div>
                                 </div>
-                                <span className={`text-[10px] font-mono px-2.5 py-1 rounded-full shrink-0 border ${active ? 'bg-primary/20 text-primary border-primary/30' : 'bg-surface-container-high text-outline border-outline-variant/20'}`}>
+                                <span className={`text-[10px] font-mono px-2.5 py-1 rounded-full shrink-0 border ${active ? 'bg-[#0070AD]/15 text-[#0070AD] dark:bg-indigo-500/20 dark:text-indigo-300 border-[#0070AD]/30 dark:border-indigo-500/30 font-semibold' : 'bg-slate-100 dark:bg-white/[0.05] text-slate-500 dark:text-[#64748B] border-slate-200 dark:border-white/[0.1]'}`}>
                                   {goal.duration}
                                 </span>
                               </div>
                               {/* Description */}
-                              <p className="text-xs text-outline leading-relaxed">{goal.desc}</p>
+                              <p className="text-xs text-slate-500 dark:text-[#94A3B8] leading-relaxed">{goal.desc}</p>
                             </button>
                           );
                         })}
@@ -441,24 +550,26 @@ export const OnboardingPage: React.FC = () => {
                   {currentStep === 6 && (
                     <motion.div key="s6" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} className="space-y-5 text-center">
                       <div className="flex flex-col items-center gap-3 pt-2">
-                        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-tertiary flex items-center justify-center shadow-lg shadow-primary/20">
-                          <CheckCircle2 className="w-8 h-8 text-on-primary" />
+                        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                          <CheckCircle2 className="w-8 h-8 text-white" />
                         </div>
                         <div>
-                          <h2 className="text-xl font-bold text-on-surface">You're all set, {candidateName.split(' ')[0]}!</h2>
-                          <p className="text-sm text-on-surface-variant mt-1 max-w-sm mx-auto">Your cockpit is calibrated. Start the diagnostic assessment to unlock your personalized roadmap.</p>
+                          <h2 className="text-xl font-bold text-slate-900 dark:text-white">You're all set, {candidateName.split(' ')[0]}!</h2>
+                          <p className="text-sm text-slate-600 dark:text-[#94A3B8] mt-1 max-w-sm mx-auto">Your cockpit is calibrated. Start the diagnostic assessment to unlock your personalized roadmap.</p>
                         </div>
                       </div>
-                      <div className="text-left rounded-xl bg-surface-container border border-outline-variant/20 divide-y divide-outline-variant/10 overflow-hidden">
+                      <div className="text-left rounded-xl bg-slate-50/90 dark:bg-[#0F0F1A]/50 border border-slate-200/90 dark:border-white/[0.08] divide-y divide-slate-200/80 dark:divide-white/[0.04] overflow-hidden">
                         {[
                           { label: 'College',   value: formData.college || '—' },
+                          { label: 'Degree',    value: `${formData.degree} ${formData.branch ? `(${formData.branch})` : ''}` },
+                          { label: 'CGPA',      value: formData.cgpa ? `${formData.cgpa} / 10` : '—' },
                           { label: 'Role',      value: formData.targetRole },
                           { label: 'Companies', value: formData.targetCompanies.join(', ') || '—' },
                           { label: 'Goal',      value: PREP_GOALS.find(g => g.id === formData.prepGoal)?.title || '—' },
                         ].map(row => (
                           <div key={row.label} className="flex items-center justify-between px-4 py-2.5 text-xs">
-                            <span className="text-outline font-mono">{row.label}</span>
-                            <span className="font-semibold text-on-surface text-right max-w-[60%] truncate">{row.value}</span>
+                            <span className="text-slate-500 dark:text-[#64748B] font-mono">{row.label}</span>
+                            <span className="font-semibold text-slate-900 dark:text-white text-right max-w-[60%] truncate">{row.value}</span>
                           </div>
                         ))}
                       </div>
@@ -469,10 +580,10 @@ export const OnboardingPage: React.FC = () => {
               </div>
 
               {/* ── Card footer ── */}
-              <div className="px-6 py-4 border-t border-outline-variant/20 bg-surface-container flex items-center justify-between">
+              <div className="px-8 py-5 border-t border-slate-200/80 dark:border-white/[0.06] bg-slate-50/70 dark:bg-white/[0.02] flex items-center justify-between">
                 {currentStep > 1 ? (
                   <button onClick={() => { setValidationError(''); setCurrentStep(p => p - 1); }}
-                    className="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant hover:text-on-surface transition-colors"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-[#64748B] hover:text-slate-900 dark:hover:text-white transition-colors"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" /> Back
                   </button>
@@ -482,6 +593,7 @@ export const OnboardingPage: React.FC = () => {
                   variant="primary"
                   size="md"
                   onClick={validateAndProceed}
+                  className="bg-[#0070AD] hover:bg-[#005a8c] text-white font-semibold shadow-md px-5 py-2.5 rounded-xl cursor-pointer"
                   rightIcon={currentStep === 6 ? <Play className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
                 >
                   {currentStep === 6 ? 'Launch Assessment Hub' : currentStep === 2 ? (formData.resumeFile ? 'Continue' : 'Skip for now') : 'Continue'}

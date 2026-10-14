@@ -12,6 +12,60 @@ export const LandingView: React.FC<LandingViewProps> = ({ onEnterApp }) => {
   const [cgpa, setCgpa] = useState<number>(8.7);
   const [dsaScore, setDsaScore] = useState<number>(420);
 
+  // Interactive Student Feedback & Suggestion Box State
+  const [demoFeedbackCat, setDemoFeedbackCat] = useState<'suggestion' | 'company' | 'feedback' | 'bug'>('suggestion');
+  const [demoFeedbackName, setDemoFeedbackName] = useState('');
+  const [demoFeedbackCollege, setDemoFeedbackCollege] = useState('');
+  const [demoFeedbackMsg, setDemoFeedbackMsg] = useState('');
+  const [demoFeedbackSubmitted, setDemoFeedbackSubmitted] = useState(false);
+  const [demoSuggestions, setDemoSuggestions] = useState([
+    {
+      id: 1,
+      author: 'Karthik (Anna Univ)',
+      category: 'Track Request',
+      text: 'Add TCS NQT 2026 latest pseudocode and numerical reasoning question patterns.',
+      status: 'In Progress',
+      statusColor: 'text-amber-400 bg-amber-500/10 border-amber-500/30',
+      time: '2h ago'
+    },
+    {
+      id: 2,
+      author: 'Sneha (NIT Trichy)',
+      category: 'Feature',
+      text: 'Monaco CodeLab memory limit alerts and real-time Big-O space/time benchmarking.',
+      status: 'Shipped',
+      statusColor: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30',
+      time: 'Yesterday'
+    },
+    {
+      id: 3,
+      author: 'Adarsh (VIT)',
+      category: 'Suggestion',
+      text: 'More system design mock interview prompts for Amazon L4 bar-raiser round.',
+      status: 'Under Review',
+      statusColor: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
+      time: '2 days ago'
+    }
+  ]);
+
+  const handleDemoFeedbackSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!demoFeedbackMsg.trim()) return;
+    const item = {
+      id: Date.now(),
+      author: demoFeedbackName.trim() ? `${demoFeedbackName} (${demoFeedbackCollege || 'Student'})` : 'Engineering Student',
+      category: demoFeedbackCat === 'company' ? 'Track Request' : demoFeedbackCat === 'bug' ? 'Issue' : 'Suggestion',
+      text: demoFeedbackMsg.trim(),
+      status: 'Under Review',
+      statusColor: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
+      time: 'Just now'
+    };
+    setDemoSuggestions([item, ...demoSuggestions]);
+    setDemoFeedbackMsg('');
+    setDemoFeedbackSubmitted(true);
+    setTimeout(() => setDemoFeedbackSubmitted(false), 5000);
+  };
+
   // Simulated prediction calculation
   const getSimulatedProbability = () => {
     let base = 60;
@@ -20,6 +74,8 @@ export const LandingView: React.FC<LandingViewProps> = ({ onEnterApp }) => {
     if (selectedSimRole === 'amazon') base = Math.min(95, Math.round((dsaScore / 550) * 55 + (cgpa / 10) * 40));
     return base;
   };
+
+
 
   return (
     <div className="min-h-screen bg-[#0b1326] text-[#dae2fd] flex flex-col font-sans selection:bg-[#2563eb] selection:text-white">
@@ -449,57 +505,160 @@ export const LandingView: React.FC<LandingViewProps> = ({ onEnterApp }) => {
         </div>
       </section>
 
-      {/* Candidate Testimonials */}
-      <section id="testimonials" className="py-20 px-6 border-b border-[#222a3d]">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <span className="text-xs font-bold uppercase tracking-widest text-[#2563eb] block mb-2">
-              Verified Candidate Outcomes
+      {/* Student Feedback & Suggestion Box */}
+      <section id="feedback" className="py-20 px-6 border-b border-[#222a3d]">
+        <div className="max-w-6xl mx-auto space-y-10">
+          <div className="text-center max-w-2xl mx-auto mb-10">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#2563eb] block mb-2 font-mono">
+              — CANDIDATE & COMMUNITY VOICE
             </span>
             <h2 className="text-3xl font-extrabold text-white tracking-tight">
-              Placed at Tier-1 Engineering Teams
+              Student Feedback & Feature Suggestion Box
             </h2>
+            <p className="text-xs sm:text-sm text-[#8d90a0] mt-2">
+              Help us shape PlacementOS. Request target companies, suggest question banks, or report issues — directly reviewed by developers.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              {
-                name: 'Aditya K.',
-                college: 'IIT Madras',
-                offer: 'Google SDE-1 (₹42 LPA)',
-                quote:
-                  'The AI Interview Room caught that I was pausing for 18 seconds without explaining my thought process. Fixing that behavioral telemetry got me through Google Round 1 with flying colors.',
-                avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80&auto=format&fit=crop&q=80'
-              },
-              {
-                name: 'Sneha R.',
-                college: 'NIT Trichy',
-                offer: 'Amazon SDE (₹34 LPA)',
-                quote:
-                  'I was failing online assessments due to hidden constraints. PlacementAI’s Practice Workspace test runner mirrors HackerEarth tests down to millisecond memory limits.',
-                avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=80&auto=format&fit=crop&q=80'
-              },
-              {
-                name: 'Karthik V.',
-                college: 'Anna University',
-                offer: 'TCS Digital Prime (₹14 LPA)',
-                quote:
-                  'Cleared the TCS Digital coding round after doing the 7-Day Sprint. The questions asked were virtually identical to the PlacementAI previous year pattern bank.',
-                avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=80&auto=format&fit=crop&q=80'
-              }
-            ].map((story, i) => (
-              <div key={i} className="bg-[#131b2e] border border-[#222a3d] rounded-2xl p-6 flex flex-col justify-between">
-                <p className="text-xs text-[#c3c6d7] italic leading-relaxed mb-6">"{story.quote}"</p>
-                <div className="flex items-center gap-3 pt-4 border-t border-[#222a3d]">
-                  <img src={story.avatar} alt={story.name} className="w-10 h-10 rounded-full object-cover" />
-                  <div>
-                    <div className="text-xs font-bold text-white">{story.name}</div>
-                    <div className="text-[11px] text-[#8d90a0]">{story.college}</div>
-                    <div className="text-[11px] font-semibold text-emerald-400 mt-0.5">{story.offer}</div>
-                  </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Form */}
+            <div className="lg:col-span-7 bg-[#131b2e] border border-[#222a3d] rounded-2xl p-6 sm:p-8 space-y-5">
+              <div className="flex items-center justify-between pb-3 border-b border-[#222a3d]">
+                <span className="text-xs font-bold text-white uppercase font-mono tracking-wider">
+                  Submit Feedback / Suggestion
+                </span>
+                <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                  100% Student-Driven
+                </span>
+              </div>
+
+              {/* Category Pills */}
+              <div className="space-y-1.5">
+                <label className="text-xs text-[#8d90a0] font-mono uppercase tracking-wider">Select Category:</label>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: 'suggestion' as const, label: '💡 Feature Suggestion' },
+                    { id: 'company' as const, label: '🏢 Request Company Track' },
+                    { id: 'feedback' as const, label: '⭐ Platform Feedback' },
+                    { id: 'bug' as const, label: '🐛 Report Question / Issue' },
+                  ].map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setDemoFeedbackCat(cat.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-mono font-semibold transition-all border ${
+                        demoFeedbackCat === cat.id
+                          ? 'bg-[#2563eb] text-white border-blue-400 shadow-md shadow-blue-500/20'
+                          : 'bg-[#0b1326] text-[#8d90a0] border-[#222a3d] hover:border-blue-500/40'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-            ))}
+
+              <form onSubmit={handleDemoFeedbackSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-xs text-[#8d90a0]">Your Name / Handle</label>
+                    <input
+                      type="text"
+                      value={demoFeedbackName}
+                      onChange={(e) => setDemoFeedbackName(e.target.value)}
+                      placeholder="e.g. Rahul S. (or Anonymous)"
+                      className="w-full px-3 py-2 rounded-xl bg-[#0b1326] border border-[#222a3d] text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#2563eb]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-[#8d90a0]">College / Target Company</label>
+                    <input
+                      type="text"
+                      value={demoFeedbackCollege}
+                      onChange={(e) => setDemoFeedbackCollege(e.target.value)}
+                      placeholder="e.g. Anna Univ / Target: TCS"
+                      className="w-full px-3 py-2 rounded-xl bg-[#0b1326] border border-[#222a3d] text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#2563eb]"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs text-[#8d90a0]">Suggestion or Feedback Details *</label>
+                  <textarea
+                    rows={4}
+                    required
+                    value={demoFeedbackMsg}
+                    onChange={(e) => setDemoFeedbackMsg(e.target.value)}
+                    placeholder="Tell us what feature, company track, or improvement would help your placement preparation..."
+                    className="w-full px-3 py-2 rounded-xl bg-[#0b1326] border border-[#222a3d] text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#2563eb] resize-none"
+                  />
+                </div>
+
+                {demoFeedbackSubmitted && (
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs">
+                    ✓ Thank you! Your feedback has been received and added to our review queue.
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] text-[#8d90a0] font-mono">
+                    No sign-in required • Directly reviewed by developers
+                  </span>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold transition-all shadow-md shadow-blue-600/30 cursor-pointer"
+                  >
+                    Submit Suggestion →
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Community Queue */}
+            <div className="lg:col-span-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] text-[#8d90a0] uppercase tracking-widest font-semibold font-mono">
+                    COMMUNITY ROADMAP
+                  </span>
+                  <h3 className="text-sm font-bold text-white mt-0.5">
+                    Recent Suggestions & Status
+                  </h3>
+                </div>
+                <span className="text-[11px] font-mono text-cyan-400 font-semibold">
+                  Live Updates
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {demoSuggestions.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-4 rounded-xl bg-[#131b2e] border border-[#222a3d] space-y-2 hover:border-[#2563eb]/40 transition-all"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-white font-mono text-xs">
+                          {item.author}
+                        </span>
+                        <span className="text-[10px] text-[#8d90a0] font-mono">
+                          • {item.category}
+                        </span>
+                      </div>
+                      <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${item.statusColor}`}>
+                        {item.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#c3c6d7] leading-relaxed">
+                      "{item.text}"
+                    </p>
+                    <span className="text-[10px] text-[#8d90a0] font-mono block">
+                      Submitted {item.time}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>

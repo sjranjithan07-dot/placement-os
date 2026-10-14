@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Settings,
   User,
@@ -17,12 +17,14 @@ import {
   RefreshCw,
   Trash2,
   Terminal,
+  ExternalLink,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
 import { useUserStore } from '../../store/userStore';
 import { useUIStore } from '../../store/uiStore';
+import { useAuthStore } from '../../store/authStore';
 import { motion } from 'framer-motion';
 import api from '../../services/api';
 
@@ -37,55 +39,83 @@ type SettingsSection =
   | 'assessment';
 
 export const SettingsPage: React.FC = () => {
-  const { profile, updateProfile, resetProfile } = useUserStore();
+  const { profile, updateProfile, resetProfile, saveProfileToBackend } = useUserStore();
+  const { user } = useAuthStore();
   const { theme, setTheme, reducedMotion, setReducedMotion } = useUIStore();
   const [activeSection, setActiveSection] = useState<SettingsSection>('account');
   const [showToast, setShowToast] = useState(false);
-  const [toastMessage, setToastMessage] = useState('Settings updated in local state');
-  const [diagnosticConsent, setDiagnosticConsent] = useState(true);
+  const [toastMessage, setToastMessage] = useState('Settings updated');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
 
   // Account State
-  const [displayName, setDisplayName] = useState(profile.name);
-  const [email, setEmail] = useState(profile.email);
-  const [timezone, setTimezone] = useState('Asia/Kolkata (IST)');
+  const [displayName, setDisplayName] = useState(profile.name || user?.name || '');
+  const [college, setCollege] = useState(profile.college || '');
+  const [degree, setDegree] = useState(profile.degree || 'B.Tech / B.E.');
+  const [branch, setBranch] = useState(profile.branch || '');
+  const [graduationYear, setGraduationYear] = useState(profile.graduationYear || '2026');
+  const [cgpa, setCgpa] = useState(profile.cgpa || '');
+  const [targetRole, setTargetRole] = useState(profile.targetRole || 'Software Engineer');
+  const [isSavingAccount, setIsSavingAccount] = useState(false);
+  const [email, setEmail] = useState(profile.email || user?.email || '');
+  const [timezone, setTimezone] = useState(() => localStorage.getItem('placementos_timezone') || 'Asia/Kolkata (IST)');
+
+  useEffect(() => {
+    if (profile.name || user?.name) setDisplayName(profile.name || user?.name || '');
+    if (profile.email || user?.email) setEmail(profile.email || user?.email || '');
+    if (profile.college) setCollege(profile.college);
+    if (profile.degree) setDegree(profile.degree);
+    if (profile.branch) setBranch(profile.branch);
+    if (profile.graduationYear) setGraduationYear(profile.graduationYear);
+    if (profile.cgpa) setCgpa(profile.cgpa);
+    if (profile.targetRole) setTargetRole(profile.targetRole);
+  }, [profile, user]);
 
   // Appearance State
-  const [editorFontSize, setEditorFontSize] = useState('14');
+  const [editorFontSize, setEditorFontSize] = useState(() => localStorage.getItem('placementos_editor_font_size') || '14');
 
   // Notifications State
-  const [emailDailyDigest, setEmailDailyDigest] = useState(true);
-  const [mockReminders, setMockReminders] = useState(true);
-  const [placementAlerts, setPlacementAlerts] = useState(true);
-  const [weeklyReport, setWeeklyReport] = useState(false);
+  const [emailDailyDigest, setEmailDailyDigest] = useState(() => localStorage.getItem('placementos_notif_digest') !== 'false');
+  const [mockReminders, setMockReminders] = useState(() => localStorage.getItem('placementos_notif_mock') !== 'false');
+  const [placementAlerts, setPlacementAlerts] = useState(() => localStorage.getItem('placementos_notif_alerts') !== 'false');
+  const [weeklyReport, setWeeklyReport] = useState(() => localStorage.getItem('placementos_notif_weekly') === 'true');
 
   // Privacy State
-  const [anonymizeLeaderboard, setAnonymizeLeaderboard] = useState(false);
-  const [publicProfile, setPublicProfile] = useState(true);
-  const [shareTelemetry, setShareTelemetry] = useState(true);
+  const [anonymizeLeaderboard, setAnonymizeLeaderboard] = useState(() => localStorage.getItem('placementos_privacy_anonymize') === 'true');
+  const [publicProfile, setPublicProfile] = useState(() => localStorage.getItem('placementos_privacy_public') !== 'false');
+  const [shareTelemetry, setShareTelemetry] = useState(() => localStorage.getItem('placementos_privacy_telemetry') !== 'false');
+  const [diagnosticConsent, setDiagnosticConsent] = useState(() => localStorage.getItem('placementos_diagnostic_consent') !== 'false');
 
   // Security State
-  const [twoFactorAuth, setTwoFactorAuth] = useState(true);
+  const [twoFactorAuth, setTwoFactorAuth] = useState(() => localStorage.getItem('placementos_2fa') === 'true');
+  const [sessionRevoked, setSessionRevoked] = useState(false);
 
   // Connected Accounts State
-  const [connectedAccounts, setConnectedAccounts] = useState({
-    github: true,
-    leetcode: true,
-    linkedin: true,
-    codeforces: false,
-  });
+  const [githubHandle, setGithubHandle] = useState(profile.github || '');
+  const [leetcodeHandle, setLeetcodeHandle] = useState(profile.leetcode || '');
+  const [linkedinHandle, setLinkedinHandle] = useState(profile.linkedin || '');
+  const [codeforcesHandle, setCodeforcesHandle] = useState(profile.codeforces || '');
+  const [isSavingAccounts, setIsSavingAccounts] = useState(false);
+
+  useEffect(() => {
+    if (profile.github !== undefined) setGithubHandle(profile.github || '');
+    if (profile.leetcode !== undefined) setLeetcodeHandle(profile.leetcode || '');
+    if (profile.linkedin !== undefined) setLinkedinHandle(profile.linkedin || '');
+    if (profile.codeforces !== undefined) setCodeforcesHandle(profile.codeforces || '');
+  }, [profile.github, profile.leetcode, profile.linkedin, profile.codeforces]);
 
   // AI Preferences State
-  const [aiStrictness, setAiStrictness] = useState<'balanced' | 'hardcore' | 'supportive'>('hardcore');
-  const [aiPersona, setAiPersona] = useState('Principal FAANG Interviewer');
-  const [autoExplainErrors, setAutoExplainErrors] = useState(true);
+  const [aiStrictness, setAiStrictness] = useState<'balanced' | 'hardcore' | 'supportive'>(() => {
+    return (localStorage.getItem('placementos_ai_strictness') as any) || 'hardcore';
+  });
+  const [aiPersona, setAiPersona] = useState(() => localStorage.getItem('placementos_ai_persona') || 'Principal FAANG Interviewer');
+  const [autoExplainErrors, setAutoExplainErrors] = useState(() => localStorage.getItem('placementos_auto_explain') !== 'false');
 
   // Assessment Preferences State
-  const [defaultLanguage, setDefaultLanguage] = useState('TypeScript');
-  const [vimMode, setVimMode] = useState(false);
-  const [autoRunTests, setAutoRunTests] = useState(true);
-  const [strictFullscreen, setStrictFullscreen] = useState(true);
+  const [defaultLanguage, setDefaultLanguage] = useState(() => localStorage.getItem('placementos_default_lang') || 'TypeScript');
+  const [vimMode, setVimMode] = useState(() => localStorage.getItem('placementos_vim_mode') === 'true');
+  const [autoRunTests, setAutoRunTests] = useState(() => localStorage.getItem('placementos_autorun_tests') !== 'false');
+  const [strictFullscreen, setStrictFullscreen] = useState(() => localStorage.getItem('placementos_strict_fullscreen') !== 'false');
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -107,19 +137,20 @@ export const SettingsPage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-6 rounded-2xl bg-[#0D0D12] border border-[#20202C]">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-6 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200 dark:border-white/10 cg-card-shadow">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-600/20 to-purple-600/20 border border-primary-500/40 flex items-center justify-center text-primary-400 shrink-0">
+          <div className="w-12 h-12 rounded-xl bg-[#0070AD]/10 dark:bg-[#0070AD]/20 border border-[#0070AD]/20 dark:border-[#00C2FF]/30 flex items-center justify-center text-[#0070AD] dark:text-[#00C2FF] shrink-0">
             <Settings className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl font-bold text-white tracking-tight">System & Workspace Settings</h1>
-              <Badge variant="primary" size="sm">
-                Frontend Local State
-              </Badge>
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">System & Workspace Settings</h1>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
+                Cloud Synced
+              </span>
             </div>
-            <p className="text-xs text-[#8E8EA0] mt-1">
+            <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-1">
               Configure Placement OS evaluation parameters, connected portals, AI mentoring intensity, and assessment environment.
             </p>
           </div>
@@ -133,7 +164,7 @@ export const SettingsPage: React.FC = () => {
           <div
             role="tablist"
             aria-label="Settings categories"
-            className="p-1.5 sm:p-2 rounded-2xl bg-[#0F0F14] border border-[#20202C] flex md:flex-col gap-1 overflow-x-auto no-scrollbar relative"
+            className="p-1.5 sm:p-2 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200 dark:border-white/10 cg-card-shadow flex md:flex-col gap-1 overflow-x-auto no-scrollbar relative"
           >
             {navSections.map((sec) => {
               const Icon = sec.icon;
@@ -151,17 +182,17 @@ export const SettingsPage: React.FC = () => {
                   className={`relative flex items-center gap-2 sm:gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 md:shrink md:w-full transition-colors touch-manipulation min-h-[40px] z-10 focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:outline-none ${
                     isActive
                       ? 'text-white'
-                      : 'text-[#8E8EA0] hover:text-white hover:bg-[#14141E]'
+                      : 'text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10'
                   }`}
                 >
                   {isActive && (
                     <motion.div
                       layoutId="settingsNavPill"
-                      className="absolute inset-0 rounded-xl bg-primary-600 shadow-glow-primary -z-10"
+                      className="absolute inset-0 rounded-xl bg-[#0070AD] shadow-md -z-10"
                       transition={{ type: 'spring', stiffness: 450, damping: 35 }}
                     />
                   )}
-                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-primary-400'}`} aria-hidden="true" />
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#0070AD] dark:text-[#00C2FF]'}`} aria-hidden="true" />
                   <span>{sec.label}</span>
                 </button>
               );
@@ -174,7 +205,7 @@ export const SettingsPage: React.FC = () => {
           id={`settings-panel-${activeSection}`}
           role="tabpanel"
           aria-labelledby={`settings-tab-${activeSection}`}
-          className="md:col-span-8 lg:col-span-9 p-6 rounded-2xl bg-[#0F0F14] border border-[#20202C] space-y-6"
+          className="md:col-span-8 lg:col-span-9 p-6 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200 dark:border-white/10 cg-card-shadow space-y-6"
         >
           {/* SECTION 1: ACCOUNT */}
           {activeSection === 'account' && (
@@ -211,6 +242,101 @@ export const SettingsPage: React.FC = () => {
                   />
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="settings-college-input" className="text-xs text-[#8E8EA0] block mb-1 font-medium">
+                      College / University
+                    </label>
+                    <input
+                      id="settings-college-input"
+                      type="text"
+                      value={college}
+                      onChange={(e) => setCollege(e.target.value)}
+                      placeholder="e.g. PSG Tech / IIT / Anna Univ"
+                      className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="settings-branch-input" className="text-xs text-[#8E8EA0] block mb-1 font-medium">
+                      Branch / Department
+                    </label>
+                    <input
+                      id="settings-branch-input"
+                      type="text"
+                      value={branch}
+                      onChange={(e) => setBranch(e.target.value)}
+                      placeholder="e.g. Computer Science & Eng"
+                      className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label htmlFor="settings-degree-select" className="text-xs text-[#8E8EA0] block mb-1 font-medium">
+                      Degree
+                    </label>
+                    <select
+                      id="settings-degree-select"
+                      value={degree}
+                      onChange={(e) => setDegree(e.target.value)}
+                      className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-[#C0C0D0] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
+                    >
+                      <option value="B.Tech">B.Tech / B.E.</option>
+                      <option value="M.Tech">M.Tech / M.E.</option>
+                      <option value="BCA/MCA">BCA / MCA</option>
+                      <option value="B.Sc/M.Sc">B.Sc / M.Sc</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="settings-gradyear-select" className="text-xs text-[#8E8EA0] block mb-1 font-medium">
+                      Graduation Year
+                    </label>
+                    <select
+                      id="settings-gradyear-select"
+                      value={graduationYear}
+                      onChange={(e) => setGraduationYear(e.target.value)}
+                      className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-[#C0C0D0] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
+                    >
+                      <option value="2025">2025</option>
+                      <option value="2026">2026</option>
+                      <option value="2027">2027</option>
+                      <option value="2028">2028</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="settings-cgpa-input" className="text-xs text-[#8E8EA0] block mb-1 font-medium">
+                      CGPA / Score
+                    </label>
+                    <input
+                      id="settings-cgpa-input"
+                      type="text"
+                      value={cgpa}
+                      onChange={(e) => setCgpa(e.target.value)}
+                      placeholder="e.g. 8.6"
+                      className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="settings-targetrole-select" className="text-xs text-[#8E8EA0] block mb-1 font-medium">
+                    Target Placement Role
+                  </label>
+                  <select
+                    id="settings-targetrole-select"
+                    value={targetRole}
+                    onChange={(e) => setTargetRole(e.target.value)}
+                    className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-[#C0C0D0] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
+                  >
+                    <option value="Software Engineer">Software Engineer (DSA & System Design)</option>
+                    <option value="Full Stack Developer">Full Stack Developer (React & APIs)</option>
+                    <option value="Backend Developer">Backend Developer (Distributed Systems)</option>
+                    <option value="Data Analyst">Data Analyst (SQL & Business Modeling)</option>
+                    <option value="AI/ML Engineer">AI/ML Engineer (Python & Neural Networks)</option>
+                  </select>
+                </div>
+
                 <div>
                   <label htmlFor="settings-timezone-select" className="text-xs text-[#8E8EA0] block mb-1 font-medium">
                     Timezone
@@ -232,12 +358,31 @@ export const SettingsPage: React.FC = () => {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => {
-                      updateProfile({ name: displayName, email });
-                      triggerToast('Account changes saved to persistent profile');
+                    disabled={isSavingAccount}
+                    onClick={async () => {
+                      setIsSavingAccount(true);
+                      try {
+                        const updates = {
+                          name: displayName,
+                          college,
+                          degree,
+                          branch,
+                          graduationYear,
+                          cgpa,
+                          targetRole,
+                        };
+                        updateProfile(updates);
+                        localStorage.setItem('placementos_timezone', timezone);
+                        await saveProfileToBackend(updates);
+                        triggerToast('Account profile successfully saved and synced to cloud!');
+                      } catch {
+                        triggerToast('Account profile updated locally');
+                      } finally {
+                        setIsSavingAccount(false);
+                      }
                     }}
                   >
-                    Save Account Changes
+                    {isSavingAccount ? 'Saving...' : 'Save Account Profile'}
                   </Button>
                 </div>
               </div>
@@ -267,6 +412,8 @@ export const SettingsPage: React.FC = () => {
                         aria-pressed={theme === t.id}
                         onClick={() => {
                           setTheme(t.id as any);
+                          localStorage.setItem('placementos_theme', t.id);
+                          document.documentElement.setAttribute('data-theme', t.id);
                           triggerToast(`Switched theme preset to ${t.name}`);
                         }}
                         className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:outline-none ${
@@ -293,6 +440,7 @@ export const SettingsPage: React.FC = () => {
                     value={editorFontSize}
                     onChange={(e) => {
                       setEditorFontSize(e.target.value);
+                      localStorage.setItem('placementos_editor_font_size', e.target.value);
                       triggerToast(`Editor font size set to ${e.target.value}px`);
                     }}
                     className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
@@ -341,6 +489,7 @@ export const SettingsPage: React.FC = () => {
                     desc: 'Morning summary of daily roadmap goals and algorithm drills',
                     state: emailDailyDigest,
                     setter: setEmailDailyDigest,
+                    key: 'placementos_notif_digest',
                   },
                   {
                     id: 'notif-mock',
@@ -348,6 +497,7 @@ export const SettingsPage: React.FC = () => {
                     desc: 'Alerts 15 minutes before scheduled AI or peer mock sessions',
                     state: mockReminders,
                     setter: setMockReminders,
+                    key: 'placementos_notif_mock',
                   },
                   {
                     id: 'notif-placement',
@@ -355,6 +505,7 @@ export const SettingsPage: React.FC = () => {
                     desc: 'Immediate notifications when Google, Amazon, or Zoho campus drives open',
                     state: placementAlerts,
                     setter: setPlacementAlerts,
+                    key: 'placementos_notif_alerts',
                   },
                   {
                     id: 'notif-report',
@@ -362,6 +513,7 @@ export const SettingsPage: React.FC = () => {
                     desc: 'Detailed PDF email breakdown of problem velocity and soft skills scores',
                     state: weeklyReport,
                     setter: setWeeklyReport,
+                    key: 'placementos_notif_weekly',
                   },
                 ].map((item) => (
                   <div
@@ -380,6 +532,7 @@ export const SettingsPage: React.FC = () => {
                       checked={item.state}
                       onChange={(e) => {
                         item.setter(e.target.checked);
+                        localStorage.setItem(item.key, String(e.target.checked));
                         triggerToast(`Updated ${item.title}`);
                       }}
                       className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
@@ -412,7 +565,8 @@ export const SettingsPage: React.FC = () => {
                     checked={anonymizeLeaderboard}
                     onChange={(e) => {
                       setAnonymizeLeaderboard(e.target.checked);
-                      triggerToast('Leaderboard privacy updated');
+                      localStorage.setItem('placementos_privacy_anonymize', String(e.target.checked));
+                      triggerToast(e.target.checked ? 'Leaderboard anonymization enabled' : 'Leaderboard public name enabled');
                     }}
                     className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
                   />
@@ -431,7 +585,8 @@ export const SettingsPage: React.FC = () => {
                     checked={publicProfile}
                     onChange={(e) => {
                       setPublicProfile(e.target.checked);
-                      triggerToast('Public showcase privacy updated');
+                      localStorage.setItem('placementos_privacy_public', String(e.target.checked));
+                      triggerToast(e.target.checked ? 'Public showcase portfolio visible to recruiters' : 'Showcase portfolio hidden');
                     }}
                     className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
                   />
@@ -450,7 +605,8 @@ export const SettingsPage: React.FC = () => {
                     checked={shareTelemetry}
                     onChange={(e) => {
                       setShareTelemetry(e.target.checked);
-                      triggerToast('Diagnostics telemetry updated');
+                      localStorage.setItem('placementos_privacy_telemetry', String(e.target.checked));
+                      triggerToast(e.target.checked ? 'Anonymous question diagnostics enabled' : 'Diagnostics telemetry disabled');
                     }}
                     className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
                   />
@@ -475,7 +631,8 @@ export const SettingsPage: React.FC = () => {
                       checked={diagnosticConsent}
                       onChange={(e) => {
                         setDiagnosticConsent(e.target.checked);
-                        triggerToast(e.target.checked ? 'Diagnostic consent granted' : 'Diagnostic consent revoked');
+                        localStorage.setItem('placementos_diagnostic_consent', String(e.target.checked));
+                        triggerToast(e.target.checked ? 'Diagnostic evaluation consent granted' : 'Diagnostic consent revoked');
                       }}
                       className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
                     />
@@ -528,18 +685,36 @@ export const SettingsPage: React.FC = () => {
                     checked={twoFactorAuth}
                     onChange={(e) => {
                       setTwoFactorAuth(e.target.checked);
-                      triggerToast('2FA status updated');
+                      localStorage.setItem('placementos_2fa', String(e.target.checked));
+                      triggerToast(e.target.checked ? '2FA authenticator passcode required on new logins' : '2FA passcode requirement disabled');
                     }}
                     className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
                   />
                 </div>
 
                 <div className="p-4 rounded-xl bg-[#12121A] border border-[#20202E] space-y-3">
-                  <span className="text-xs font-bold text-white block">Active Assessment Sessions</span>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-xs font-bold text-white block">Active Assessment Sessions</span>
+                      <span className="text-[11px] text-[#8E8EA0]">Candidate devices authorized for proctored tests</span>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      onClick={() => {
+                        setSessionRevoked(true);
+                        triggerToast('Revoked all other remote browser tokens');
+                      }}
+                    >
+                      {sessionRevoked ? 'Tokens Cleared' : 'Revoke Other Sessions'}
+                    </Button>
+                  </div>
                   <div className="p-3 rounded-lg bg-[#0C0C10] border border-[#1A1A24] flex items-center justify-between">
                     <div>
-                      <span className="text-xs text-white font-medium block">Chrome on Windows 11 (Current Session)</span>
-                      <span className="text-[10px] text-emerald-400 font-mono">Bangalore, India • Active Now</span>
+                      <span className="text-xs text-white font-medium block">
+                        {typeof window !== 'undefined' && navigator.userAgent.includes('Windows') ? 'Chrome on Windows (Current Session)' : 'Active Web Session'}
+                      </span>
+                      <span className="text-[10px] text-emerald-400 font-mono">Verified Candidate Token • Active Now</span>
                     </div>
                     <Badge variant="success" size="sm">Current</Badge>
                   </div>
@@ -556,57 +731,140 @@ export const SettingsPage: React.FC = () => {
                 <p className="text-xs text-[#8E8EA0]">Sync solved problems and contest ratings automatically</p>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {[
                   {
                     key: 'github',
                     name: 'GitHub',
-                    desc: 'Connected as @akilankumar (Used for project verification)',
-                    status: connectedAccounts.github,
+                    desc: 'Sync public repositories, pinned open source projects, and commit streak',
+                    handle: githubHandle,
+                    setHandle: setGithubHandle,
+                    placeholder: 'e.g. torvalds or your-github-username',
+                    urlPrefix: 'https://github.com/',
                   },
                   {
                     key: 'leetcode',
                     name: 'LeetCode',
-                    desc: 'Connected as @akilan_code (Knight 2040+ rating synced)',
-                    status: connectedAccounts.leetcode,
+                    desc: 'Sync solved algorithmic problems count, contest rating, and global rank',
+                    handle: leetcodeHandle,
+                    setHandle: setLeetcodeHandle,
+                    placeholder: 'e.g. neetcode or your-leetcode-handle',
+                    urlPrefix: 'https://leetcode.com/u/',
                   },
                   {
                     key: 'linkedin',
                     name: 'LinkedIn',
-                    desc: 'Connected (One-click alumni network and recruiter intake)',
-                    status: connectedAccounts.linkedin,
+                    desc: 'One-click recruiter discovery, verified credentials, and alumni networks',
+                    handle: linkedinHandle,
+                    setHandle: setLinkedinHandle,
+                    placeholder: 'e.g. in/your-profile or vanity-name',
+                    urlPrefix: 'https://linkedin.com/in/',
                   },
                   {
                     key: 'codeforces',
                     name: 'Codeforces',
-                    desc: 'Not connected (Sync Specialist / Candidate Master rating)',
-                    status: connectedAccounts.codeforces,
+                    desc: 'Sync competitive programming division rating and contest rank',
+                    handle: codeforcesHandle,
+                    setHandle: setCodeforcesHandle,
+                    placeholder: 'e.g. tourist or your-codeforces-handle',
+                    urlPrefix: 'https://codeforces.com/profile/',
                   },
-                ].map((item) => (
-                  <div
-                    key={item.key}
-                    className="flex items-center justify-between p-3.5 rounded-xl bg-[#14141C] border border-[#22222E]"
-                  >
-                    <div>
-                      <span className="text-xs font-bold text-white block">{item.name}</span>
-                      <span className="text-[11px] text-[#8E8EA0]">{item.desc}</span>
-                    </div>
-                    <Button
-                      variant={item.status ? 'secondary' : 'primary'}
-                      size="sm"
-                      aria-label={`${item.status ? 'Disconnect from' : 'Connect to'} ${item.name}`}
-                      onClick={() => {
-                        setConnectedAccounts((prev) => ({
-                          ...prev,
-                          [item.key]: !item.status,
-                        }));
-                        triggerToast(`${item.name} connection status toggled`);
-                      }}
+                ].map((item) => {
+                  const isConnected = Boolean(item.handle && item.handle.trim());
+                  const cleanHandle = item.handle.trim().replace(/^https?:\/\/[^/]+\/?(in\/|profile\/|u\/)?/i, '').replace(/^@/, '');
+                  return (
+                    <div
+                      key={item.key}
+                      className="p-4 rounded-xl bg-[#14141C] border border-[#22222E] space-y-3"
                     >
-                      {item.status ? 'Disconnect' : 'Connect'}
-                    </Button>
-                  </div>
-                ))}
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-white block">{item.name}</span>
+                            {isConnected ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                                Connected
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-500/10 text-slate-400 border border-slate-500/20">
+                                Not Connected
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-[#8E8EA0] block mt-0.5">{item.desc}</span>
+                        </div>
+
+                        {isConnected && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            <a
+                              href={`${item.urlPrefix}${cleanHandle}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] text-primary-400 hover:text-primary-300 flex items-center gap-1 font-medium transition-colors"
+                            >
+                              <span>View Profile</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                item.setHandle('');
+                                triggerToast(`${item.name} disconnected`);
+                              }}
+                              className="text-[11px] text-rose-400 hover:text-rose-300 px-2 py-1 rounded bg-rose-500/10 hover:bg-rose-500/20 transition-colors"
+                            >
+                              Disconnect
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[#636375] font-mono select-none">
+                            @
+                          </span>
+                          <input
+                            type="text"
+                            value={item.handle}
+                            onChange={(e) => item.setHandle(e.target.value)}
+                            placeholder={item.placeholder}
+                            className="w-full bg-[#0C0C12] border border-[#242432] rounded-lg pl-7 pr-3 py-1.5 text-xs text-white placeholder-[#505060] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                <div className="pt-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={isSavingAccounts}
+                    onClick={async () => {
+                      setIsSavingAccounts(true);
+                      try {
+                        const updates = {
+                          github: githubHandle.trim(),
+                          leetcode: leetcodeHandle.trim(),
+                          linkedin: linkedinHandle.trim(),
+                          codeforces: codeforcesHandle.trim(),
+                        };
+                        updateProfile(updates);
+                        await saveProfileToBackend(updates);
+                        triggerToast('Developer platforms saved and cloud-synced!');
+                      } catch {
+                        triggerToast('Developer platform handles saved locally');
+                      } finally {
+                        setIsSavingAccounts(false);
+                      }
+                    }}
+                  >
+                    {isSavingAccounts ? 'Saving...' : 'Save Connected Portals'}
+                  </Button>
+                </div>
               </div>
             </div>
           )}
@@ -634,6 +892,7 @@ export const SettingsPage: React.FC = () => {
                         aria-pressed={aiStrictness === opt.id}
                         onClick={() => {
                           setAiStrictness(opt.id as any);
+                          localStorage.setItem('placementos_ai_strictness', opt.id);
                           triggerToast(`AI Evaluation set to ${opt.name}`);
                         }}
                         className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:outline-none ${
@@ -660,6 +919,7 @@ export const SettingsPage: React.FC = () => {
                     value={aiPersona}
                     onChange={(e) => {
                       setAiPersona(e.target.value);
+                      localStorage.setItem('placementos_ai_persona', e.target.value);
                       triggerToast(`Mentor persona changed to ${e.target.value}`);
                     }}
                     className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
@@ -683,7 +943,8 @@ export const SettingsPage: React.FC = () => {
                     checked={autoExplainErrors}
                     onChange={(e) => {
                       setAutoExplainErrors(e.target.checked);
-                      triggerToast('Auto-explain preference updated');
+                      localStorage.setItem('placementos_auto_explain', String(e.target.checked));
+                      triggerToast(e.target.checked ? 'Auto-explain coding failures enabled' : 'Auto-explain disabled');
                     }}
                     className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
                   />
@@ -710,7 +971,8 @@ export const SettingsPage: React.FC = () => {
                     value={defaultLanguage}
                     onChange={(e) => {
                       setDefaultLanguage(e.target.value);
-                      triggerToast(`Default language set to ${e.target.value}`);
+                      localStorage.setItem('placementos_default_lang', e.target.value);
+                      triggerToast(`Default coding language set to ${e.target.value}`);
                     }}
                     className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
                   >
@@ -734,7 +996,8 @@ export const SettingsPage: React.FC = () => {
                     checked={autoRunTests}
                     onChange={(e) => {
                       setAutoRunTests(e.target.checked);
-                      triggerToast('Auto-run preference updated');
+                      localStorage.setItem('placementos_autorun_tests', String(e.target.checked));
+                      triggerToast(e.target.checked ? 'Auto-run sample tests enabled' : 'Auto-run sample tests disabled');
                     }}
                     className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
                   />
@@ -753,7 +1016,8 @@ export const SettingsPage: React.FC = () => {
                     checked={vimMode}
                     onChange={(e) => {
                       setVimMode(e.target.checked);
-                      triggerToast('Vim keybindings toggled');
+                      localStorage.setItem('placementos_vim_mode', String(e.target.checked));
+                      triggerToast(e.target.checked ? 'Monaco Vim mode activated' : 'Monaco Vim mode deactivated');
                     }}
                     className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
                   />
@@ -772,7 +1036,8 @@ export const SettingsPage: React.FC = () => {
                     checked={strictFullscreen}
                     onChange={(e) => {
                       setStrictFullscreen(e.target.checked);
-                      triggerToast('Proctoring mode preference updated');
+                      localStorage.setItem('placementos_strict_fullscreen', String(e.target.checked));
+                      triggerToast(e.target.checked ? 'Strict fullscreen proctoring enforced' : 'Proctoring mode relaxed');
                     }}
                     className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
                   />

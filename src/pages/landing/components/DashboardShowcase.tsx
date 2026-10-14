@@ -86,11 +86,11 @@ export const DashboardShowcase: React.FC = () => {
           </div>
 
           <div className="mt-auto p-4 bg-[#121218] rounded-xl border border-[#1C1C24]">
-            <div className="text-xs font-mono text-[#8E8EA0] mb-2">PRO PLAN</div>
+            <div className="text-xs font-mono text-emerald-400 mb-2">FULL PLATFORM ACCESS</div>
             <div className="w-full h-1.5 bg-[#1C1C24] rounded-full overflow-hidden">
-              <div className="h-full bg-indigo-500 w-[60%]" />
+              <div className="h-full bg-emerald-500 w-full" />
             </div>
-            <div className="text-[10px] text-[#636375] mt-2">60% quota used</div>
+            <div className="text-[10px] text-[#8E8EA0] mt-2">All features unlocked</div>
           </div>
         </div>
 

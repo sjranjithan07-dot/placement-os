@@ -37,7 +37,6 @@ const ALL_QUICK_LINKS: QuickLink[] = [
   { label: 'Roadmap',       path: '/app/roadmap',     icon: Map,           color: 'text-sky-500'     },
   { label: 'Assessments',   path: '/app/assessment',  icon: ClipboardList, color: 'text-amber-500'   },
   { label: 'Skill Gaps',    path: '/app/skill-gaps',  icon: AlertTriangle, color: 'text-rose-500'    },
-  { label: 'AI Mentor',     path: '/app/mentor',      icon: Sparkles,      color: 'text-violet-500'  },
   { label: 'Progress',      path: '/app/progress',    icon: LineChart,     color: 'text-primary'     },
   { label: 'ATS Resume',    path: '/app/resume',      icon: FileText,      color: 'text-orange-500'  },
   { label: 'Companies',     path: '/app/companies',   icon: Building2,     color: 'text-teal-500'    },
@@ -235,9 +234,10 @@ export const RightSidebar: React.FC = () => {
 
         {/* ── AI Copilot CTA ── */}
         <section className="px-4 py-3">
-          <Link
-            to="/app/mentor"
-            className="flex items-center gap-2.5 p-3 rounded-2xl bg-primary/5 border border-primary/15 hover:bg-primary/10 hover:border-primary/30 transition-all group"
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('open-placement-copilot'))}
+            className="w-full text-left flex items-center gap-2.5 p-3 rounded-2xl bg-primary/5 border border-primary/15 hover:bg-primary/10 hover:border-primary/30 transition-all group cursor-pointer"
           >
             <div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(53,37,205,0.25)] group-hover:scale-105 transition-transform">
               <Sparkles className="w-4 h-4 text-on-primary" />
@@ -246,7 +246,7 @@ export const RightSidebar: React.FC = () => {
               <p className="font-label-md text-label-md text-on-surface font-semibold">AI Copilot</p>
               <p className="text-[10px] text-primary font-mono">Ask anything →</p>
             </div>
-          </Link>
+          </button>
         </section>
 
         {/* ── Hot Topics ── */}

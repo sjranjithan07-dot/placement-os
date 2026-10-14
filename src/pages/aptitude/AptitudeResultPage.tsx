@@ -53,7 +53,7 @@ export const AptitudeResultPage: React.FC = () => {
   const [activeChartTab, setActiveChartTab] = useState<'radar' | 'bar'>('radar');
 
   // Check if routed with custom test state
-  const testState = location.state as { fromTest?: boolean; answers?: Record<number, any> } | undefined;
+  const _testState = location.state as { fromTest?: boolean; answers?: Record<number, any> } | undefined;
 
   // 1. PASSED STATE METRICS (Prompt: Score: 86%, PASSED, Breakdown: Quantitative 91%, Logical Reasoning 88%, Verbal 79%, Data Interpretation 86%)
   const passedData = {
@@ -230,7 +230,7 @@ export const AptitudeResultPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#1C1C24] pb-4">
         <div className="flex items-center gap-2">
           <Link
-            to="/app/aptitude"
+            to="/app/assessment"
             className="text-xs font-mono text-[#8E8EA0] hover:text-white transition-colors"
           >
             ← Assessment Hub
@@ -370,7 +370,7 @@ export const AptitudeResultPage: React.FC = () => {
             <div className="shrink-0 flex flex-col gap-2.5 min-w-[200px]">
               {resultMode === 'passed' ? (
                 <>
-                  <Link to="/coding">
+                  <Link to="/app/coding">
                     <Button
                       variant="primary"
                       size="lg"
@@ -770,7 +770,7 @@ export const AptitudeResultPage: React.FC = () => {
           </div>
 
           {resultMode === 'passed' ? (
-            <Link to="/coding">
+            <Link to="/app/coding">
               <Button variant="primary" size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
                 Continue to Coding
               </Button>
@@ -846,7 +846,7 @@ export const AptitudeResultPage: React.FC = () => {
           </Button>
 
           {resultMode === 'passed' ? (
-            <Link to="/coding">
+            <Link to="/app/coding">
               <Button
                 variant="primary"
                 size="sm"

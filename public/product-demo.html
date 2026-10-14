@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PlacementOS | Product Demo</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #050816;
+            color: white;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        .scene {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 70px;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 1s ease;
+            background:
+                radial-gradient(circle at 80% 20%, #172554 0, transparent 35%),
+                radial-gradient(circle at 10% 80%, #312e81 0, transparent 35%),
+                #050816;
+        }
+
+        .scene.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .logo {
+            position: absolute;
+            top: 35px;
+            left: 55px;
+            font-size: 27px;
+            font-weight: bold;
+            color: #60a5fa;
+            letter-spacing: 1px;
+        }
+
+        .badge {
+            color: #93c5fd;
+            border: 1px solid #2563eb;
+            padding: 10px 20px;
+            border-radius: 30px;
+            background: #172554;
+            margin-bottom: 25px;
+            font-size: 14px;
+        }
+
+        h1 {
+            font-size: clamp(42px, 5vw, 76px);
+            text-align: center;
+            line-height: 1.15;
+            max-width: 1100px;
+            margin-bottom: 25px;
+        }
+
+        h2 {
+            font-size: clamp(35px, 4vw, 58px);
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        .gradient {
+            background: linear-gradient(90deg, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .description {
+            max-width: 850px;
+            text-align: center;
+            font-size: 21px;
+            color: #cbd5e1;
+            line-height: 1.8;
+        }
+
+        .button {
+            margin-top: 35px;
+            background: linear-gradient(90deg, #2563eb, #7c3aed);
+            padding: 17px 35px;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: bold;
+            box-shadow: 0 0 40px #2563eb55;
+            cursor: pointer;
+            text-decoration: none;
+            color: white;
+            display: inline-block;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+            width: min(1100px, 100%);
+            margin-top: 30px;
+        }
+
+        .card {
+            padding: 25px 18px;
+            border: 1px solid #334155;
+            border-radius: 18px;
+            background: #0f172acc;
+            text-align: center;
+            min-width: 0;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .card:nth-child(2) {
+            animation-delay: .3s;
+        }
+
+        .card:nth-child(3) {
+            animation-delay: .6s;
+        }
+
+        .card:nth-child(4) {
+            animation-delay: .9s;
+        }
+
+        .card h3 {
+            color: #93c5fd;
+            margin-bottom: 15px;
+            font-size: 17px;
+        }
+
+        .score {
+            font-size: 38px;
+            font-weight: bold;
+            margin: 15px 0;
+        }
+
+        .subtext {
+            color: #94a3b8;
+            font-size: 14px;
+        }
+
+        .radar {
+            width: 180px;
+            height: 180px;
+            border-radius: 50%;
+            margin: 25px auto;
+            display: grid;
+            place-items: center;
+            background: conic-gradient(
+                #60a5fa 0% 82%,
+                #1e293b 82% 100%
+            );
+            box-shadow: 0 0 35px #3b82f655;
+            position: relative;
+        }
+
+        .radar::before {
+            content: "";
+            position: absolute;
+            width: 145px;
+            height: 145px;
+            border-radius: 50%;
+            background: #0b1020;
+        }
+
+        .radar span {
+            position: relative;
+            font-size: 38px;
+            font-weight: bold;
+        }
+
+        .editor {
+            width: min(950px, 100%);
+            border: 1px solid #334155;
+            border-radius: 15px;
+            background: #0b1020;
+            overflow: hidden;
+            margin-top: 25px;
+            box-shadow: 0 20px 80px #0008;
+        }
+
+        .editor-header {
+            background: #1e293b;
+            padding: 15px 20px;
+            color: #93c5fd;
+        }
+
+        pre {
+            padding: 25px;
+            text-align: left;
+            font-family: Consolas, monospace;
+            font-size: 18px;
+            line-height: 1.8;
+            white-space: pre-wrap;
+        }
+
+        .success {
+            color: #4ade80;
+            padding: 0 25px 25px;
+            font-size: 17px;
+        }
+
+        .wave {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 7px;
+            height: 100px;
+            margin: 25px 0;
+        }
+
+        .wave span {
+            width: 7px;
+            height: 25px;
+            border-radius: 10px;
+            background: #60a5fa;
+            animation: wave .8s ease-in-out infinite alternate;
+        }
+
+        .wave span:nth-child(3n) {
+            animation-delay: .2s;
+        }
+
+        .wave span:nth-child(2n) {
+            animation-delay: .4s;
+        }
+
+        .roadmap {
+            display: flex;
+            gap: 12px;
+            margin-top: 35px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .day {
+            background: #111c33;
+            border: 1px solid #334155;
+            padding: 18px;
+            border-radius: 12px;
+            min-width: 110px;
+            text-align: center;
+        }
+
+        .day strong {
+            display: block;
+            color: #93c5fd;
+            margin-bottom: 10px;
+        }
+
+        .footer {
+            position: absolute;
+            bottom: 30px;
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        .progress {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            height: 5px;
+            background: linear-gradient(90deg, #3b82f6, #a78bfa);
+            width: 0;
+            z-index: 10;
+        }
+
+        #soundControls {
+            position: fixed;
+            right: 24px;
+            bottom: 22px;
+            z-index: 1000;
+            display: flex;
+            gap: 10px;
+        }
+
+        #soundControls button {
+            background: rgba(15, 23, 42, 0.95);
+            color: #93c5fd;
+            border: 1px solid #3b82f6;
+            border-radius: 10px;
+            padding: 12px 18px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            backdrop-filter: blur(12px);
+            transition: all 0.2s ease;
+        }
+
+        #soundControls button:hover {
+            background: #1d4ed8;
+            color: white;
+            box-shadow: 0 0 20px #3b82f688;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+
+        @keyframes wave {
+            from { height: 15px; }
+            to { height: 65px; }
+        }
+
+        @media (max-width: 750px) {
+            .scene {
+                padding: 30px;
+            }
+
+            .dashboard {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+            }
+
+            .card {
+                padding: 15px 8px;
+            }
+
+            .score {
+                font-size: 27px;
+            }
+
+            .logo {
+                top: 20px;
+                left: 25px;
+                font-size: 21px;
+            }
+
+            .roadmap {
+                gap: 6px;
+            }
+
+            .day {
+                min-width: 80px;
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="progress" id="progress"></div>
+
+<!-- PLACEMENTOS AI SOUND CONTROLS -->
+<div id="soundControls">
+    <button id="soundToggle">🔊 Sound ON</button>
+    <button id="pauseToggle" style="background:#0070AD;color:#ffffff;">▶ Play</button>
+    <button id="startDemo">↺ Restart</button>
+</div>
+
+<!-- SCENE 1: INTRODUCTION -->
+<section class="scene active" data-duration="20000">
+    <div class="logo">PlacementOS.</div>
+
+    <div class="badge">AI-POWERED PLACEMENT PREPARATION</div>
+
+    <h1>
+        Are You Really <br>
+        <span class="gradient">Placement Ready?</span>
+    </h1>
+
+    <p class="description">
+        Prepare smarter. Identify skill gaps. Build the confidence
+        to take on your dream company's placement process.
+    </p>
+
+    <a href="/register" class="button">Introducing PlacementOS →</a>
+
+    <div class="footer">YOUR CAREER. YOUR PREPARATION. YOUR FUTURE.</div>
+</section>
+
+<!-- SCENE 2: READINESS RADAR -->
+<section class="scene" data-duration="20000">
+    <div class="logo">PlacementOS.</div>
+
+    <div class="badge">01 / READINESS RADAR</div>
+
+    <h2>Know Where You <span class="gradient">Stand.</span></h2>
+
+    <div class="radar">
+        <span>82%</span>
+    </div>
+
+    <p class="description">Your Placement Readiness Score</p>
+
+    <div class="dashboard">
+        <div class="card">
+            <h3>CODING</h3>
+            <div class="score">85%</div>
+            <p class="subtext">Problem solving</p>
+        </div>
+
+        <div class="card">
+            <h3>TECHNICAL</h3>
+            <div class="score">78%</div>
+            <p class="subtext">Core concepts</p>
+        </div>
+
+        <div class="card">
+            <h3>APTITUDE</h3>
+            <div class="score">88%</div>
+            <p class="subtext">Logical reasoning</p>
+        </div>
+
+        <div class="card">
+            <h3>COMMUNICATION</h3>
+            <div class="score">76%</div>
+            <p class="subtext">Interview skills</p>
+        </div>
+    </div>
+</section>
+
+<!-- SCENE 3: AI MOCK INTERVIEW -->
+<section class="scene" data-duration="20000">
+    <div class="logo">PlacementOS.</div>
+
+    <div class="badge">02 / AI MOCK INTERVIEW</div>
+
+    <h2>Practice Before the <span class="gradient">Real Interview.</span></h2>
+
+    <div class="editor">
+        <div class="editor-header">
+            ● AI Interview Room
+        </div>
+
+        <div style="padding:30px;text-align:center">
+            <div style="font-size:55px">🤖</div>
+
+            <h3 style="margin-top:15px">
+                AI Interviewer
+            </h3>
+
+            <p style="margin-top:15px;color:#cbd5e1">
+                Tell me about a challenging project you worked on
+                and how you solved the problem.
+            </p>
+
+            <div class="wave">
+                <span></span><span></span><span></span>
+                <span></span><span></span><span></span>
+                <span></span><span></span><span></span>
+                <span></span><span></span><span></span>
+                <span></span><span></span><span></span>
+            </div>
+
+            <p style="color:#60a5fa">
+                AI INTERVIEW SIMULATION
+            </p>
+        </div>
+    </div>
+
+    <p class="description" style="margin-top:25px">
+        Practice questions. Improve communication. Review your performance.
+    </p>
+</section>
+
+<!-- SCENE 4: CODING LAB -->
+<section class="scene" data-duration="20000">
+    <div class="logo">PlacementOS.</div>
+
+    <div class="badge">03 / MONACO CODELAB</div>
+
+    <h2>Think. Code. <span class="gradient">Execute.</span></h2>
+
+    <div class="editor">
+        <div class="editor-header">
+            ● main.java &nbsp; | &nbsp; Java &nbsp; | &nbsp; CodeLab
+        </div>
+
+        <pre><span style="color:#c084fc">public class</span> Main {
+    <span style="color:#c084fc">public static void</span> main(String[] args) {
+
+        <span style="color:#60a5fa">int</span> a = 10;
+        <span style="color:#60a5fa">int</span> b = 20;
+
+        <span style="color:#c084fc">int</span> sum = a + b;
+
+        System.out.println(sum);
+    }
+}</pre>
+
+        <div class="success">
+            ✓ Sample Output: 30 <br>
+            ✓ Demo Test Case: Passed
+        </div>
+    </div>
+
+    <p class="description" style="margin-top:25px">
+        Solve coding problems in a dedicated programming environment.
+    </p>
+</section>
+
+<!-- SCENE 5: COMPANY PREPARATION -->
+<section class="scene" data-duration="25000">
+    <div class="logo">PlacementOS.</div>
+
+    <div class="badge">04 / PERSONALIZED PREPARATION</div>
+
+    <h2>Your Goals. Your <span class="gradient">Roadmap.</span></h2>
+
+    <p class="description">
+        Follow structured company preparation tracks and a focused
+        seven-day learning roadmap.
+    </p>
+
+    <div class="dashboard">
+        <div class="card">
+            <h3>TCS</h3>
+            <div class="score">01</div>
+            <p class="subtext">Company Track</p>
+        </div>
+
+        <div class="card">
+            <h3>INFOSYS</h3>
+            <div class="score">02</div>
+            <p class="subtext">Company Track</p>
+        </div>
+
+        <div class="card">
+            <h3>GOOGLE</h3>
+            <div class="score">03</div>
+            <p class="subtext">Company Track</p>
+        </div>
+
+        <div class="card">
+            <h3>GOLDMAN SACHS</h3>
+            <div class="score">04</div>
+            <p class="subtext">Company Track</p>
+        </div>
+    </div>
+
+    <div class="roadmap">
+        <div class="day">
+            <strong>DAY 01</strong>
+            Aptitude
+        </div>
+
+        <div class="day">
+            <strong>DAY 02</strong>
+            Coding
+        </div>
+
+        <div class="day">
+            <strong>DAY 03</strong>
+            DSA
+        </div>
+
+        <div class="day">
+            <strong>DAY 04</strong>
+            Technical
+        </div>
+
+        <div class="day">
+            <strong>DAY 05</strong>
+            Projects
+        </div>
+
+        <div class="day">
+            <strong>DAY 06</strong>
+            Mock Interview
+        </div>
+
+        <div class="day">
+            <strong>DAY 07</strong>
+            Final Review
+        </div>
+    </div>
+</section>
+
+<!-- SCENE 6: CLOSING -->
+<section class="scene" data-duration="15000">
+    <div class="logo">PlacementOS.</div>
+
+    <div class="badge">YOUR PLACEMENT JOURNEY STARTS HERE</div>
+
+    <h1>
+        Stop Guessing.<br>
+        <span class="gradient">Start Preparing.</span>
+    </h1>
+
+    <p class="description">
+        Identify your gaps. Practice with purpose.
+        Build your confidence. Move closer to your career goals.
+    </p>
+
+    <a href="/register" class="button">Start Free Diagnostic →</a>
+
+    <h2 style="margin-top:45px;font-size:35px">
+        Placement<span class="gradient">OS</span>
+    </h2>
+
+    <div class="footer">
+        PREPARE WITH PURPOSE. START ACHIEVING.
+    </div>
+</section>
+
+<script>
+    const scenes = [...document.querySelectorAll(".scene")];
+    const progress = document.getElementById("progress");
+    const startButton = document.getElementById("startDemo");
+    const soundToggle = document.getElementById("soundToggle");
+    const pauseToggle = document.getElementById("pauseToggle");
+
+    let currentScene = 0;
+    let sceneStart = performance.now();
+    let isPaused = true;
+    let pausedSceneElapsed = 0;
+
+    const totalDuration = scenes.reduce(
+        (sum, scene) => sum + Number(scene.dataset.duration),
+        0
+    );
+
+    let elapsedBeforeScene = 0;
+    let finished = false;
+
+    // Web Audio Engine
+    let audioContext = null;
+    let masterGain = null;
+    let musicGain = null;
+    let soundEnabled = false;
+    let musicTimer = null;
+
+    const voiceScripts = [
+        "Are you really placement ready? Prepare smarter, identify your skill gaps, and build the confidence to take on your dream company's placement process with PlacementOS.",
+        "Know where you stand. The Readiness Radar evaluates your performance across coding, technical concepts, aptitude, and communication with instant precision.",
+        "Practice before the real interview. In our AI Mock Interview room, simulate adaptive technical rounds, test STAR responses, and receive real-time behavioral telemetry.",
+        "Think. Code. Execute. Solve real DSA problems inside our dedicated Monaco CodeLab sandbox with lightning-fast test runner validation.",
+        "Your goals. Your roadmap. Follow tailored company tracks for TCS, Infosys, Google, Goldman Sachs, and a structured seven-day learning roadmap.",
+        "Stop guessing. Start preparing. Start your free diagnostic today with PlacementOS. Prepare with purpose. Start achieving."
+    ];
+
+    function initAudio() {
+        if (!audioContext) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            audioContext = new AudioCtx();
+            masterGain = audioContext.createGain();
+            masterGain.gain.value = 0.7;
+            masterGain.connect(audioContext.destination);
+
+            musicGain = audioContext.createGain();
+            musicGain.gain.value = 0.04;
+            musicGain.connect(masterGain);
+        }
+        if (audioContext.state === 'suspended') {
+            audioContext.resume();
+        }
+    }
+
+    function playWhoosh() {
+        if (!soundEnabled || !audioContext) return;
+        try {
+            const now = audioContext.currentTime;
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.exponentialRampToValueAtTime(800, now + 0.4);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.12, now + 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+            osc.connect(gain);
+            gain.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 0.65);
+        } catch(e) {}
+    }
+
+    function playChime() {
+        if (!soundEnabled || !audioContext) return;
+        try {
+            const now = audioContext.currentTime;
+            [660, 880].forEach((freq, idx) => {
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                const start = now + idx * 0.12;
+                gain.gain.setValueAtTime(0.001, start);
+                gain.gain.linearRampToValueAtTime(0.1, start + 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.001, start + 0.4);
+                osc.connect(gain);
+                gain.connect(masterGain);
+                osc.start(start);
+                osc.stop(start + 0.45);
+            });
+        } catch(e) {}
+    }
+
+    function startMusic() {
+        if (!audioContext || musicTimer) return;
+        const notes = [110, 164.81, 220, 164.81];
+        let idx = 0;
+        musicTimer = setInterval(() => {
+            if (!soundEnabled || !audioContext) return;
+            try {
+                const now = audioContext.currentTime;
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = notes[idx % notes.length];
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.3, now + 0.3);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
+                osc.connect(gain);
+                gain.connect(musicGain);
+                osc.start(now);
+                osc.stop(now + 2.1);
+                idx++;
+            } catch(e) {}
+        }, 2200);
+    }
+
+    function speakCurrentScene(index) {
+        if (!soundEnabled || !('speechSynthesis' in window)) return;
+        try {
+            window.speechSynthesis.cancel();
+            const text = voiceScripts[index];
+            if (!text) return;
+            const u = new SpeechSynthesisUtterance(text);
+            const voices = window.speechSynthesis.getVoices();
+            u.voice = voices.find(v => /en-IN/i.test(v.lang)) || voices.find(v => /en-US/i.test(v.lang)) || null;
+            u.rate = 0.95;
+            u.pitch = 1.0;
+            window.speechSynthesis.speak(u);
+        } catch(e) {}
+    }
+
+    function showScene(index) {
+        scenes.forEach((scene, i) => {
+            scene.classList.toggle("active", i === index);
+        });
+
+        currentScene = index;
+        sceneStart = performance.now();
+        playWhoosh();
+        playChime();
+        speakCurrentScene(index);
+    }
+
+    function animate(now) {
+        if (finished || isPaused) return;
+
+        const sceneDuration = Number(
+            scenes[currentScene].dataset.duration
+        );
+
+        const sceneElapsed = now - sceneStart;
+        const totalElapsed = elapsedBeforeScene + sceneElapsed;
+
+        progress.style.width =
+            Math.min((totalElapsed / totalDuration) * 100, 100) + "%";
+
+        if (sceneElapsed >= sceneDuration) {
+            elapsedBeforeScene += sceneDuration;
+
+            if (currentScene < scenes.length - 1) {
+                showScene(currentScene + 1);
+            } else {
+                // Walkthrough complete: Pause on final scene
+                isPaused = true;
+                progress.style.width = "100%";
+                pauseToggle.textContent = "↺ Replay";
+                pauseToggle.style.background = "#0070AD";
+                pauseToggle.style.color = "#ffffff";
+                return;
+            }
+        }
+
+        requestAnimationFrame(animate);
+    }
+
+    soundToggle.addEventListener("click", () => {
+        initAudio();
+        soundEnabled = !soundEnabled;
+        if (soundEnabled) {
+            soundToggle.textContent = "🔊 Sound ON";
+            soundToggle.style.background = "#1d4ed8";
+            soundToggle.style.color = "#ffffff";
+            startMusic();
+            playChime();
+            speakCurrentScene(currentScene);
+        } else {
+            soundToggle.textContent = "🔇 Sound OFF";
+            soundToggle.style.background = "rgba(15, 23, 42, 0.95)";
+            soundToggle.style.color = "#93c5fd";
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        }
+    });
+
+    pauseToggle.addEventListener("click", () => {
+        if (currentScene === scenes.length - 1 && isPaused) {
+            elapsedBeforeScene = 0;
+            isPaused = false;
+            pauseToggle.textContent = "⏸ Pause";
+            pauseToggle.style.background = "rgba(15, 23, 42, 0.95)";
+            pauseToggle.style.color = "#93c5fd";
+            showScene(0);
+            requestAnimationFrame(animate);
+            return;
+        }
+
+        isPaused = !isPaused;
+        if (isPaused) {
+            pauseToggle.textContent = "▶ Resume";
+            pauseToggle.style.background = "#0070AD";
+            pauseToggle.style.color = "#ffffff";
+            pausedSceneElapsed = performance.now() - sceneStart;
+            if ('speechSynthesis' in window) window.speechSynthesis.pause();
+        } else {
+            pauseToggle.textContent = "⏸ Pause";
+            pauseToggle.style.background = "rgba(15, 23, 42, 0.95)";
+            pauseToggle.style.color = "#93c5fd";
+            sceneStart = performance.now() - pausedSceneElapsed;
+            if ('speechSynthesis' in window) {
+                if (window.speechSynthesis.paused) {
+                    window.speechSynthesis.resume();
+                } else if (!window.speechSynthesis.speaking && soundEnabled) {
+                    speakCurrentScene(currentScene);
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+    });
+
+    startButton.addEventListener("click", () => {
+        initAudio();
+        if (!soundEnabled) {
+            soundEnabled = true;
+            soundToggle.textContent = "🔊 Sound ON";
+            soundToggle.style.background = "#1d4ed8";
+            soundToggle.style.color = "#ffffff";
+            startMusic();
+        }
+        isPaused = false;
+        pausedSceneElapsed = 0;
+        pauseToggle.textContent = "⏸ Pause";
+        pauseToggle.style.background = "rgba(15, 23, 42, 0.95)";
+        pauseToggle.style.color = "#93c5fd";
+        elapsedBeforeScene = 0;
+        showScene(0);
+        requestAnimationFrame(animate);
+    });
+
+    requestAnimationFrame(animate);
+</script>
+
+</body>
+</html>

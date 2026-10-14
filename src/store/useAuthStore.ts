@@ -61,11 +61,11 @@ export const useAuthStore = create<AuthState>((set) => ({
       isLoading: false,
       isAuthenticated: true,
       user: {
-        id: 'google-cand-99',
-        name: 'Rohith Kumar',
-        email: 'rohith.kumar@gmail.com',
+        id: 'google-cand-user',
+        name: 'Google Candidate',
+        email: 'candidate@placementos.local',
         targetTier: 'Tier-1 High Frequency',
-        readinessScore: 87,
+        readinessScore: 0,
       },
     });
 

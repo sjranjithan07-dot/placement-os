@@ -24,10 +24,10 @@ export const RoadmapCard: React.FC<RoadmapCardProps> = ({
     <div
       className={`p-4 rounded-xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
         isCompleted
-          ? 'bg-[#0A100C] border-emerald-900/40'
+          ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-500/30 text-slate-900 dark:text-white'
           : isActive
-          ? 'bg-[#12121D] border-primary-500/60 shadow-glow-primary'
-          : 'bg-[#09090C] border-[#1C1C24] opacity-70'
+          ? 'bg-white dark:bg-[#0B1528]/90 border-[#0070AD]/40 dark:border-[#00C2FF]/50 shadow-md dark:shadow-[0_0_15px_rgba(0,194,255,0.18)] text-slate-900 dark:text-white'
+          : 'bg-slate-50/80 dark:bg-[#070D18]/80 border-slate-200 dark:border-white/[0.08] opacity-85 text-slate-700 dark:text-slate-300'
       } ${className}`}
     >
       <div className="flex items-start gap-3 min-w-0">
@@ -40,8 +40,8 @@ export const RoadmapCard: React.FC<RoadmapCardProps> = ({
             isCompleted
               ? 'bg-emerald-600 border-emerald-400 text-white'
               : isActive
-              ? 'bg-[#1E1E2E] border-primary-400 text-primary-400 hover:bg-primary-600 hover:text-white'
-              : 'bg-[#121216] border-[#222228] text-[#4B4B5A] cursor-not-allowed'
+              ? 'bg-[#0070AD]/10 dark:bg-[#0070AD]/20 border-[#0070AD] dark:border-[#00C2FF] text-[#0070AD] dark:text-[#00C2FF] hover:bg-[#0070AD] hover:text-white'
+              : 'bg-slate-100 dark:bg-[#070D18] border-slate-300 dark:border-white/10 text-slate-400 dark:text-slate-500 cursor-not-allowed'
           }`}
           title={isCompleted ? 'Mark Active' : isActive ? 'Mark Completed' : 'Locked'}
           aria-label={`Day ${day.dayNumber} status: ${day.status}`}
@@ -57,11 +57,11 @@ export const RoadmapCard: React.FC<RoadmapCardProps> = ({
 
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-mono font-bold text-[#8E8EA0]">
+            <span className="text-xs font-mono font-bold text-slate-500 dark:text-[#94A3B8]">
               DAY {day.dayNumber}
             </span>
-            <span className="text-[#4B4B5A]">•</span>
-            <h4 className="text-sm font-bold text-white truncate">{day.title}</h4>
+            <span className="text-slate-300 dark:text-white/20">•</span>
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">{day.title}</h4>
             <Badge
               variant={isCompleted ? 'success' : isActive ? 'primary' : 'outline'}
               size="xs"
@@ -77,14 +77,14 @@ export const RoadmapCard: React.FC<RoadmapCardProps> = ({
             </Badge>
           </div>
 
-          <p className="text-xs text-[#8E8EA0] leading-relaxed">{day.description}</p>
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{day.description}</p>
         </div>
       </div>
 
       {/* Right Action & Duration */}
-      <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#1C1C24]">
-        <div className="flex items-center gap-1.5 text-xs text-[#636375] font-mono">
-          <Clock className="w-3.5 h-3.5" />
+      <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200 dark:border-white/10">
+        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-[#94A3B8] font-mono">
+          <Clock className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
           <span>{day.durationMinutes}m</span>
         </div>
 

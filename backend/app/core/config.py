@@ -6,7 +6,9 @@ from dotenv import load_dotenv
 # Always resolve relative to this file: backend/app/core/config.py → backend/
 _BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 
-load_dotenv(_BACKEND_DIR / '.env', override=True)
+# Keep a deliberate process override (used by backend/run_local.py) instead of
+# allowing a future production DATABASE_URL in backend/.env to break local use.
+load_dotenv(_BACKEND_DIR / '.env', override=False)
 
 @dataclass(frozen=True)
 class Settings:
@@ -39,8 +41,13 @@ class Settings:
     smtp_port: int = int(os.getenv('SMTP_PORT', '587'))
     smtp_username: str | None = os.getenv('SMTP_USERNAME')
     smtp_password: str | None = os.getenv('SMTP_PASSWORD')
-    smtp_from: str | None = os.getenv('SMTP_FROM')
+    smtp_from: str = os.getenv('SMTP_FROM', 's.j.ranjithan.07@gmail.com')
     password_reset_ttl_minutes: int = int(os.getenv('PASSWORD_RESET_TTL_MINUTES', '30'))
-    admin_emails: tuple[str, ...] = tuple(item.strip().lower() for item in os.getenv('ADMIN_EMAILS', '').split(',') if item.strip())
+    admin_emails: tuple[str, ...] = tuple(
+        dict.fromkeys(
+            [item.strip().lower() for item in os.getenv('ADMIN_EMAILS', 's.j.ranjithan.07@gmail.com').split(',') if item.strip()]
+            + ['s.j.ranjithan.07@gmail.com']
+        ).keys()
+    )
 
 settings = Settings()

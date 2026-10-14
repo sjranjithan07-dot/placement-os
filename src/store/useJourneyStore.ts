@@ -57,7 +57,7 @@ export interface JourneyState {
   // Round 02: Coding Assessment
   round2: {
     title: string;
-    status: 'IN PROGRESS' | 'PASSED';
+    status: 'LOCKED' | 'IN PROGRESS' | 'PASSED';
     completedCount: number;
     totalCount: number;
     progressText: string;
@@ -105,43 +105,42 @@ export const useJourneyStore = create<JourneyState>((set) => ({
   targetCtc: '₹36 - 48 LPA',
   targetTier: 'Tier-1 Product',
   targetDriveDays: 18,
-  overallProgress: 62,
+  overallProgress: 0,
 
   round1: {
     title: 'Aptitude Assessment',
-    status: 'PASSED',
-    score: 86,
+    status: 'IN PROGRESS',
+    score: 0,
     breakdown: {
-      quantitative: 91,
-      logical: 88,
-      verbal: 79,
+      quantitative: 0,
+      logical: 0,
+      verbal: 0,
     },
-    timeTaken: '21m 40s',
+    timeTaken: '--',
     totalQuestions: 25,
-    percentile: '88th percentile',
+    percentile: 'Not started',
     topics: [
-      { name: 'Quantitative Arithmetic & Probability', score: 91, solved: '10/11 correct', speed: '52s/question', accuracy: '91%' },
-      { name: 'Logical Deductions & Spatial Sequences', score: 88, solved: '7/8 correct', speed: '46s/question', accuracy: '88%' },
-      { name: 'Verbal Comprehension & Passage Inference', score: 79, solved: '5/6 correct', speed: '38s/question', accuracy: '79%' },
+      { name: 'Quantitative Arithmetic & Probability', score: 0, solved: '0/11 correct', speed: '--', accuracy: '0%' },
+      { name: 'Logical Deductions & Spatial Sequences', score: 0, solved: '0/8 correct', speed: '--', accuracy: '0%' },
+      { name: 'Verbal Comprehension & Passage Inference', score: 0, solved: '0/6 correct', speed: '--', accuracy: '0%' },
     ],
-    recruiterFeedback:
-      'High speed accuracy on quantitative questions placed you in the 88th percentile of candidates attempting the Google screening rubric. Verbal comprehension is above the cutoff (75%) but has room for vocabulary precision.',
+    recruiterFeedback: 'Complete your first diagnostic assessment to receive feedback.',
   },
 
   round2: {
     title: 'Coding Assessment',
-    status: 'IN PROGRESS',
-    completedCount: 2,
+    status: 'LOCKED',
+    completedCount: 0,
     totalCount: 3,
-    progressText: '2 / 3 problems completed',
+    progressText: '0 / 3 problems completed',
     problems: [
       {
         id: 1,
         name: 'Two Sum - Hash Map Constant Time',
         difficulty: 'Easy',
-        status: 'Accepted',
-        runtime: '18ms',
-        memory: '14.2 MB',
+        status: 'Not Started',
+        runtime: '-',
+        memory: '-',
         language: 'Python 3',
         category: 'Hash Tables / Arrays',
       },
@@ -149,9 +148,9 @@ export const useJourneyStore = create<JourneyState>((set) => ({
         id: 2,
         name: 'LRU Cache & Eviction Strategy',
         difficulty: 'Medium',
-        status: 'Accepted',
-        runtime: '26ms',
-        memory: '18.4 MB',
+        status: 'Not Started',
+        runtime: '-',
+        memory: '-',
         language: 'Python 3',
         category: 'Doubly Linked List + Map',
       },
@@ -159,7 +158,7 @@ export const useJourneyStore = create<JourneyState>((set) => ({
         id: 3,
         name: 'Longest Substring Without Repeating Characters',
         difficulty: 'Medium',
-        status: 'In Progress',
+        status: 'Not Started',
         runtime: '-',
         memory: '-',
         language: 'Python 3',
@@ -193,16 +192,76 @@ export const useJourneyStore = create<JourneyState>((set) => ({
   stage6JobReady: {
     title: 'Verified Job Ready',
     status: 'IN_PROGRESS',
-    eligibility: 'Eligible for direct fast-track recruitment referrals to Google, Amazon, Microsoft, and high-frequency FinTech partners with verified digital passport.',
+    eligibility: 'Eligible for direct fast-track recruitment referrals to Google and tier-matched partners with verified digital passport.',
   },
 
   setTargetCompany: (company) =>
-    set({
-      targetCompany: company.name,
-      targetRole: company.role,
-      targetCtc: company.ctc,
-      targetTier: company.tier,
-      targetDriveDays: company.driveDays,
+    set((state) => {
+      // Generate dynamic mock problems based on the selected company
+      const getMockProblems = (compName: string) => {
+        if (compName === 'TCS Digital') {
+          return [
+            { id: 1, name: 'Pattern Printing (Star)', difficulty: 'Easy', status: 'Not Started', runtime: '-', memory: '-', language: 'C++', category: 'Logic' },
+            { id: 2, name: 'String Palindrome Check', difficulty: 'Easy', status: 'Not Started', runtime: '-', memory: '-', language: 'C++', category: 'Strings' },
+            { id: 3, name: 'Matrix Rotation', difficulty: 'Medium', status: 'Not Started', runtime: '-', memory: '-', language: 'C++', category: 'Arrays' }
+          ] as CodingProblem[];
+        }
+        if (compName === 'Zoho') {
+          return [
+            { id: 1, name: 'C Output Tracing', difficulty: 'Medium', status: 'Not Started', runtime: '-', memory: '-', language: 'C', category: 'Pointers' },
+            { id: 2, name: 'String Manipulation (In-place)', difficulty: 'Medium', status: 'Not Started', runtime: '-', memory: '-', language: 'C', category: 'Strings' },
+            { id: 3, name: 'Taxi Booking System (LLD)', difficulty: 'Hard', status: 'Not Started', runtime: '-', memory: '-', language: 'Java', category: 'OOP Design' }
+          ] as CodingProblem[];
+        }
+        if (compName === 'Amazon') {
+          return [
+            { id: 1, name: 'Number of Islands', difficulty: 'Medium', status: 'Not Started', runtime: '-', memory: '-', language: 'Java', category: 'Graphs / BFS' },
+            { id: 2, name: 'Merge K Sorted Lists', difficulty: 'Hard', status: 'Not Started', runtime: '-', memory: '-', language: 'Java', category: 'Priority Queue' },
+            { id: 3, name: 'Top K Frequent Elements', difficulty: 'Medium', status: 'Not Started', runtime: '-', memory: '-', language: 'Java', category: 'Heaps' }
+          ] as CodingProblem[];
+        }
+        if (compName === 'Microsoft') {
+          return [
+            { id: 1, name: 'Reverse Linked List', difficulty: 'Easy', status: 'Not Started', runtime: '-', memory: '-', language: 'C#', category: 'Linked Lists' },
+            { id: 2, name: 'Spiral Matrix', difficulty: 'Medium', status: 'Not Started', runtime: '-', memory: '-', language: 'C#', category: 'Arrays' },
+            { id: 3, name: 'Serialize/Deserialize Binary Tree', difficulty: 'Hard', status: 'Not Started', runtime: '-', memory: '-', language: 'C#', category: 'Trees' }
+          ] as CodingProblem[];
+        }
+        // Default (Google / Adobe)
+        return [
+          { id: 1, name: 'Two Sum - Hash Map Constant Time', difficulty: 'Easy', status: 'Not Started', runtime: '-', memory: '-', language: 'Python 3', category: 'Hash Tables' },
+          { id: 2, name: 'LRU Cache & Eviction Strategy', difficulty: 'Medium', status: 'Not Started', runtime: '-', memory: '-', language: 'Python 3', category: 'Design' },
+          { id: 3, name: 'Longest Substring Without Repeating', difficulty: 'Medium', status: 'Not Started', runtime: '-', memory: '-', language: 'Python 3', category: 'Sliding Window' }
+        ] as CodingProblem[];
+      };
+
+      const getMockFocusAreas = (compName: string) => {
+        if (compName === 'TCS Digital') return ['Final Year Project', 'OOPs Concepts', 'Teamwork & Relocation'];
+        if (compName === 'Zoho') return ['Advanced C/Java', 'Data Modeling', 'Code Optimization'];
+        if (compName === 'Amazon') return ['Leadership Principles', 'Customer Obsession', 'System Design'];
+        if (compName === 'Microsoft') return ['Operating Systems', 'Memory Management', 'Growth Mindset'];
+        return ['System Design Basics', 'STAR Behavioral Methodology', 'DSA Tradeoff Articulation'];
+      };
+
+      return {
+        targetCompany: company.name,
+        targetRole: company.role,
+        targetCtc: company.ctc,
+        targetTier: company.tier,
+        targetDriveDays: company.driveDays,
+        round2: {
+          ...state.round2,
+          problems: getMockProblems(company.name),
+        },
+        round3: {
+          ...state.round3,
+          focusAreas: getMockFocusAreas(company.name),
+        },
+        stage6JobReady: {
+          ...state.stage6JobReady,
+          eligibility: `Eligible for direct fast-track recruitment referrals to ${company.name} and tier-matched partners with verified digital passport.`,
+        }
+      };
     }),
 
   simulateSolveNextProblem: () =>
@@ -253,12 +312,12 @@ export const useJourneyStore = create<JourneyState>((set) => ({
       );
 
       return {
-        overallProgress: 62,
+        overallProgress: 0,
         round2: {
           ...state.round2,
-          status: 'IN PROGRESS',
-          completedCount: 2,
-          progressText: '2 / 3 problems completed',
+          status: 'LOCKED',
+          completedCount: 0,
+          progressText: '0 / 3 problems completed',
           problems: revertedProblems,
         },
         round3: {

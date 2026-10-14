@@ -67,7 +67,7 @@ export const ComponentShowcase: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
-  const [inputText, setInputText] = useState('Rohith Kumar');
+  const [inputText, setInputText] = useState('Arjun Sharma');
   const [selectedLanguage, setSelectedLanguage] = useState('python');
   const [codeValue, setCodeValue] = useState(`def findMedianSortedArrays(nums1: list[int], nums2: list[int]) -> float:
     # AI Placement Diagnostic Sandbox
@@ -510,7 +510,7 @@ for(int i = 0; i < N; ++i) {
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-4">
-              <CameraPreview candidateName="Rohith Kumar (Candidate Feed)" isAiScanning={true} />
+              <CameraPreview candidateName="Arjun Sharma (Candidate Feed)" isAiScanning={true} />
               <QuestionPanel
                 questionNumber={2}
                 totalQuestions={5}

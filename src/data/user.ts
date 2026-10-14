@@ -10,7 +10,7 @@ export const MOCK_USER: UserProfile = {
   name: '',
   email: '',
   avatarUrl: '',
-  plan: 'free',
+  plan: 'pro',
   college: '',
   degree: '',
   graduationYear: '',

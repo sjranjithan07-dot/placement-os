@@ -29,8 +29,14 @@ export const SmoothScrollProvider: React.FC<SmoothScrollProviderProps> = ({ chil
   const isReducedMotion = useReducedMotion();
 
   useEffect(() => {
-    // If user or system prefers reduced motion, disable smooth scrolling
-    if (isReducedMotion) {
+    // If on /app, /assessment, or /demo routes, or if reduced motion is requested,
+    // do not hijack scroll - let native dashboard scroll containers work smoothly.
+    const isAppRoute = location.pathname.startsWith('/app') ||
+                       location.pathname.startsWith('/assessment') ||
+                       location.pathname.startsWith('/demo') ||
+                       location.pathname.startsWith('/onboarding');
+
+    if (isReducedMotion || isAppRoute) {
       if (lenisRef.current) {
         lenisRef.current.destroy();
         lenisRef.current = null;
@@ -63,7 +69,7 @@ export const SmoothScrollProvider: React.FC<SmoothScrollProviderProps> = ({ chil
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, [isReducedMotion]);
+  }, [isReducedMotion, location.pathname]);
 
   // Scroll to top on route change
   useEffect(() => {

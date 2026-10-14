@@ -15,12 +15,12 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
-  primary: 'bg-gradient-to-r from-primary-600 to-primary-violet text-white shadow-glow-primary hover:from-primary-700 hover:to-purple-700 active:scale-[0.98]',
-  secondary: 'bg-surface border border-border text-white hover:bg-surface-hover hover:border-[#2E2E38] active:scale-[0.98]',
-  outline: 'bg-transparent border border-border text-[#8E8EA0] hover:text-white hover:border-[#383844] active:scale-[0.98]',
-  ghost: 'bg-transparent text-[#8E8EA0] hover:text-white hover:bg-surface-hover active:scale-[0.98]',
-  danger: 'bg-rose-950/40 border border-rose-800/50 text-rose-300 hover:bg-rose-900/50 active:scale-[0.98]',
-  ai: 'bg-gradient-to-r from-primary-500/20 via-purple-500/20 to-primary-violet/20 border border-primary-500/40 text-primary-200 shadow-glow-ai hover:border-primary-400 active:scale-[0.98]',
+  primary: 'bg-[#0070AD] hover:bg-[#005a8c] text-white shadow-md active:scale-[0.98]',
+  secondary: 'bg-slate-100 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white hover:bg-slate-200 dark:hover:bg-[#101E38] active:scale-[0.98]',
+  outline: 'bg-transparent border border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-200 hover:text-white hover:bg-[#0070AD] hover:border-[#0070AD] active:scale-[0.98]',
+  ghost: 'bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 active:scale-[0.98]',
+  danger: 'bg-rose-600 hover:bg-rose-700 text-white shadow-md active:scale-[0.98]',
+  ai: 'bg-gradient-to-r from-[#0070AD] to-[#00C2FF] text-white shadow-lg hover:brightness-110 active:scale-[0.98]',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {

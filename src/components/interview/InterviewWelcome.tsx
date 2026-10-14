@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ShieldCheck, Video, Mic, FileText, CheckCircle2, AlertCircle, ArrowRight, Lock } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ShieldCheck, Video, Mic, FileText, CheckCircle2, AlertCircle, ArrowRight, Sparkles } from 'lucide-react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
@@ -16,80 +17,128 @@ export const InterviewWelcome: React.FC<InterviewWelcomeProps> = ({
   targetCompany = 'Google',
 }) => {
   const [hasConsented, setHasConsented] = useState(true);
+  const [selectedModality, setSelectedModality] = useState<'text' | 'voice' | 'video'>('text');
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <motion.div
+      initial={{ opacity: 0, y: 15 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.35 }}
+      className="max-w-3xl mx-auto space-y-6"
+    >
       {/* Welcome Card */}
-      <Card variant="ai" className="p-8 space-y-6 border-primary-500/40 bg-gradient-to-b from-[#12121C] to-[#0A0A0E]">
-        <div className="space-y-2 text-center">
-          <Badge variant="ai" size="sm" className="mx-auto">
-            AI Mock Interview — Phase 1
+      <Card
+        variant="default"
+        className="p-6 sm:p-10 space-y-7 rounded-2xl bg-white/95 dark:bg-[#0B1528]/90 border-slate-200/90 dark:border-white/10 backdrop-blur-md shadow-sm dark:shadow-2xl transition-all"
+      >
+        <div className="space-y-3 text-center">
+          <Badge variant="ai" size="sm" className="mx-auto" icon={<Sparkles className="w-3.5 h-3.5" />}>
+            AI Mock Interview Suite • Active Session
           </Badge>
-          <h2 className="text-2xl font-black text-white tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
             Technical & Behavioral Interview Simulator
           </h2>
-          <p className="text-xs text-[#8E8EA0] max-w-lg mx-auto leading-relaxed">
-            Practice answering in-depth questions tailored for <strong className="text-white">{targetCompany} {targetRole}</strong> drives. Get instant objective feedback on depth, STAR structure, and trade-off justification.
+          <p className="text-sm text-slate-600 dark:text-slate-300 max-w-xl mx-auto leading-relaxed">
+            Practice answering in-depth questions tailored for <strong className="text-slate-900 dark:text-white">{targetCompany} {targetRole}</strong> recruitment rounds. Get instant objective feedback on depth, STAR structure, and trade-off justification.
           </p>
         </div>
 
         {/* Mode Configuration */}
-        <div className="space-y-2">
-          <span className="text-[11px] uppercase font-mono tracking-wider text-[#636375] font-bold block">
+        <div className="space-y-3">
+          <span className="text-[11px] uppercase font-mono tracking-wider text-slate-500 dark:text-slate-400 font-bold block">
             Select Interview Modality:
           </span>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* Mode 1: Text Interview (Available) */}
-            <div className="p-4 rounded-xl bg-primary-950/40 border-2 border-primary-500 flex flex-col justify-between space-y-3 cursor-pointer">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            {/* Mode 1: Text Interview */}
+            <motion.div
+              whileHover={{ y: -3 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => setSelectedModality('text')}
+              className={`p-4 rounded-xl border-2 flex flex-col justify-between space-y-3 cursor-pointer transition-all ${
+                selectedModality === 'text'
+                  ? 'bg-sky-50/80 dark:bg-sky-950/30 border-[#0070AD] dark:border-[#00C2FF] shadow-md ring-1 ring-[#0070AD]/30'
+                  : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
+              }`}
+            >
               <div className="flex items-center justify-between">
-                <FileText className="w-5 h-5 text-primary-400" />
-                <Badge variant="success" size="xs">Available</Badge>
+                <FileText className={`w-5 h-5 ${selectedModality === 'text' ? 'text-[#0070AD] dark:text-[#00C2FF]' : 'text-slate-500'}`} />
+                <Badge variant={selectedModality === 'text' ? 'primary' : 'outline'} size="xs">Recommended</Badge>
               </div>
               <div>
-                <h4 className="text-xs font-bold text-white">Text-Based Mode</h4>
-                <p className="text-[11px] text-[#8E8EA0] mt-0.5">Type answers with STAR structure guidelines and instant rubric critique.</p>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-white">Text + STAR Mode</h4>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Type answers with structured STAR hints, word count tracking, and instant rubric critique.
+                </p>
               </div>
-              <span className="text-[10px] font-mono text-primary-300 font-semibold">Active Selection ✓</span>
-            </div>
+              <span className="text-[10px] font-mono text-[#0070AD] dark:text-[#00C2FF] font-semibold">
+                {selectedModality === 'text' ? 'Active Selection ✓' : 'Select'}
+              </span>
+            </motion.div>
 
-            {/* Mode 2: Voice Interview (Coming Soon) */}
-            <div className="p-4 rounded-xl bg-[#0E0E14] border border-[#1E1E28] opacity-75 flex flex-col justify-between space-y-3">
+            {/* Mode 2: Voice Interview */}
+            <motion.div
+              whileHover={{ y: -3 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => setSelectedModality('voice')}
+              className={`p-4 rounded-xl border-2 flex flex-col justify-between space-y-3 cursor-pointer transition-all ${
+                selectedModality === 'voice'
+                  ? 'bg-sky-50/80 dark:bg-sky-950/30 border-[#0070AD] dark:border-[#00C2FF] shadow-md ring-1 ring-[#0070AD]/30'
+                  : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
+              }`}
+            >
               <div className="flex items-center justify-between">
-                <Mic className="w-5 h-5 text-[#636375]" />
-                <Badge variant="outline" size="xs">Coming Soon</Badge>
+                <Mic className={`w-5 h-5 ${selectedModality === 'voice' ? 'text-[#0070AD] dark:text-[#00C2FF]' : 'text-slate-500'}`} />
+                <Badge variant="success" size="xs">Integrated</Badge>
               </div>
               <div>
-                <h4 className="text-xs font-bold text-[#8E8EA0]">Voice Speech Mode</h4>
-                <p className="text-[11px] text-[#636375] mt-0.5">Speech-to-text response streaming with cadence and filler-word detection.</p>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-white">Voice AI Speech</h4>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Real-time microphone speech-to-text with speaking cadence, filler detection, and acoustic pacing.
+                </p>
               </div>
-              <span className="text-[10px] font-mono text-[#636375]">Roadmap Q3</span>
-            </div>
+              <span className="text-[10px] font-mono text-[#0070AD] dark:text-[#00C2FF] font-semibold">
+                {selectedModality === 'voice' ? 'Active Selection ✓' : 'Select'}
+              </span>
+            </motion.div>
 
-            {/* Mode 3: Video Interview (Coming Soon) */}
-            <div className="p-4 rounded-xl bg-[#0E0E14] border border-[#1E1E28] opacity-75 flex flex-col justify-between space-y-3">
+            {/* Mode 3: Video Interview */}
+            <motion.div
+              whileHover={{ y: -3 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => setSelectedModality('video')}
+              className={`p-4 rounded-xl border-2 flex flex-col justify-between space-y-3 cursor-pointer transition-all ${
+                selectedModality === 'video'
+                  ? 'bg-sky-50/80 dark:bg-sky-950/30 border-[#0070AD] dark:border-[#00C2FF] shadow-md ring-1 ring-[#0070AD]/30'
+                  : 'bg-slate-50 dark:bg-white/[0.03] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
+              }`}
+            >
               <div className="flex items-center justify-between">
-                <Video className="w-5 h-5 text-[#636375]" />
-                <Badge variant="outline" size="xs">Coming Soon</Badge>
+                <Video className={`w-5 h-5 ${selectedModality === 'video' ? 'text-[#0070AD] dark:text-[#00C2FF]' : 'text-slate-500'}`} />
+                <Badge variant="success" size="xs">Telemetry Live</Badge>
               </div>
               <div>
-                <h4 className="text-xs font-bold text-[#8E8EA0]">Video & Camera Loop</h4>
-                <p className="text-[11px] text-[#636375] mt-0.5">Authentic webcam mock round with human-like interviewer avatar.</p>
+                <h4 className="text-xs font-bold text-slate-900 dark:text-white">Proctored Video Loop</h4>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Webcam composure telemetry with facial centering, eye contact presence, and STAR teleprompter.
+                </p>
               </div>
-              <span className="text-[10px] font-mono text-[#636375]">Roadmap Q4</span>
-            </div>
+              <span className="text-[10px] font-mono text-[#0070AD] dark:text-[#00C2FF] font-semibold">
+                {selectedModality === 'video' ? 'Active Selection ✓' : 'Select'}
+              </span>
+            </motion.div>
           </div>
         </div>
 
         {/* Privacy & Consent Notice */}
-        <div className="p-4 rounded-xl bg-[#08080C] border border-[#1A1A24] space-y-2.5">
-          <div className="flex items-center gap-2 text-xs font-bold text-white">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>Privacy & Data Protection Notice</span>
+        <div className="p-4 sm:p-5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+            <ShieldCheck className="w-4 h-4 text-emerald-500" />
+            <span>Privacy & Ethical AI Protection Standard</span>
           </div>
 
-          <p className="text-xs text-[#8E8EA0] leading-relaxed">
-            Your interview responses are processed locally in memory to generate preparation feedback. We do not store or transmit private audio or video feeds. Any future speech recording requires your explicit browser permission.
+          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            Your interview responses and audio transcripts are processed locally in your browser memory to generate diagnostic feedback. No biometric surveillance or private recordings are stored externally.
           </p>
 
           <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none">
@@ -97,30 +146,33 @@ export const InterviewWelcome: React.FC<InterviewWelcomeProps> = ({
               type="checkbox"
               checked={hasConsented}
               onChange={(e) => setHasConsented(e.target.checked)}
-              className="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 bg-[#161622] border-[#2E2E40]"
+              className="w-4 h-4 rounded text-[#0070AD] focus:ring-[#0070AD] bg-white dark:bg-[#0B1528] border-slate-300 dark:border-white/20"
             />
-            <span className="text-xs text-[#C5C5D8]">
-              I acknowledge that responses will be evaluated against Tier-1 placement rubrics.
+            <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">
+              I acknowledge that answers will be scored against Google L4/L5 engineering rubrics.
             </span>
           </label>
         </div>
 
         {/* Actions */}
-        <div className="flex items-center justify-between pt-2">
-          <span className="text-xs text-[#636375] font-mono">5 Questions • ~15–20 minutes</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-200/80 dark:border-white/10">
+          <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+            5 Diagnostic Questions • ~15–20 minutes
+          </span>
 
           <Button
             variant="primary"
             size="md"
             disabled={!hasConsented}
             onClick={onStart}
+            className="shadow-md"
             rightIcon={<ArrowRight className="w-4 h-4" />}
           >
-            Start Text Interview
+            Launch Interview Session
           </Button>
         </div>
       </Card>
-    </div>
+    </motion.div>
   );
 };
 

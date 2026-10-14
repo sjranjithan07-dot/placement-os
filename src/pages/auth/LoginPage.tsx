@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { useAuthStore } from '../../store';
+import { useAuthStore, isAdminUser, isCandidateOnboarded, useUserStore } from '../../store';
 
 const GoogleIcon = () => (
   <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
@@ -26,12 +26,6 @@ const GoogleIcon = () => (
 );
 
 export const LoginPage: React.FC = () => {
-  useEffect(() => {
-    // Clear out old mock/local storage state automatically so the user starts completely fresh!
-    localStorage.removeItem('career_os_auth');
-    localStorage.removeItem('career_os_user');
-    localStorage.removeItem('placement_os_token');
-  }, []);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -40,8 +34,16 @@ export const LoginPage: React.FC = () => {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as any)?.from || '/onboarding';
+  const from = (location.state as any)?.from?.pathname || (location.state as any)?.from || '/app/dashboard';
   const { login, loginWithGoogle, isLoading } = useAuthStore();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get('error');
+    if (err) {
+      setErrorMsg(decodeURIComponent(err));
+    }
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,7 +66,22 @@ export const LoginPage: React.FC = () => {
     if (res.success) {
       setIsSuccess(true);
       setTimeout(() => {
-        navigate(from, { replace: true });
+        const loggedUser = useAuthStore.getState().user;
+        if (isAdminUser(loggedUser)) {
+          navigate('/app/admin', { replace: true });
+          return;
+        }
+
+        const userProfile = useUserStore.getState().profile;
+        const hasCompletedOnboarding = isCandidateOnboarded(loggedUser, userProfile);
+
+        if (from && from !== '/app/dashboard' && from !== '/app') {
+          navigate(from, { replace: true });
+        } else if (!hasCompletedOnboarding) {
+          navigate('/onboarding', { replace: true });
+        } else {
+          navigate('/app/dashboard', { replace: true });
+        }
       }, 500);
     } else {
       setErrorMsg(res.error || 'Invalid credentials. Please try again.');
@@ -84,10 +101,25 @@ export const LoginPage: React.FC = () => {
       transition={{ duration: 0.2 }}
       className="space-y-6"
     >
-      <div className="text-center space-y-2">
-        <h2 className="font-headline-sm text-headline-sm font-bold tracking-tight text-on-surface">Welcome Back</h2>
-        <p className="font-body-sm text-body-sm text-on-surface-variant">Sign in to resume your adaptive placement training</p>
+      <div className="text-center space-y-1.5">
+        <h2 className="text-2xl font-bold tracking-tight text-[#0F172A] dark:text-white">Welcome Back</h2>
+        <p className="text-xs text-[#64748B] dark:text-gray-400">Sign in to resume your adaptive placement training</p>
       </div>
+
+      {/* Demo credentials banner */}
+      <button
+        type="button"
+        onClick={() => { setEmail('demo@placementos.ai'); setPassword('demo123'); }}
+        className="w-full flex items-center gap-3 p-3 rounded-xl border border-[#0070AD]/25 bg-[#0070AD]/5 hover:bg-[#0070AD]/10 dark:border-primary/30 dark:bg-primary/5 dark:hover:bg-primary/10 transition-all text-left group"
+      >
+        <div className="w-8 h-8 rounded-lg bg-[#0070AD]/15 dark:bg-primary/15 flex items-center justify-center shrink-0">
+          <span className="material-symbols-outlined text-[#0070AD] dark:text-[#00C2FF] text-base">bolt</span>
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-bold text-[#0070AD] dark:text-[#00C2FF]">Try Demo Mode</p>
+          <p className="text-[11px] text-[#64748B] dark:text-gray-400">demo@placementos.ai / demo123 <span className="text-[#0070AD] dark:text-[#00C2FF] group-hover:underline">→ Click to autofill</span></p>
+        </div>
+      </button>
 
       {/* Error Alert State */}
       <AnimatePresence>
@@ -96,9 +128,9 @@ export const LoginPage: React.FC = () => {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="flex items-center gap-2 p-3 rounded-xl bg-error-container/20 border border-error/30 text-error text-label-md font-label-md"
+            className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/40 text-rose-700 dark:text-rose-300 text-xs font-medium"
           >
-            <AlertCircle className="w-4 h-4 shrink-0" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
             <span>{errorMsg}</span>
           </motion.div>
         )}
@@ -110,58 +142,58 @@ export const LoginPage: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="flex items-center gap-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-label-md font-label-md"
+            className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-medium"
           >
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" />
             <span>Authentication successful! Launching cockpit...</span>
           </motion.div>
         )}
       </AnimatePresence>
 
       <form onSubmit={handleLogin} className="space-y-4">
-        <div className="space-y-2">
-          <label className="font-label-md text-label-md text-on-surface-variant">Email Address</label>
+        <div className="space-y-1.5">
+          <label className="text-xs font-medium text-[#475569] dark:text-gray-300">Email Address</label>
           <div className="relative flex items-center">
-            <Mail className="w-5 h-5 text-outline absolute left-3 pointer-events-none" />
+            <Mail className="w-4 h-4 text-[#94A3B8] dark:text-gray-500 absolute left-3.5 pointer-events-none" />
             <input
               type="email"
               value={email}
               disabled={isLoading || isSuccess}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="candidate@college.edu"
-              className="w-full bg-surface-container-low border border-outline/20 rounded-xl py-2.5 pl-10 pr-4 text-on-surface placeholder:text-outline/50 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-body-md"
+              className="w-full bg-[#F8FAFC] dark:bg-[#0A0A14] border border-[#CBD5E1] dark:border-white/10 rounded-xl py-2.5 pl-10 pr-4 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] dark:placeholder:text-gray-500 focus:outline-none focus:border-[#0070AD] focus:ring-1 focus:ring-[#0070AD] transition-all font-normal"
               required
             />
           </div>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label className="font-label-md text-label-md text-on-surface-variant">Password</label>
+            <label className="text-xs font-medium text-[#475569] dark:text-gray-300">Password</label>
             <Link
               to="/forgot-password"
-              className="font-label-md text-label-md text-primary hover:text-primary-container transition-colors"
+              className="text-xs font-medium text-[#0070AD] dark:text-[#00C2FF] hover:underline transition-colors"
             >
               Forgot Password?
             </Link>
           </div>
           <div className="relative flex items-center">
-            <Lock className="w-5 h-5 text-outline absolute left-3 pointer-events-none" />
+            <Lock className="w-4 h-4 text-[#94A3B8] dark:text-gray-500 absolute left-3.5 pointer-events-none" />
             <input
               type={showPassword ? 'text' : 'password'}
               value={password}
               disabled={isLoading || isSuccess}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••••"
-              className="w-full bg-surface-container-low border border-outline/20 rounded-xl py-2.5 pl-10 pr-10 text-on-surface placeholder:text-outline/50 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-body-md"
+              className="w-full bg-[#F8FAFC] dark:bg-[#0A0A14] border border-[#CBD5E1] dark:border-white/10 rounded-xl py-2.5 pl-10 pr-10 text-xs text-[#0F172A] dark:text-white placeholder:text-[#94A3B8] dark:placeholder:text-gray-500 focus:outline-none focus:border-[#0070AD] focus:ring-1 focus:ring-[#0070AD] transition-all font-normal"
               required
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 text-outline hover:text-on-surface transition-colors"
+              className="absolute right-3 text-[#94A3B8] hover:text-[#0F172A] dark:text-gray-500 dark:hover:text-white transition-colors"
             >
-              <span className="material-symbols-outlined text-[20px]">
+              <span className="material-symbols-outlined text-[18px]">
                 {showPassword ? 'visibility_off' : 'visibility'}
               </span>
             </button>
@@ -171,11 +203,11 @@ export const LoginPage: React.FC = () => {
         <button
           type="submit"
           disabled={isLoading || isSuccess}
-          className="w-full bg-primary hover:bg-primary-container text-on-primary font-label-lg text-label-lg py-3 rounded-xl transition-all shadow-[0_4px_12px_rgba(53,37,205,0.2)] disabled:opacity-70 disabled:cursor-not-allowed mt-2"
+          className="w-full bg-[#0070AD] hover:bg-[#005A8C] text-white font-semibold text-xs py-2.5 rounded-xl transition-all shadow-[0_4px_12px_rgba(0,112,173,0.25)] hover:shadow-[0_6px_16px_rgba(0,112,173,0.35)] disabled:opacity-70 disabled:cursor-not-allowed mt-2"
         >
           {isLoading ? (
             <div className="flex items-center justify-center gap-2">
-              <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>
+              <span className="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
               <span>Authenticating...</span>
             </div>
           ) : (
@@ -184,20 +216,20 @@ export const LoginPage: React.FC = () => {
         </button>
       </form>
 
-      <div className="relative flex items-center py-2">
-        <div className="flex-grow border-t border-outline/10"></div>
-        <span className="flex-shrink-0 mx-4 font-label-md text-label-md text-on-surface-variant">OR CONTINUE WITH</span>
-        <div className="flex-grow border-t border-outline/10"></div>
+      <div className="relative flex items-center py-1">
+        <div className="flex-grow border-t border-[#E2E8F0] dark:border-white/10"></div>
+        <span className="flex-shrink-0 mx-4 text-[10px] font-mono tracking-wider text-[#94A3B8] dark:text-gray-400 uppercase">OR CONTINUE WITH</span>
+        <div className="flex-grow border-t border-[#E2E8F0] dark:border-white/10"></div>
       </div>
 
       <button
         type="button"
         onClick={handleGoogleLogin}
         disabled={isLoading || isSuccess}
-        className="w-full flex items-center justify-center gap-3 bg-surface border border-outline/20 hover:bg-surface-container-low text-on-surface font-label-lg text-label-lg py-3 rounded-xl transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
+        className="w-full flex items-center justify-center gap-3 bg-white dark:bg-[#1C1C2E] border border-[#CBD5E1] dark:border-white/10 hover:bg-[#F8FAFC] dark:hover:bg-white/5 text-[#334155] dark:text-white font-medium text-xs py-2.5 rounded-xl transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed"
       >
         <GoogleIcon />
-        Sign in with Google
+        <span>Sign in with Google</span>
       </button>
     </motion.div>
   );

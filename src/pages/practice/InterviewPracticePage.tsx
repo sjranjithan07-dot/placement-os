@@ -3,19 +3,11 @@ import {
   Video,
   Mic,
   Search,
-  Filter,
   Sparkles,
   Play,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
-  MessageSquare,
-  Award,
-  ChevronDown,
   X,
   StopCircle,
-  HelpCircle,
-  TrendingUp,
+  Award,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -95,28 +87,28 @@ export const InterviewPracticePage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-6 rounded-2xl bg-[#0D0D12] border border-[#20202C] relative overflow-hidden">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-6 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200/90 dark:border-white/10 cg-card-shadow relative overflow-hidden">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-600/20 to-primary-600/20 border border-purple-500/40 flex items-center justify-center text-purple-400 shrink-0" aria-hidden="true">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0070AD]/20 to-[#00C2FF]/20 border border-[#0070AD]/40 flex items-center justify-center text-[#0070AD] dark:text-[#00C2FF] shrink-0" aria-hidden="true">
             <Video className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl font-bold text-white tracking-tight">Interview Practice Question Bank</h1>
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Interview Practice Question Bank</h1>
               <Badge variant="ai" size="sm" dot>
                 AI Response Evaluator
               </Badge>
             </div>
-            <p className="text-xs text-[#8E8EA0] mt-1">
+            <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-1">
               Master HR, Technical, Behavioral, and Managerial rounds with real company questions and automated critique.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="px-3 py-2 rounded-xl bg-[#14141D] border border-[#242432] text-xs text-[#8E8EA0] flex items-center gap-2">
-            <Award className="w-4 h-4 text-purple-400" aria-hidden="true" />
-            <span>Mock Readiness: <strong className="text-purple-300 font-mono">84.2%</strong></span>
+          <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs text-slate-600 dark:text-[#94A3B8] flex items-center gap-2">
+            <Award className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" aria-hidden="true" />
+            <span>Mock Readiness: <strong className="text-[#0070AD] dark:text-[#00C2FF] font-mono">84.2%</strong></span>
           </div>
         </div>
       </div>
@@ -136,37 +128,37 @@ export const InterviewPracticePage: React.FC = () => {
               type="button"
               aria-pressed={isSelected}
               onClick={() => setSelectedCategory(isSelected ? 'All' : cat.val)}
-              className={`p-3.5 rounded-xl border text-left transition-all focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-none ${
+              className={`p-3.5 rounded-xl border text-left transition-all focus-visible:ring-2 focus-visible:ring-[#0070AD] focus-visible:outline-none ${
                 isSelected
-                  ? 'bg-[#191726] border-purple-500 shadow-glow-primary'
-                  : 'bg-[#0E0E14] border-[#22222E] hover:border-[#2D2D3E]'
+                  ? 'bg-[#0070AD]/10 dark:bg-[#00C2FF]/15 border-[#0070AD] dark:border-[#00C2FF] shadow-glow-primary'
+                  : 'bg-white/95 dark:bg-[#0B1528]/85 border-slate-200 dark:border-white/10 hover:border-[#0070AD]/40'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-white">{cat.label}</span>
-                <span className="text-[10px] font-mono text-[#8E8EA0]">{isSelected ? 'Active Filter' : cat.val}</span>
+                <span className="text-xs font-bold text-slate-900 dark:text-white">{cat.label}</span>
+                <span className="text-[10px] font-mono text-slate-500 dark:text-[#94A3B8]">{isSelected ? 'Active Filter' : cat.val}</span>
               </div>
-              <p className="text-[11px] text-[#8E8EA0] mt-1">{cat.desc}</p>
+              <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-1">{cat.desc}</p>
             </button>
           );
         })}
       </div>
 
       {/* Filters Bar: Company, Difficulty, Search */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0E0E14] border border-[#20202A]">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200 dark:border-white/10">
         {/* Search */}
         <div className="relative flex-1 max-w-md">
           <label htmlFor={searchId} className="sr-only">
             Search questions or keywords
           </label>
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#636375]" aria-hidden="true" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" aria-hidden="true" />
           <input
             id={searchId}
             type="text"
             placeholder="Search questions or keywords..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-[#14141C] border border-[#242430] rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder-[#636375] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus:border-purple-500"
+            className="w-full bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0070AD] focus:border-[#0070AD]"
           />
         </div>
 
@@ -180,7 +172,7 @@ export const InterviewPracticePage: React.FC = () => {
               id={companyFilterId}
               value={selectedCompany}
               onChange={(e) => setSelectedCompany(e.target.value)}
-              className="bg-[#14141C] border border-[#242430] text-xs text-[#C0C0D4] rounded-lg px-2.5 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus:border-purple-500"
+              className="bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0070AD] focus:border-[#0070AD]"
             >
               <option value="All">All Companies</option>
               <option value="Google">Google</option>
@@ -202,7 +194,7 @@ export const InterviewPracticePage: React.FC = () => {
               id={diffFilterId}
               value={selectedDifficulty}
               onChange={(e) => setSelectedDifficulty(e.target.value)}
-              className="bg-[#14141C] border border-[#242430] text-xs text-[#C0C0D4] rounded-lg px-2.5 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus:border-purple-500"
+              className="bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 rounded-lg px-2.5 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0070AD] focus:border-[#0070AD]"
             >
               <option value="All">All Difficulties</option>
               <option value="Easy">Easy</option>
@@ -220,7 +212,7 @@ export const InterviewPracticePage: React.FC = () => {
                 setSelectedCompany('All');
                 setSearchQuery('');
               }}
-              className="text-xs text-purple-400 hover:text-purple-300 font-medium px-2 py-1 flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-none rounded"
+              className="text-xs text-[#0070AD] dark:text-[#00C2FF] hover:underline font-medium px-2 py-1 flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-[#0070AD] focus-visible:outline-none rounded"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
               Reset Filters
@@ -234,24 +226,24 @@ export const InterviewPracticePage: React.FC = () => {
         {filteredQuestions.map((item) => {
           const diffBadge =
             item.difficulty === 'Easy'
-              ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+              ? 'text-emerald-500 bg-emerald-500/10 border-emerald-500/30'
               : item.difficulty === 'Medium'
-              ? 'text-amber-400 bg-amber-500/10 border-amber-500/30'
-              : 'text-rose-400 bg-rose-500/10 border-rose-500/30';
+              ? 'text-amber-500 bg-amber-500/10 border-amber-500/30'
+              : 'text-rose-500 bg-rose-500/10 border-rose-500/30';
 
           const catBadge =
             item.category === 'Technical'
-              ? 'text-primary-400 bg-primary-500/10 border-primary-500/30'
+              ? 'text-[#0070AD] dark:text-[#00C2FF] bg-[#0070AD]/10 border-[#0070AD]/30'
               : item.category === 'Behavioral'
-              ? 'text-purple-400 bg-purple-500/10 border-purple-500/30'
+              ? 'text-purple-500 dark:text-purple-400 bg-purple-500/10 border-purple-500/30'
               : item.category === 'Managerial'
-              ? 'text-amber-400 bg-amber-500/10 border-amber-500/30'
-              : 'text-teal-400 bg-teal-500/10 border-teal-500/30';
+              ? 'text-amber-500 bg-amber-500/10 border-amber-500/30'
+              : 'text-teal-500 bg-teal-500/10 border-teal-500/30';
 
           return (
             <article
               key={item.id}
-              className="p-5 rounded-xl bg-[#0F0F14] border border-[#20202C] hover:border-[#2E2E3E] transition-all flex flex-col md:flex-row md:items-center md:justify-between gap-4 group"
+              className="p-5 rounded-xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200/90 dark:border-white/10 hover:border-[#0070AD]/40 dark:hover:border-[#00C2FF]/40 transition-all flex flex-col md:flex-row md:items-center md:justify-between gap-4 group cg-card-shadow"
             >
               <div className="flex-1">
                 <div className="flex items-center gap-2 flex-wrap mb-2">
@@ -261,21 +253,21 @@ export const InterviewPracticePage: React.FC = () => {
                   <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${diffBadge}`}>
                     Difficulty: {item.difficulty}
                   </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#161622] text-[#B0B0CC] border border-[#262638]">
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-[#070D18] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10">
                     🏢 {item.company}
                   </span>
-                  <span className="text-[11px] text-[#636375] font-mono ml-auto">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono ml-auto">
                     Recommended: {Math.floor(item.durationSeconds / 60)} mins
                   </span>
                 </div>
 
-                <h2 className="text-sm font-semibold text-white group-hover:text-purple-300 transition-colors leading-relaxed">
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-[#0070AD] dark:group-hover:text-[#00C2FF] transition-colors leading-relaxed">
                   "{item.question}"
                 </h2>
 
-                <div className="flex items-center gap-2 mt-2.5 text-xs text-[#8E8EA0]">
-                  <span className="text-[11px] text-[#636375]">Key focus points:</span>
-                  <span className="text-[11px] text-[#A0A0B8] truncate">
+                <div className="flex items-center gap-2 mt-2.5 text-xs text-slate-500 dark:text-[#94A3B8]">
+                  <span className="text-[11px] text-slate-400 dark:text-slate-500">Key focus points:</span>
+                  <span className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
                     {item.keyPoints.join(' • ')}
                   </span>
                 </div>
@@ -315,22 +307,22 @@ export const InterviewPracticePage: React.FC = () => {
               <Badge variant="default" size="sm">
                 {activeModalQuestion.company}
               </Badge>
-              <span className="text-xs font-mono text-emerald-400">
+              <span className="text-xs font-mono text-emerald-500 dark:text-emerald-400">
                 Difficulty: {activeModalQuestion.difficulty}
               </span>
             </div>
 
-            <p className="text-base font-bold text-white">"{activeModalQuestion.question}"</p>
+            <p className="text-base font-bold text-slate-900 dark:text-white">"{activeModalQuestion.question}"</p>
 
             {/* Key Expected Points Checklist */}
-            <div className="p-3 rounded-xl bg-[#09090E] border border-[#1E1E28]">
-              <span className="text-[10px] uppercase font-mono text-[#8E8EA0] block mb-1.5 font-semibold">
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10">
+              <span className="text-[10px] uppercase font-mono text-slate-500 dark:text-[#94A3B8] block mb-1.5 font-semibold">
                 Key Points Evaluated by Interviewers:
               </span>
-              <ul className="space-y-1 text-xs text-[#B8B8CC]">
+              <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300">
                 {activeModalQuestion.keyPoints.map((pt, idx) => (
                   <li key={idx} className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-purple-400 shrink-0" aria-hidden="true" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#0070AD] dark:bg-[#00C2FF] shrink-0" aria-hidden="true" />
                     <span>{pt}</span>
                   </li>
                 ))}
@@ -343,10 +335,10 @@ export const InterviewPracticePage: React.FC = () => {
                 type="button"
                 aria-pressed={practiceMode === 'text'}
                 onClick={() => setPracticeMode('text')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-none ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#0070AD] focus-visible:outline-none ${
                   practiceMode === 'text'
-                    ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
-                    : 'text-[#8E8EA0] hover:text-white'
+                    ? 'bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/40'
+                    : 'text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 Type Your Answer
@@ -355,10 +347,10 @@ export const InterviewPracticePage: React.FC = () => {
                 type="button"
                 aria-pressed={practiceMode === 'audio'}
                 onClick={() => setPracticeMode('audio')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-none ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-[#0070AD] focus-visible:outline-none ${
                   practiceMode === 'audio'
-                    ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
-                    : 'text-[#8E8EA0] hover:text-white'
+                    ? 'bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/40'
+                    : 'text-slate-600 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Mic className="w-3 h-3" aria-hidden="true" />
@@ -378,15 +370,15 @@ export const InterviewPracticePage: React.FC = () => {
                   value={textAnswer}
                   onChange={(e) => setTextAnswer(e.target.value)}
                   placeholder="Draft your response here... (or click 'Insert Verified Good Answer' below)"
-                  className="w-full bg-[#0B0B10] border border-[#22222E] rounded-xl p-3 text-xs text-white placeholder-[#636375] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus:border-purple-500 leading-relaxed"
+                  className="w-full bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 rounded-xl p-3 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0070AD] focus:border-[#0070AD] leading-relaxed"
                 />
               </div>
             ) : (
-              <div className="p-6 rounded-xl bg-[#0A0A0F] border border-[#1E1E28] text-center space-y-3">
+              <div className="p-6 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-center space-y-3">
                 <div className="flex items-center justify-center">
                   <div
                     className={`w-14 h-14 rounded-full flex items-center justify-center transition-all ${
-                      isRecording ? 'bg-rose-500/20 text-rose-400 animate-pulse border border-rose-500' : 'bg-purple-500/20 text-purple-400 border border-purple-500/40'
+                      isRecording ? 'bg-rose-500/20 text-rose-500 animate-pulse border border-rose-500' : 'bg-[#0070AD]/20 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/40'
                     }`}
                     aria-hidden="true"
                   >
@@ -395,11 +387,11 @@ export const InterviewPracticePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <span className="text-sm font-bold text-white block">
+                  <span className="text-sm font-bold text-slate-900 dark:text-white block">
                     {isRecording ? 'Recording active: Speak clearly into microphone...' : 'Speech Simulation Ready'}
                   </span>
-                  <span className="text-xs font-mono text-[#8E8EA0]">
-                    {isRecording ? '00:34 / 03:00' : 'AI will analyze vocal cadence, confidence, and keyword density'}
+                  <span className="text-xs font-mono text-slate-500 dark:text-[#94A3B8]">
+                    {isRecording ? `00:${recordedSeconds.toString().padStart(2, '0')} / 03:00` : 'AI will analyze vocal cadence, confidence, and keyword density'}
                   </span>
                 </div>
 
@@ -419,7 +411,7 @@ export const InterviewPracticePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setTextAnswer(activeModalQuestion.sampleAnswer)}
-                className="text-xs text-purple-400 hover:text-purple-300 font-medium focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:outline-none rounded"
+                className="text-xs text-[#0070AD] dark:text-[#00C2FF] hover:underline font-medium focus-visible:ring-2 focus-visible:ring-[#0070AD] focus-visible:outline-none rounded"
               >
                 Insert Verified Good Answer
               </button>
@@ -428,37 +420,37 @@ export const InterviewPracticePage: React.FC = () => {
             {/* AI Evaluation Results */}
             {aiEvaluation && (
               <div
-                className="p-4 rounded-xl bg-[#0E1510] border border-[#1C3E26] space-y-3 animate-fade-in"
+                className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-3 animate-fade-in"
                 role="region"
                 aria-label="AI Critique and Evaluation Results"
               >
-                <div className="flex items-center justify-between border-b border-[#1A3824] pb-2">
+                <div className="flex items-center justify-between border-b border-emerald-500/20 pb-2">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-                    <span className="text-xs font-bold text-white">AI Critique & Scoring</span>
+                    <Sparkles className="w-4 h-4 text-emerald-500 dark:text-emerald-400" aria-hidden="true" />
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">AI Critique & Scoring</span>
                   </div>
-                  <span className="text-xs font-mono text-emerald-400 font-bold">Overall Rating: High (8.9 / 10)</span>
+                  <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-bold">Overall Rating: High (8.9 / 10)</span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="p-2 rounded bg-[#09100B] border border-[#18301E]">
-                    <span className="text-[10px] text-[#719880] uppercase block">Clarity</span>
-                    <span className="font-bold text-emerald-300 font-mono">Excellent: {aiEvaluation.clarity}/10</span>
+                  <div className="p-2 rounded bg-white dark:bg-[#070D18] border border-emerald-500/20">
+                    <span className="text-[10px] text-slate-500 dark:text-[#94A3B8] uppercase block">Clarity</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">Excellent: {aiEvaluation.clarity}/10</span>
                   </div>
-                  <div className="p-2 rounded bg-[#09100B] border border-[#18301E]">
-                    <span className="text-[10px] text-[#719880] uppercase block">Depth</span>
-                    <span className="font-bold text-emerald-300 font-mono">Strong: {aiEvaluation.depth}/10</span>
+                  <div className="p-2 rounded bg-white dark:bg-[#070D18] border border-emerald-500/20">
+                    <span className="text-[10px] text-slate-500 dark:text-[#94A3B8] uppercase block">Depth</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">Strong: {aiEvaluation.depth}/10</span>
                   </div>
-                  <div className="p-2 rounded bg-[#09100B] border border-[#18301E]">
-                    <span className="text-[10px] text-[#719880] uppercase block">Structure</span>
-                    <span className="font-bold text-emerald-300 font-mono">High: {aiEvaluation.structure}/10</span>
+                  <div className="p-2 rounded bg-white dark:bg-[#070D18] border border-emerald-500/20">
+                    <span className="text-[10px] text-slate-500 dark:text-[#94A3B8] uppercase block">Structure</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">High: {aiEvaluation.structure}/10</span>
                   </div>
                 </div>
 
-                <ul className="space-y-1 text-[11px] text-[#A0C0B0]">
+                <ul className="space-y-1 text-[11px] text-slate-700 dark:text-slate-300">
                   {aiEvaluation.feedback.map((f, idx) => (
                     <li key={idx} className="flex items-start gap-1.5">
-                      <span className="text-emerald-400 mt-0.5" aria-hidden="true">•</span>
+                      <span className="text-emerald-500 dark:text-emerald-400 mt-0.5" aria-hidden="true">•</span>
                       <span>{f}</span>
                     </li>
                   ))}
@@ -467,7 +459,7 @@ export const InterviewPracticePage: React.FC = () => {
             )}
 
             {/* Bottom Actions */}
-            <div className="flex items-center justify-between pt-4 border-t border-[#20202E]">
+            <div className="flex items-center justify-between pt-4 border-t border-slate-200 dark:border-white/10">
               <Button variant="ghost" size="sm" onClick={() => setActiveModalQuestion(null)}>
                 Close
               </Button>

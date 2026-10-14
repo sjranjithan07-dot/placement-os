@@ -12,15 +12,15 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantStyles: Record<BadgeVariant, string> = {
-  default: 'bg-[#16161B] text-[#8E8EA0] border-[#222228]',
-  subtle: 'bg-[#16161B] text-[#8E8EA0] border-[#222228]',
-  primary: 'bg-primary-950/40 text-primary-300 border-primary-800/50',
-  ai: 'bg-gradient-to-r from-primary-500/15 to-purple-500/15 text-primary-200 border-primary-500/30 shadow-[0_0_12px_-3px_rgba(99,102,241,0.25)]',
-  success: 'bg-emerald-950/40 text-emerald-400 border-emerald-800/40',
-  warning: 'bg-amber-950/40 text-amber-400 border-amber-800/40',
-  error: 'bg-rose-950/40 text-rose-400 border-rose-800/40',
-  danger: 'bg-rose-950/40 text-rose-400 border-rose-800/40',
-  outline: 'bg-transparent text-[#8E8EA0] border-[#2E2E38]',
+  default: 'bg-slate-100 dark:bg-[#16161B] text-slate-700 dark:text-[#8E8EA0] border-slate-200 dark:border-[#222228]',
+  subtle: 'bg-slate-100 dark:bg-[#16161B] text-slate-700 dark:text-[#8E8EA0] border-slate-200 dark:border-[#222228]',
+  primary: 'bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800/50',
+  ai: 'bg-primary-50 dark:bg-gradient-to-r dark:from-primary-500/15 dark:to-purple-500/15 text-primary-700 dark:text-primary-200 border-primary-200 dark:border-primary-500/30 shadow-[0_0_12px_-3px_rgba(99,102,241,0.25)]',
+  success: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/40',
+  warning: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/40',
+  error: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/40',
+  danger: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/40',
+  outline: 'bg-transparent text-slate-700 dark:text-[#8E8EA0] border-slate-300 dark:border-[#2E2E38]',
 };
 
 const dotColors: Record<BadgeVariant, string> = {

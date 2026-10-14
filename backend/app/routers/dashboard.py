@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel
 from .deps import current_user
-from ..database import connection, load
+from ..database import connection, dump, load
 from ..services.company_intelligence import company as get_company
 from ..services.journey import current_journey
 from ..data.companies import COMPANIES
@@ -380,3 +381,43 @@ def reassessments(user: dict = Depends(current_user)):
         },
         'status': 200,
     }
+
+
+class ReadinessAuditIn(BaseModel):
+    score: int
+    completed_count: int
+    total_count: int
+    tier: str = 'General'
+    checked_items: list[str] = []
+
+
+@router.post('/api/readiness-audit')
+def save_readiness_audit(payload: ReadinessAuditIn, request: Request):
+    token = request.headers.get('Authorization', '').replace('Bearer ', '').strip()
+    user_id = None
+    if token:
+        try:
+            from ..core.security import verify_token
+            user_id = verify_token(token)
+        except Exception:
+            user_id = None
+
+    if user_id:
+        with connection() as db:
+            row = db.execute('SELECT payload FROM profiles WHERE user_id=?', (user_id,)).fetchone()
+            if row:
+                prof = load(row['payload'])
+                prof['readinessScore'] = payload.score
+                prof['readinessAudit'] = payload.model_dump()
+                db.execute('UPDATE profiles SET payload=? WHERE user_id=?', (dump(prof), user_id))
+
+    return {
+        'data': {
+            'saved': bool(user_id),
+            'score': payload.score,
+            'tier': payload.tier,
+            'message': 'Readiness audit synced to candidate profile.' if user_id else 'Readiness calculated. Sign in to track your 7-day adaptive roadmap.'
+        },
+        'status': 200
+    }
+

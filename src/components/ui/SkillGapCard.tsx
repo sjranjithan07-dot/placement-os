@@ -17,56 +17,58 @@ export const SkillGapCard: React.FC<SkillGapCardProps> = ({ gap, index, classNam
 
   return (
     <Card
-      variant={isHigh ? 'ai' : 'default'}
+      variant="default"
       className={`p-6 border-l-4 ${
-        isHigh ? 'border-l-red-500 bg-gradient-to-r from-[#121014] to-[#0D0D12]' : 'border-l-amber-500'
-      } space-y-4 ${className}`}
+        isHigh
+          ? 'border-l-rose-500 bg-white/95 dark:bg-[#0B1528]/85'
+          : 'border-l-amber-500 bg-white/95 dark:bg-[#0B1528]/85'
+      } space-y-4 shadow-sm dark:shadow-md ${className}`}
     >
       {/* Gap Card Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
             {index !== undefined && (
-              <span className="w-6 h-6 rounded-md bg-[#161620] border border-[#242432] text-xs font-mono font-bold text-primary-400 flex items-center justify-center">
+              <span className="w-6 h-6 rounded-md bg-slate-100 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs font-mono font-bold text-[#0070AD] dark:text-[#00C2FF] flex items-center justify-center">
                 0{index + 1}
               </span>
             )}
-            <h3 className="text-base font-bold text-white tracking-tight">{gap.skillName}</h3>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">{gap.skillName}</h3>
             <Badge variant={isHigh ? 'danger' : 'warning'} size="xs">
               {gap.priority} Priority
             </Badge>
           </div>
-          <span className="text-[11px] text-[#636375] font-mono block">Domain: {gap.category}</span>
+          <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] font-mono block">Domain: {gap.category}</span>
         </div>
 
         {/* Numerical Gap Score Indicator */}
-        <div className="flex items-center gap-4 bg-[#09090D] px-4 py-2 rounded-xl border border-[#1C1C24] shrink-0">
+        <div className="flex items-center gap-4 bg-slate-50 dark:bg-[#070D18] px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 shrink-0">
           <div className="text-center">
-            <span className="text-[10px] uppercase font-mono text-[#8E8EA0] block">Current</span>
-            <span className="text-sm font-extrabold font-mono text-amber-300">{gap.currentScore}</span>
+            <span className="text-[10px] uppercase font-mono text-slate-500 dark:text-[#94A3B8] block">Current</span>
+            <span className="text-sm font-extrabold font-mono text-amber-600 dark:text-amber-300">{gap.currentScore}</span>
           </div>
-          <span className="text-[#636375] font-mono">→</span>
+          <span className="text-slate-400 dark:text-slate-500 font-mono">→</span>
           <div className="text-center">
-            <span className="text-[10px] uppercase font-mono text-[#8E8EA0] block">Target</span>
-            <span className="text-sm font-extrabold font-mono text-emerald-400">{gap.targetScore}</span>
+            <span className="text-[10px] uppercase font-mono text-slate-500 dark:text-[#94A3B8] block">Target</span>
+            <span className="text-sm font-extrabold font-mono text-emerald-600 dark:text-emerald-400">{gap.targetScore}</span>
           </div>
-          <div className="h-6 w-px bg-[#1F1F2C]" />
+          <div className="h-6 w-px bg-slate-200 dark:bg-white/10" />
           <div className="text-center">
-            <span className="text-[10px] uppercase font-mono text-red-400 font-bold block">Gap</span>
-            <span className="text-sm font-extrabold font-mono text-red-400">-{gap.gap}</span>
+            <span className="text-[10px] uppercase font-mono text-rose-600 dark:text-rose-400 font-bold block">Gap</span>
+            <span className="text-sm font-extrabold font-mono text-rose-600 dark:text-rose-400">-{gap.gap}</span>
           </div>
         </div>
       </div>
 
       {/* Evidence Bullets */}
-      <div className="p-4 rounded-xl bg-[#09090D] border border-[#1C1C24] space-y-2">
-        <span className="text-[10px] uppercase font-mono tracking-wider text-primary-400 font-bold block">
+      <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 space-y-2">
+        <span className="text-[10px] uppercase font-mono tracking-wider text-[#0070AD] dark:text-[#00C2FF] font-bold block">
           Diagnostic Evidence & Observations:
         </span>
-        <ul className="space-y-1.5 text-xs text-[#8E8EA0]">
+        <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
           {gap.evidence.map((ev, eIdx) => (
             <li key={eIdx} className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-400 mt-1.5 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-rose-400 mt-1.5 shrink-0" />
               <span>{ev}</span>
             </li>
           ))}
@@ -76,16 +78,16 @@ export const SkillGapCard: React.FC<SkillGapCardProps> = ({ gap, index, classNam
       {/* Recommendation & Practice Topics */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
         <div className="md:col-span-8 space-y-2">
-          <p className="text-xs text-[#C5C5D8] leading-relaxed">
-            <strong className="text-white">Recommendation:</strong> {gap.recommendation}
+          <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+            <strong className="text-slate-900 dark:text-white">Recommendation:</strong> {gap.recommendation}
           </p>
 
           <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-[10px] font-mono text-[#636375] uppercase mr-1">Practice Areas:</span>
+            <span className="text-[10px] font-mono text-slate-500 dark:text-[#94A3B8] uppercase mr-1">Practice Areas:</span>
             {gap.practiceTopics.map((topic, tIdx) => (
               <span
                 key={tIdx}
-                className="px-2 py-0.5 rounded-md bg-[#161622] border border-[#252538] text-[11px] font-mono text-primary-300"
+                className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-[11px] font-mono text-[#0070AD] dark:text-[#00C2FF] font-medium"
               >
                 {topic}
               </span>

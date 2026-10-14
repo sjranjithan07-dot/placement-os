@@ -25,6 +25,9 @@ import {
   FileText,
   Building,
   Briefcase,
+  Download,
+  FileDown,
+  Printer,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -45,11 +48,30 @@ import {
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import { exportInterviewReportToPDF } from '../../utils/pdfExport';
 
 export const InterviewResultPage: React.FC = () => {
   const navigate = useNavigate();
   const [activeChartTab, setActiveChartTab] = useState<'radar' | 'bar'>('radar');
   const [selectedTimestamp, setSelectedTimestamp] = useState<string>('01:42');
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+
+  const handleExportPDF = async () => {
+    setIsExporting(true);
+    try {
+      await exportInterviewReportToPDF({
+        elementId: 'interview-result-container',
+        filename: 'AI_Interview_Evaluation_Report_Easwari_College.pdf',
+        candidateName: 'Alex Rivera',
+        targetRole: 'Software Engineer',
+        targetCompany: 'Google',
+        collegeName: 'Easwari Engineering College, Chennai',
+        score: 78,
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   // Exact metrics specified in user request:
   // Overall: 78%
@@ -176,26 +198,53 @@ export const InterviewResultPage: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-8 max-w-6xl mx-auto font-sans selection:bg-primary-500/30 selection:text-white pb-16">
+    <div id="interview-result-container" className="space-y-8 max-w-6xl mx-auto font-sans selection:bg-[#0070AD]/20 selection:text-[#0070AD] dark:selection:bg-primary-500/30 dark:selection:text-white pb-16">
+      {/* Institutional Identification Banner */}
+      <div className="rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white/90 dark:bg-[#0B1528]/85 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm backdrop-blur-md">
+        <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+          <Building className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
+          <span className="font-semibold tracking-wide text-slate-900 dark:text-white">Easwari Engineering College, Chennai</span>
+          <span className="text-slate-300 dark:text-slate-600">•</span>
+          <span className="text-slate-600 dark:text-slate-300">AI Interview Preparation System</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" size="xs" className="border-[#0070AD]/30 text-[#0070AD] dark:text-[#00C2FF] font-mono">
+            Candidate Diagnostic Report
+          </Badge>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">Session ID: #EEC-2026-R03</span>
+        </div>
+      </div>
+
       {/* Top Controls Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#1C1C24] pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-white/10 pb-4">
         <div className="flex items-center gap-2">
           <Link
-            to="/app/interview"
-            className="text-xs font-mono text-[#8E8EA0] hover:text-white transition-colors"
+            to="/app/assessment"
+            className="text-xs font-mono text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors"
           >
-            ← Mock Interview Hub
+            ← Assessment Hub
           </Link>
-          <span className="text-[#3A3A4A]">•</span>
-          <span className="text-xs text-primary-300 font-mono">
+          <span className="text-slate-300 dark:text-slate-600">•</span>
+          <span className="text-xs text-[#0070AD] dark:text-[#00C2FF] font-mono font-medium">
             Round 03 Diagnostic Scorecard • Google SWE Track
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <Badge variant="success" size="sm" icon={<CheckCircle2 className="w-3.5 h-3.5" />}>
             Candidate Qualified (78%)
           </Badge>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportPDF}
+            isLoading={isExporting}
+            className="border-slate-300 dark:border-white/20 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white shadow-sm"
+            leftIcon={<Download className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />}
+          >
+            Download PDF Report
+          </Button>
         </div>
       </div>
 
@@ -208,24 +257,24 @@ export const InterviewResultPage: React.FC = () => {
         transition={{ duration: 0.3 }}
       >
         <Card
-          variant="ai"
-          className="relative p-6 sm:p-8 border-primary-500/40 bg-gradient-to-br from-[#12121E] via-[#0E0E16] to-[#0A0A0F] shadow-modal overflow-hidden space-y-6"
+          variant="default"
+          className="relative p-6 sm:p-8 border-slate-200/90 dark:border-sky-500/30 bg-gradient-to-br from-sky-50/80 via-white to-blue-50/30 dark:from-[#0E1A30] dark:via-[#091224] dark:to-[#050A14] shadow-sm dark:shadow-2xl overflow-hidden space-y-6 rounded-2xl"
         >
-          {/* Glowing Orbs */}
-          <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 bg-primary-600/20 blur-3xl rounded-full" />
-          <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 bg-emerald-500/15 blur-3xl rounded-full" />
+          {/* Glowing Ambient Background Orbs */}
+          <div className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 bg-[#0070AD]/15 dark:bg-primary-600/20 blur-3xl rounded-full" />
+          <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 bg-emerald-500/10 dark:bg-emerald-500/15 blur-3xl rounded-full" />
 
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             {/* Left: Overall 78% Gauge */}
             <div className="flex items-center gap-6">
-              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl border border-primary-500/50 bg-primary-950/40 flex flex-col items-center justify-center shrink-0 shadow-glow-primary relative">
-                <span className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-white">
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl border-2 border-[#0070AD] dark:border-[#00C2FF] bg-gradient-to-br from-sky-100/60 to-white dark:from-[#0B1528] dark:to-[#070D18] flex flex-col items-center justify-center shrink-0 shadow-lg dark:shadow-[0_0_30px_rgba(0,194,255,0.2)] relative">
+                <span className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-slate-900 dark:text-white">
                   {overallMetrics.overallScore}%
                 </span>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#8E8EA0] mt-0.5">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">
                   Overall Score
                 </span>
-                <span className="absolute -top-2.5 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase tracking-widest bg-emerald-500 text-black border border-emerald-300">
+                <span className="absolute -top-2.5 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase tracking-widest bg-emerald-500 text-white shadow-sm">
                   QUALIFIED
                 </span>
               </div>
@@ -236,22 +285,22 @@ export const InterviewResultPage: React.FC = () => {
                     {overallMetrics.status}
                   </Badge>
 
-                  <span className="text-xs font-mono text-[#8E8EA0]">
-                    Percentile: <strong className="text-white">{overallMetrics.percentile}th</strong>
+                  <span className="text-xs font-mono text-slate-600 dark:text-slate-300">
+                    Percentile: <strong className="text-slate-900 dark:text-white font-bold">{overallMetrics.percentile}th</strong>
                   </span>
 
-                  <span className="text-[#3A3A4A] hidden sm:inline">•</span>
+                  <span className="text-slate-300 dark:text-slate-600 hidden sm:inline">•</span>
 
-                  <span className="text-xs font-mono text-primary-300">
+                  <span className="text-xs font-mono text-[#0070AD] dark:text-[#00C2FF] font-medium">
                     Target: Google Software Engineer
                   </span>
                 </div>
 
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                   Google Mock Interview Cleared
                 </h1>
 
-                <p className="text-xs sm:text-sm text-[#8E8EA0] max-w-xl leading-relaxed">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-xl leading-relaxed">
                   Your overall score of 78% meets the benchmark for Google engineering loops. High scores in Professionalism (88%) and Communication (84%) demonstrate strong candidate executive presence.
                 </p>
               </div>
@@ -259,14 +308,14 @@ export const InterviewResultPage: React.FC = () => {
 
             {/* Right: Actions */}
             <div className="shrink-0 flex flex-col gap-2.5 min-w-[200px]">
-              <Link to="/app/journey">
+              <Link to="/app/dashboard">
                 <Button
                   variant="primary"
                   size="lg"
-                  className="w-full justify-center shadow-glow-primary font-semibold text-sm"
+                  className="w-full justify-center shadow-md font-semibold text-sm"
                   rightIcon={<ArrowRight className="w-4 h-4" />}
                 >
-                  Return to Journey Hub
+                  Return to Dashboard
                 </Button>
               </Link>
 
@@ -283,20 +332,20 @@ export const InterviewResultPage: React.FC = () => {
           </div>
 
           {/* Quick Metrics Bar: 5 Top Competencies */}
-          <div className="relative z-10 pt-5 border-t border-[#1C1C28] grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono">
+          <div className="relative z-10 pt-5 border-t border-slate-200/80 dark:border-white/10 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono">
             {overallMetrics.competencies.map((comp, idx) => (
-              <div key={idx} className="p-3 rounded-xl bg-[#08080C] border border-[#1A1A22] space-y-1">
-                <div className="flex items-center justify-between text-[#8E8EA0] text-[11px]">
-                  <span>{comp.name}</span>
-                  <span className="text-white font-bold">{comp.score}%</span>
+              <div key={idx} className="p-3 rounded-xl bg-white/80 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-1 shadow-sm">
+                <div className="flex items-center justify-between text-slate-600 dark:text-slate-400 text-[11px]">
+                  <span className="font-medium">{comp.name}</span>
+                  <span className="text-slate-900 dark:text-white font-bold">{comp.score}%</span>
                 </div>
-                <div className="h-1.5 w-full bg-[#181822] rounded-full overflow-hidden">
+                <div className="h-1.5 w-full bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
                   <div
-                    className="h-full rounded-full"
+                    className="h-full rounded-full transition-all duration-500"
                     style={{ width: `${comp.score}%`, backgroundColor: comp.color }}
                   />
                 </div>
-                <span className="text-[10px] text-[#636375] block">
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 block">
                   {comp.score >= 80 ? 'Target Surpassed' : 'Review Advised'}
                 </span>
               </div>
@@ -312,15 +361,15 @@ export const InterviewResultPage: React.FC = () => {
         {/* ============================================================
             LEFT: SPEECH ANALYSIS
         ============================================================ */}
-        <Card variant="default" className="p-6 space-y-6 bg-[#0B0B0E] border-[#1C1C24]">
-          <div className="flex items-center justify-between border-b border-[#1C1C24] pb-4">
+        <Card variant="default" className="p-6 space-y-6 bg-white/95 dark:bg-[#0B1528]/85 border-slate-200/90 dark:border-white/10 rounded-2xl shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 pb-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-primary-950/60 border border-primary-800/40 flex items-center justify-center text-primary-400">
+              <div className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800/40 flex items-center justify-center text-[#0070AD] dark:text-[#00C2FF] shadow-sm">
                 <Mic className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">Speech Analysis</h3>
-                <span className="text-xs text-[#8E8EA0]">Acoustic cadence, filler audit & fluency</span>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Speech Analysis</h3>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Acoustic cadence, filler audit & fluency</span>
               </div>
             </div>
             <Badge variant="primary" size="sm">Audio NLP</Badge>
@@ -329,24 +378,24 @@ export const InterviewResultPage: React.FC = () => {
           {/* Key Summary Stats Cards */}
           <div className="grid grid-cols-3 gap-3 text-xs font-mono">
             {/* Speaking Speed: 142 WPM */}
-            <div className="p-3.5 rounded-xl bg-[#09090D] border border-[#1E1E28] space-y-0.5">
-              <span className="text-[10px] uppercase text-[#8E8EA0] block">Speaking Speed</span>
-              <span className="text-xl font-bold text-emerald-400">{speechAnalysis.speakingSpeed}</span>
-              <span className="text-[10px] text-[#636375] block">{speechAnalysis.speedStatus}</span>
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-0.5 shadow-sm">
+              <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block font-semibold">Speed</span>
+              <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{speechAnalysis.speakingSpeed}</span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 block">{speechAnalysis.speedStatus}</span>
             </div>
 
             {/* Filler Words: 18 */}
-            <div className="p-3.5 rounded-xl bg-[#09090D] border border-[#1E1E28] space-y-0.5">
-              <span className="text-[10px] uppercase text-[#8E8EA0] block">Filler Words</span>
-              <span className="text-xl font-bold text-amber-400">{speechAnalysis.fillerWords}</span>
-              <span className="text-[10px] text-[#636375] block">{speechAnalysis.fillerStatus}</span>
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-0.5 shadow-sm">
+              <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block font-semibold">Fillers</span>
+              <span className="text-xl font-bold text-amber-600 dark:text-amber-400">{speechAnalysis.fillerWords}</span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 block">{speechAnalysis.fillerStatus}</span>
             </div>
 
             {/* Pauses: Good */}
-            <div className="p-3.5 rounded-xl bg-[#09090D] border border-[#1E1E28] space-y-0.5">
-              <span className="text-[10px] uppercase text-[#8E8EA0] block">Pauses</span>
-              <span className="text-xl font-bold text-emerald-400">{speechAnalysis.pauses}</span>
-              <span className="text-[10px] text-[#636375] block">Natural Cadence</span>
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-0.5 shadow-sm">
+              <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block font-semibold">Pauses</span>
+              <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{speechAnalysis.pauses}</span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Natural Cadence</span>
             </div>
           </div>
 
@@ -355,15 +404,15 @@ export const InterviewResultPage: React.FC = () => {
             {speechAnalysis.metrics.map((item, idx) => (
               <div key={idx} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-white font-medium">{item.label}</span>
+                  <span className="text-slate-800 dark:text-white font-medium">{item.label}</span>
                   <div className="flex items-center gap-2">
-                    <span className="text-[#636375] text-[11px]">Benchmark: {item.benchmark}</span>
-                    <span className="text-emerald-400 font-bold">{item.value}%</span>
+                    <span className="text-slate-400 dark:text-slate-500 text-[11px]">Cutoff: {item.benchmark}</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">{item.value}%</span>
                   </div>
                 </div>
-                <div className="h-2 w-full bg-[#14141C] rounded-full overflow-hidden">
+                <div className="h-2 w-full bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-primary-500 to-emerald-400 rounded-full transition-all duration-500"
+                    className="h-full bg-gradient-to-r from-[#0070AD] to-emerald-500 rounded-full transition-all duration-500"
                     style={{ width: `${item.value}%` }}
                   />
                 </div>
@@ -371,23 +420,23 @@ export const InterviewResultPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="p-3 rounded-xl bg-[#08080C] border border-[#1A1A22] text-xs text-[#8E8EA0] leading-relaxed">
-            <strong className="text-white font-semibold">Diagnostic Cadence:</strong> {speechAnalysis.pauseNote}. Eliminating the 18 filler words will increase overall speech authority by ~6%.
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            <strong className="text-slate-900 dark:text-white font-semibold">Diagnostic Cadence:</strong> {speechAnalysis.pauseNote}. Eliminating the 18 filler words will increase overall speech authority by ~6%.
           </div>
         </Card>
 
         {/* ============================================================
             RIGHT: BODY LANGUAGE (Computer Vision Analysis)
         ============================================================ */}
-        <Card variant="default" className="p-6 space-y-6 bg-[#0B0B0E] border-[#1C1C24]">
-          <div className="flex items-center justify-between border-b border-[#1C1C24] pb-4">
+        <Card variant="default" className="p-6 space-y-6 bg-white/95 dark:bg-[#0B1528]/85 border-slate-200/90 dark:border-white/10 rounded-2xl shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 pb-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-emerald-950/60 border border-emerald-800/40 flex items-center justify-center text-emerald-400">
+              <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm">
                 <Eye className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-white">Body Language</h3>
-                <span className="text-xs text-[#8E8EA0]">Computer vision pose & eye tracking</span>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Body Language</h3>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Computer vision pose & eye tracking</span>
               </div>
             </div>
             <Badge variant="success" size="sm">Vision Monitored</Badge>
@@ -398,15 +447,15 @@ export const InterviewResultPage: React.FC = () => {
             {bodyLanguageMetrics.map((item, idx) => (
               <div key={idx} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-white font-medium">{item.label}</span>
+                  <span className="text-slate-800 dark:text-white font-medium">{item.label}</span>
                   <div className="flex items-center gap-3">
-                    <span className="text-[#636375] text-[10px] hidden sm:inline">{item.note}</span>
-                    <span className="text-emerald-400 font-bold">{item.value}%</span>
+                    <span className="text-slate-400 dark:text-slate-500 text-[10px] hidden sm:inline">{item.note}</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">{item.value}%</span>
                   </div>
                 </div>
-                <div className="h-2 w-full bg-[#14141C] rounded-full overflow-hidden">
+                <div className="h-2 w-full bg-slate-100 dark:bg-white/10 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-emerald-500 to-primary-400 rounded-full transition-all duration-500"
+                    className="h-full bg-gradient-to-r from-emerald-500 to-[#0070AD] rounded-full transition-all duration-500"
                     style={{ width: `${item.value}%` }}
                   />
                 </div>
@@ -414,8 +463,8 @@ export const InterviewResultPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="p-3 rounded-xl bg-[#08080C] border border-[#1A1A22] text-xs text-[#8E8EA0] leading-relaxed">
-            <strong className="text-white font-semibold">Visual Telemetry Verdict:</strong> Camera Position (92%) and Facial Expression (84%) were top-tier. Hand gestures (68%) dropped during the system design question; using virtual whiteboard drawing gestures is recommended.
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            <strong className="text-slate-900 dark:text-white font-semibold">Visual Telemetry Verdict:</strong> Camera Position (92%) and Facial Expression (84%) were top-tier. Hand gestures (68%) dropped during the system design question; using virtual whiteboard drawing gestures is recommended.
           </div>
         </Card>
       </div>
@@ -423,14 +472,14 @@ export const InterviewResultPage: React.FC = () => {
       {/* ============================================================
           3. COMMUNICATION COMPETENCY MATRIX
       ============================================================ */}
-      <Card variant="default" className="p-6 md:p-8 space-y-6 bg-[#0B0B0E] border-[#1C1C24]">
-        <div className="flex items-center justify-between border-b border-[#1C1C24] pb-4 flex-wrap gap-2">
+      <Card variant="default" className="p-6 md:p-8 space-y-6 bg-white/95 dark:bg-[#0B1528]/85 border-slate-200/90 dark:border-white/10 rounded-2xl shadow-sm">
+        <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 pb-4 flex-wrap gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-primary-400" />
-              <h3 className="text-base font-bold text-white">Communication Competency Profile</h3>
+              <MessageSquare className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Communication Competency Profile</h3>
             </div>
-            <p className="text-xs text-[#8E8EA0] mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Granular breakdown across the 7 critical Google behavioral dimensions.
             </p>
           </div>
@@ -440,18 +489,19 @@ export const InterviewResultPage: React.FC = () => {
         {/* 7 Horizontal Competency Bars */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {communicationMetrics.map((comm, idx) => (
-            <div
+            <motion.div
               key={idx}
-              className="p-4 rounded-xl bg-[#09090D] border border-[#1E1E28] space-y-2 flex flex-col justify-between"
+              whileHover={{ y: -3, transition: { duration: 0.2 } }}
+              className="p-4 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-2 flex flex-col justify-between shadow-sm"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-white">{comm.label}</span>
-                <span className={`text-base font-mono font-bold ${comm.value >= 80 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                <span className="text-xs font-semibold text-slate-800 dark:text-white">{comm.label}</span>
+                <span className={`text-base font-mono font-bold ${comm.value >= 80 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                   {comm.value}%
                 </span>
               </div>
 
-              <div className="h-1.5 w-full bg-[#14141C] rounded-full overflow-hidden">
+              <div className="h-1.5 w-full bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{
@@ -461,10 +511,10 @@ export const InterviewResultPage: React.FC = () => {
                 />
               </div>
 
-              <span className="text-[10px] font-mono text-[#636375]">
+              <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
                 {comm.value >= 80 ? 'Exceeds Expectations' : 'Developing Area'}
               </span>
-            </div>
+            </motion.div>
           ))}
         </div>
       </Card>
@@ -472,26 +522,26 @@ export const InterviewResultPage: React.FC = () => {
       {/* ============================================================
           4. RECHARTS RADAR & BAR VISUAL ANALYTICS
       ============================================================ */}
-      <Card variant="default" className="p-6 md:p-8 space-y-6 bg-[#0B0B0E] border-[#1C1C24]">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#1C1C24] pb-4">
+      <Card variant="default" className="p-6 md:p-8 space-y-6 bg-white/95 dark:bg-[#0B1528]/85 border-slate-200/90 dark:border-white/10 rounded-2xl shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-white/10 pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <BarChart2 className="w-4 h-4 text-primary-400" />
-              <h3 className="text-base font-bold text-white">Multi-Modal Performance Graph</h3>
+              <BarChart2 className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Multi-Modal Performance Analytics</h3>
             </div>
-            <p className="text-xs text-[#8E8EA0] mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Radial comparison against Google L4/L5 Software Engineer interview cohorts.
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#121218] border border-[#22222E]">
+          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#070D18] border border-slate-200 dark:border-white/10">
             <button
               onClick={() => setActiveChartTab('radar')}
               className={`
-                px-3 py-1 text-xs font-mono font-semibold rounded-lg transition-all
+                px-3 py-1.5 text-xs font-mono font-semibold rounded-lg transition-all
                 ${activeChartTab === 'radar'
-                  ? 'bg-primary-500 text-white shadow-sm'
-                  : 'text-[#8E8EA0] hover:text-white'
+                  ? 'bg-[#0070AD] text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }
               `}
             >
@@ -500,10 +550,10 @@ export const InterviewResultPage: React.FC = () => {
             <button
               onClick={() => setActiveChartTab('bar')}
               className={`
-                px-3 py-1 text-xs font-mono font-semibold rounded-lg transition-all
+                px-3 py-1.5 text-xs font-mono font-semibold rounded-lg transition-all
                 ${activeChartTab === 'bar'
-                  ? 'bg-primary-500 text-white shadow-sm'
-                  : 'text-[#8E8EA0] hover:text-white'
+                  ? 'bg-[#0070AD] text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }
               `}
             >
@@ -516,17 +566,18 @@ export const InterviewResultPage: React.FC = () => {
           {activeChartTab === 'radar' ? (
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart cx="50%" cy="50%" outerRadius="75%" data={radarChartData}>
-                <PolarGrid stroke="#22222E" />
+                <PolarGrid stroke="#CBD5E1" strokeOpacity={0.5} />
                 <PolarAngleAxis
                   dataKey="subject"
-                  stroke="#8E8EA0"
-                  tick={{ fill: '#A0A0B5', fontSize: 11 }}
+                  stroke="#64748B"
+                  tick={{ fill: 'currentColor', fontSize: 11 }}
+                  className="text-slate-700 dark:text-slate-300"
                 />
                 <PolarRadiusAxis
                   angle={30}
                   domain={[0, 100]}
-                  stroke="#262632"
-                  tick={{ fill: '#636375', fontSize: 9 }}
+                  stroke="#94A3B8"
+                  tick={{ fill: '#94A3B8', fontSize: 9 }}
                 />
                 <Radar
                   name="Your Score (%)"
@@ -538,15 +589,15 @@ export const InterviewResultPage: React.FC = () => {
                 <Radar
                   name="Google Benchmark (80%)"
                   dataKey="benchmark"
-                  stroke="#6366F1"
-                  fill="#6366F1"
-                  fillOpacity={0.1}
+                  stroke="#0070AD"
+                  fill="#0070AD"
+                  fillOpacity={0.15}
                 />
                 <RechartsTooltip
                   contentStyle={{
-                    backgroundColor: '#111116',
-                    borderColor: '#262632',
-                    borderRadius: '10px',
+                    backgroundColor: '#0F172A',
+                    borderColor: 'rgba(255, 255, 255, 0.1)',
+                    borderRadius: '12px',
                     fontSize: '12px',
                     color: '#FFFFFF',
                   }}
@@ -557,14 +608,14 @@ export const InterviewResultPage: React.FC = () => {
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={barChartData} margin={{ top: 20, right: 20, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1A1A24" />
-                <XAxis dataKey="name" stroke="#8E8EA0" fontSize={11} tickLine={false} />
-                <YAxis domain={[0, 100]} stroke="#8E8EA0" fontSize={11} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#CBD5E1" strokeOpacity={0.4} />
+                <XAxis dataKey="name" stroke="#64748B" fontSize={11} tickLine={false} />
+                <YAxis domain={[0, 100]} stroke="#64748B" fontSize={11} tickLine={false} />
                 <RechartsTooltip
                   contentStyle={{
-                    backgroundColor: '#111116',
-                    borderColor: '#262632',
-                    borderRadius: '10px',
+                    backgroundColor: '#0F172A',
+                    borderColor: 'rgba(255, 255, 255, 0.1)',
+                    borderRadius: '12px',
                     fontSize: '12px',
                     color: '#FFFFFF',
                   }}
@@ -574,21 +625,21 @@ export const InterviewResultPage: React.FC = () => {
                   dataKey="candidate"
                   name="Your Score (%)"
                   fill="#10B981"
-                  radius={[4, 4, 0, 0]}
+                  radius={[6, 6, 0, 0]}
                   maxBarSize={36}
                 />
                 <Bar
                   dataKey="benchmark"
                   name="Cutoff Benchmark (80%)"
-                  fill="#475569"
-                  radius={[4, 4, 0, 0]}
+                  fill="#94A3B8"
+                  radius={[6, 6, 0, 0]}
                   maxBarSize={36}
                 />
                 <Bar
                   dataKey="googleAvg"
                   name="Google SWE Cohort (85%)"
-                  fill="#6366F1"
-                  radius={[4, 4, 0, 0]}
+                  fill="#0070AD"
+                  radius={[6, 6, 0, 0]}
                   maxBarSize={36}
                 />
               </BarChart>
@@ -603,66 +654,72 @@ export const InterviewResultPage: React.FC = () => {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-400" />
-            <h2 className="text-lg font-bold text-white tracking-tight">AI Mistake Detection & Moments</h2>
+            <AlertTriangle className="w-4 h-4 text-amber-500" />
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+              AI Mistake Detection & Moments
+            </h2>
           </div>
-          <span className="text-xs font-mono text-amber-400 font-semibold">
+          <span className="text-xs font-mono text-amber-600 dark:text-amber-400 font-semibold">
             Timestamped Diagnostic Highlights
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {mistakeCards.map((item, idx) => (
-            <Card
+            <motion.div
               key={idx}
-              variant="default"
-              className={`
-                p-5 space-y-4 bg-[#09090D] border transition-all flex flex-col justify-between
-                ${item.severity === 'Commendation'
-                  ? 'border-emerald-500/30 hover:border-emerald-500/60'
-                  : 'border-[#1E1E28] hover:border-amber-500/40'
-                }
-              `}
+              whileHover={{ y: -3, transition: { duration: 0.2 } }}
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-bold text-primary-300 bg-primary-950/60 px-2.5 py-0.5 rounded border border-primary-800/40 flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      {item.timestamp}
-                    </span>
-                    <span className="text-xs text-[#8E8EA0] font-mono">{item.tag}</span>
+              <Card
+                variant="default"
+                className={`
+                  p-5 space-y-4 bg-white/95 dark:bg-[#0B1528]/85 border transition-all flex flex-col justify-between h-full rounded-2xl shadow-sm
+                  ${item.severity === 'Commendation'
+                    ? 'border-emerald-300 dark:border-emerald-500/40 hover:border-emerald-500'
+                    : 'border-slate-200/90 dark:border-white/10 hover:border-amber-400'
+                  }
+                `}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono font-bold text-[#0070AD] dark:text-sky-300 bg-sky-100 dark:bg-sky-950/60 px-2.5 py-0.5 rounded-lg border border-sky-200 dark:border-sky-800/40 flex items-center gap-1 shadow-sm">
+                        <Clock className="w-3 h-3" />
+                        {item.timestamp}
+                      </span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">{item.tag}</span>
+                    </div>
+
+                    <Badge
+                      variant={item.severity === 'Commendation' ? 'success' : item.severity === 'High Impact' ? 'error' : 'warning'}
+                      size="sm"
+                    >
+                      {item.severity}
+                    </Badge>
                   </div>
 
-                  <Badge
-                    variant={item.severity === 'Commendation' ? 'success' : item.severity === 'High Impact' ? 'error' : 'warning'}
-                    size="sm"
-                  >
-                    {item.severity}
-                  </Badge>
-                </div>
-
-                <div>
-                  <h3 className="text-sm font-bold text-white">{item.title}</h3>
-                  <div className="p-2.5 rounded-lg bg-[#050508] border border-[#1A1A22] text-xs font-mono text-[#A5A5B8] italic mt-2">
-                    {item.snippet}
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">{item.title}</h3>
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200/80 dark:border-white/10 text-xs font-mono text-slate-700 dark:text-slate-300 italic mt-2">
+                      {item.snippet}
+                    </div>
                   </div>
+
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {item.aiFeedback}
+                  </p>
                 </div>
 
-                <p className="text-xs text-[#8E8EA0] leading-relaxed">
-                  {item.aiFeedback}
-                </p>
-              </div>
-
-              <div className="pt-3 border-t border-[#161620] space-y-1">
-                <span className="text-[10px] uppercase font-mono text-primary-400 font-semibold block">
-                  Targeted Fix:
-                </span>
-                <p className="text-xs text-white leading-relaxed">
-                  {item.remediation}
-                </p>
-              </div>
-            </Card>
+                <div className="pt-3 border-t border-slate-200/80 dark:border-white/10 space-y-1">
+                  <span className="text-[10px] uppercase font-mono text-[#0070AD] dark:text-[#00C2FF] font-bold block">
+                    Targeted Fix:
+                  </span>
+                  <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed font-medium">
+                    {item.remediation}
+                  </p>
+                </div>
+              </Card>
+            </motion.div>
           ))}
         </div>
       </div>
@@ -670,25 +727,28 @@ export const InterviewResultPage: React.FC = () => {
       {/* ============================================================
           5.5 PREVENT USER DROP-OFF CALLOUT (SCORE -> GAP -> NEXT STEP -> REASSESSMENT)
       ============================================================ */}
-      <Card variant="ai" className="p-6 border-primary-500/40 bg-gradient-to-r from-[#12121C] via-[#0E0E14] to-[#0A0A0E] shadow-glow-primary space-y-4">
+      <Card
+        variant="default"
+        className="p-6 sm:p-7 border-amber-300 dark:border-amber-500/30 bg-gradient-to-r from-amber-50/90 via-white to-sky-50/50 dark:from-amber-950/20 dark:via-[#0E1524] dark:to-[#0B1528] shadow-md rounded-2xl space-y-4"
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono uppercase text-amber-400 font-bold flex items-center gap-1">
+              <span className="text-[10px] font-mono uppercase text-amber-700 dark:text-amber-400 font-bold flex items-center gap-1">
                 <AlertTriangle className="w-3.5 h-3.5" />
-                YOUR BIGGEST GAP IDENTIFIED
+                PRIORITY GAP IDENTIFIED
               </span>
               <Badge variant="warning" size="xs">Needs Improvement</Badge>
             </div>
-            <h3 className="text-base font-bold text-white">Technical Interview Communication & STAR Framing</h3>
-            <p className="text-xs text-[#8E8EA0] max-w-xl leading-relaxed">
-              Your overall score is <strong>72 / 100</strong>. Your architectural knowledge is sound, but answers lacked quantified business metrics and structured STAR conclusions.
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Technical Interview Communication & STAR Framing</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 max-w-xl leading-relaxed">
+              Your overall score is <strong>78 / 100</strong>. Your architectural knowledge is sound, but answers lacked quantified business metrics and structured STAR conclusions.
             </p>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
             <Link to="/app/practice/interview">
-              <Button variant="primary" size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
+              <Button variant="primary" size="sm" className="shadow-md" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
                 Practice STAR Answers
               </Button>
             </Link>
@@ -704,7 +764,7 @@ export const InterviewResultPage: React.FC = () => {
       {/* ============================================================
           6. BOTTOM ACTIONS
       ============================================================ */}
-      <div className="flex items-center justify-between flex-wrap gap-4 pt-4 border-t border-[#1C1C24]">
+      <div className="flex items-center justify-between flex-wrap gap-4 pt-4 border-t border-slate-200/80 dark:border-white/10">
         <Button
           variant="secondary"
           size="sm"
@@ -714,27 +774,39 @@ export const InterviewResultPage: React.FC = () => {
           Retake Mock Interview
         </Button>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportPDF}
+            isLoading={isExporting}
+            className="border-slate-300 dark:border-white/20 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-800 dark:text-white"
+            leftIcon={<Download className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />}
+          >
+            Download PDF Report
+          </Button>
+
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => navigate('/app/journey')}
+            onClick={() => navigate('/app/assessment')}
           >
-            Placement Roadmap
+            Assessment Center
           </Button>
 
-          <Link to="/app/journey">
+          <Link to="/app/dashboard">
             <Button
               variant="primary"
               size="sm"
-              className="shadow-glow-primary"
+              className="shadow-md"
               rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
             >
-              Complete Round 03 & Proceed
+              Complete Round 03 & View Dashboard
             </Button>
           </Link>
         </div>
       </div>
+    </div>
     </div>
   );
 };

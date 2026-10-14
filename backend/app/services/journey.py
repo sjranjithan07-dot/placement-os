@@ -71,8 +71,25 @@ def create_recovery_plan(user_id: str, payload: dict, round_: dict) -> dict:
     days = [{'day': i + 1, 'focus': weak[i % len(weak)], 'activity': 'Learn concept and solve focused practice', 'minutes': 60, 'completed': False} for i in range(7)]
     plan = {'id':str(uuid4()), 'company_id':payload['company_id'], 'failed_round_id':round_['id'], 'retake_due':due.isoformat(), 'weak_topics':weak, 'days':days, 'reason':'Generated from this attempt’s topic scores and company round requirements.'}
     with connection() as db: db.execute('INSERT INTO plans VALUES (?,?,?,?,?,?,?)', (plan['id'],user_id,plan['company_id'],plan['failed_round_id'],plan['retake_due'],dump(plan),datetime.now(UTC).isoformat()))
-    queue_email(user_id, 'RECOVERY_PLAN', f"Your {round_['name']} recovery plan is ready", f"You can retake {round_['name']} on {plan['retake_due']}. Complete all seven daily activities first.", datetime.now(UTC).isoformat())
-    queue_email(user_id, 'RETAKE_REMINDER', f"Reminder: {round_['name']} retake is tomorrow", f"Your PlacementOS retake is scheduled for {plan['retake_due']}. Review the recovery plan and complete outstanding activities.", (due - timedelta(days=1)).isoformat())
+    bp = company(payload.get('company_id', ''))
+    c_name = bp['name'] if bp else payload.get('company_id', 'Company')
+    weak_str = ', '.join(weak) if weak else 'Core Concepts'
+    subject = f"Test Result Notice: 7-Day Recovery Roadmap for {round_['name']}"
+    body = (
+        f"Hello,\n\n"
+        f"You scored below the qualifying benchmark for {c_name} · {round_['name']}.\n\n"
+        f"Your personalized 7-Day Recovery Roadmap has been activated targeting: {weak_str}.\n"
+        f"Follow the 7-day daily study roadmap in PlacementOS, complete your preparation drills, and return for your re-test.\n\n"
+        f"Your re-test is scheduled to unlock on: {plan['retake_due']}.\n\n"
+        f"Best regards,\nPlacementOS Mentorship Team"
+    )
+    queue_email(user_id, 'RECOVERY_PLAN', subject, body, datetime.now(UTC).isoformat())
+    queue_email(user_id, 'RETAKE_REMINDER', f"Reminder: {round_['name']} Retake Unlocks Tomorrow", f"Your PlacementOS retake for {c_name} · {round_['name']} is scheduled for {plan['retake_due']}. Ensure you have reviewed your 7-day recovery plan.", (due - timedelta(days=1)).isoformat())
+    try:
+        from .email_outbox import deliver_due
+        deliver_due()
+    except Exception:
+        pass
     return plan
 
 def complete_plan_day(user_id: str, plan_id: str, day_number: int) -> dict:

@@ -105,28 +105,28 @@ export const CodingPracticePage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-6 rounded-2xl bg-[#0D0D12] border border-[#20202C] relative overflow-hidden">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-6 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 relative overflow-hidden shadow-sm">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-600/20 to-teal-500/20 border border-primary-500/40 flex items-center justify-center text-primary-400 shrink-0" aria-hidden="true">
+          <div className="w-12 h-12 rounded-xl bg-[#0070AD]/10 dark:bg-white/10 border border-[#0070AD]/20 dark:border-white/20 flex items-center justify-center text-[#0070AD] dark:text-[#00C2FF] shrink-0" aria-hidden="true">
             <Code2 className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl font-bold text-white tracking-tight">Coding Practice Drills</h1>
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Coding Practice Drills</h1>
               <Badge variant="primary" size="sm">
                 Algorithms & DSA
               </Badge>
             </div>
-            <p className="text-xs text-[#8E8EA0] mt-1">
+            <p className="text-xs text-slate-600 dark:text-[#9CA3AF] mt-1">
               Curated placement problem set categorized by topic distributions, company tags, and verified algorithmic patterns.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="px-3 py-2 rounded-xl bg-[#14141D] border border-[#242432] text-xs text-[#8E8EA0] flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-            <span>Progress: <strong className="text-emerald-400 font-mono">{solvedCount}</strong> / {problems.length} Solved</span>
+          <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#9CA3AF] flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            <span>Progress: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{solvedCount}</strong> / {problems.length} Solved</span>
           </div>
         </div>
       </div>
@@ -141,29 +141,29 @@ export const CodingPracticePage: React.FC = () => {
               key={t.name}
               onClick={() => setSelectedTopic(isSelected ? 'All' : t.name)}
               aria-pressed={isSelected}
-              className={`p-4 rounded-xl border text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
+              className={`p-4 rounded-xl border text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070AD] ${
                 isSelected
-                  ? 'bg-[#181824] border-primary-500 shadow-glow-primary'
-                  : 'bg-[#0F0F14] border-[#22222E] hover:border-[#2D2D3E]'
+                  ? 'bg-sky-50 dark:bg-[#0070AD]/20 border-[#0070AD] dark:border-[#00C2FF]/40 shadow-sm'
+                  : 'bg-white/95 dark:bg-[#0B1528] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 shadow-sm'
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-white">{t.name}</span>
-                <span className="text-[11px] font-mono text-[#8E8EA0]">{t.total} Problems</span>
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">{t.name}</span>
+                <span className="text-[11px] font-mono text-slate-500 dark:text-[#9CA3AF]">{t.total} Problems</span>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-[#1E1E28] text-center font-mono" aria-label={`${t.name} difficulty breakdown`}>
-                <div className="p-1.5 rounded bg-[#131B15] border border-[#1C3220]">
-                  <span className="text-[9px] text-[#78A880] block uppercase">Easy</span>
-                  <span className="text-xs font-bold text-emerald-400">{t.easy}</span>
+              <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-100 dark:border-white/10 text-center font-mono" aria-label={`${t.name} difficulty breakdown`}>
+                <div className="p-1.5 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40">
+                  <span className="text-[9px] text-emerald-700 dark:text-emerald-300 block uppercase">Easy</span>
+                  <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{t.easy}</span>
                 </div>
-                <div className="p-1.5 rounded bg-[#1D1911] border border-[#3A2E16]">
-                  <span className="text-[9px] text-[#A89870] block uppercase">Med</span>
-                  <span className="text-xs font-bold text-amber-400">{t.medium}</span>
+                <div className="p-1.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/40">
+                  <span className="text-[9px] text-amber-700 dark:text-amber-300 block uppercase">Med</span>
+                  <span className="text-xs font-bold text-amber-600 dark:text-amber-400">{t.medium}</span>
                 </div>
-                <div className="p-1.5 rounded bg-[#201115] border border-[#3F1820]">
-                  <span className="text-[9px] text-[#A87880] block uppercase">Hard</span>
-                  <span className="text-xs font-bold text-rose-400">{t.hard}</span>
+                <div className="p-1.5 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/40">
+                  <span className="text-[9px] text-rose-700 dark:text-rose-300 block uppercase">Hard</span>
+                  <span className="text-xs font-bold text-rose-600 dark:text-rose-400">{t.hard}</span>
                 </div>
               </div>
             </button>
@@ -172,11 +172,11 @@ export const CodingPracticePage: React.FC = () => {
       </div>
 
       {/* 5-Dimensional Filtering Bar */}
-      <div className="p-4 rounded-xl bg-[#0E0E14] border border-[#20202A] space-y-3">
+      <div className="p-4 rounded-xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 space-y-3 shadow-sm">
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           {/* Search */}
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#636375]" aria-hidden="true" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" aria-hidden="true" />
             <input
               type="text"
               id="coding-search-input"
@@ -184,7 +184,7 @@ export const CodingPracticePage: React.FC = () => {
               placeholder="Search problem title, keyword or company..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-[#14141C] border border-[#242430] rounded-lg pl-9 pr-3 py-2 text-xs text-white placeholder-[#636375] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              className="w-full bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070AD]"
             />
           </div>
 
@@ -205,7 +205,7 @@ export const CodingPracticePage: React.FC = () => {
                 setSelectedStatus('All');
                 setSearchQuery('');
               }}
-              className="text-xs text-primary-400 hover:text-primary-300 font-medium px-2 py-1 flex items-center gap-1 shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary-400 rounded"
+              className="text-xs text-[#0070AD] dark:text-[#00C2FF] hover:underline font-medium px-2 py-1 flex items-center gap-1 shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0070AD] rounded"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
               Reset All
@@ -214,15 +214,15 @@ export const CodingPracticePage: React.FC = () => {
         </div>
 
         {/* Filter Dropdowns / Chips */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1 border-t border-[#1C1C26]">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1 border-t border-slate-100 dark:border-white/10">
           {/* Topic Filter */}
           <div>
-            <label htmlFor="filter-coding-topic" className="text-[10px] uppercase font-mono text-[#636375] block mb-1">Topic</label>
+            <label htmlFor="filter-coding-topic" className="text-[10px] uppercase font-mono text-slate-500 dark:text-[#9CA3AF] block mb-1">Topic</label>
             <select
               id="filter-coding-topic"
               value={selectedTopic}
               onChange={(e) => setSelectedTopic(e.target.value)}
-              className="w-full bg-[#14141C] border border-[#242430] text-xs text-[#C0C0D4] rounded-lg px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              className="w-full bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-[#CBD5E1] rounded-lg px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070AD]"
             >
               <option value="All">All Topics</option>
               <option value="Arrays">Arrays</option>
@@ -237,12 +237,12 @@ export const CodingPracticePage: React.FC = () => {
 
           {/* Difficulty Filter */}
           <div>
-            <label htmlFor="filter-coding-difficulty" className="text-[10px] uppercase font-mono text-[#636375] block mb-1">Difficulty</label>
+            <label htmlFor="filter-coding-difficulty" className="text-[10px] uppercase font-mono text-slate-500 dark:text-[#9CA3AF] block mb-1">Difficulty</label>
             <select
               id="filter-coding-difficulty"
               value={selectedDifficulty}
               onChange={(e) => setSelectedDifficulty(e.target.value)}
-              className="w-full bg-[#14141C] border border-[#242430] text-xs text-[#C0C0D4] rounded-lg px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              className="w-full bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-[#CBD5E1] rounded-lg px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070AD]"
             >
               <option value="All">All Difficulties</option>
               <option value="Easy">Easy</option>
@@ -326,7 +326,7 @@ export const CodingPracticePage: React.FC = () => {
           return (
             <div
               key={problem.id}
-              className="p-4 rounded-xl bg-[#0F0F14] border border-[#20202C] hover:border-[#2D2D3E] transition-all flex flex-col md:flex-row md:items-center md:justify-between gap-4 group"
+              className="p-4 rounded-xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-[#00C2FF]/30 shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row md:items-center md:justify-between gap-4 group"
             >
               <div className="flex items-start gap-3.5 flex-1">
                 {/* Status indicator toggle button with text label */}
@@ -334,21 +334,21 @@ export const CodingPracticePage: React.FC = () => {
                   type="button"
                   onClick={() => handleToggleStatus(problem.id)}
                   aria-label={`Toggle challenge status. Currently ${problem.status}`}
-                  className="mt-0.5 p-1 rounded hover:bg-[#1A1A24] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 transition-colors flex items-center gap-1.5 shrink-0"
+                  className="mt-0.5 p-1 rounded hover:bg-slate-100 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070AD] transition-colors flex items-center gap-1.5 shrink-0"
                 >
                   {problem.status === 'Solved' ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" aria-hidden="true" />
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                   ) : problem.status === 'In Progress' ? (
-                    <Clock className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
+                    <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
                   ) : (
-                    <Circle className="w-5 h-5 text-[#4D4D60] shrink-0" aria-hidden="true" />
+                    <Circle className="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
                   )}
                   <span className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
                     problem.status === 'Solved'
-                      ? 'bg-emerald-950/40 text-emerald-300 border-emerald-800/40'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40'
                       : problem.status === 'In Progress'
-                      ? 'bg-amber-950/40 text-amber-300 border-amber-800/40'
-                      : 'bg-[#161622] text-[#8E8EA0] border-[#222232]'
+                      ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/40'
+                      : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-[#070D18] dark:text-[#9CA3AF] dark:border-white/10'
                   }`}>
                     {problem.status}
                   </span>
@@ -356,18 +356,18 @@ export const CodingPracticePage: React.FC = () => {
 
                 <div>
                   <div className="flex items-center gap-2.5 flex-wrap">
-                    <h3 className="text-sm font-semibold text-white group-hover:text-primary-300 transition-colors">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-[#0070AD] dark:group-hover:text-[#00C2FF] transition-colors">
                       {problem.id}. {problem.title}
                     </h3>
                     <span className={`text-[11px] font-mono px-2 py-0.5 rounded border ${diffBadge}`}>
                       {problem.difficulty}
                     </span>
-                    <span className="text-[10px] font-mono text-[#8E8EA0] bg-[#14141D] px-2 py-0.5 rounded border border-[#222230]">
+                    <span className="text-[10px] font-mono text-slate-600 dark:text-[#9CA3AF] bg-slate-100 dark:bg-[#070D18] px-2 py-0.5 rounded border border-slate-200 dark:border-white/10">
                       {problem.topic}
                     </span>
                   </div>
 
-                  <p className="text-xs text-[#8E8EA0] mt-1 line-clamp-1">{problem.description}</p>
+                  <p className="text-xs text-slate-600 dark:text-[#9CA3AF] mt-1 line-clamp-1">{problem.description}</p>
 
                   <div className="flex items-center gap-3 mt-2.5 flex-wrap">
                     {/* Companies */}
@@ -375,19 +375,19 @@ export const CodingPracticePage: React.FC = () => {
                       {problem.companies.map((c) => (
                         <span
                           key={c}
-                          className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#161622] text-[#B0B0C4] border border-[#262638]"
+                          className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 dark:bg-[#070D18] text-slate-700 dark:text-[#CBD5E1] border border-slate-200 dark:border-white/10"
                         >
                           {c}
                         </span>
                       ))}
                     </div>
 
-                    <span className="text-[11px] text-[#636375]" aria-hidden="true">•</span>
-                    <span className="text-[11px] font-mono text-[#8E8EA0]">
-                      Acceptance: <strong className="text-white">{problem.acceptance}</strong>
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500" aria-hidden="true">•</span>
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-[#9CA3AF]">
+                      Acceptance: <strong className="text-slate-800 dark:text-white">{problem.acceptance}</strong>
                     </span>
-                    <span className="text-[11px] text-[#636375]" aria-hidden="true">•</span>
-                    <span className="text-[11px] font-mono text-[#636375]">
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500" aria-hidden="true">•</span>
+                    <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
                       {problem.languages.join(' / ')}
                     </span>
                   </div>

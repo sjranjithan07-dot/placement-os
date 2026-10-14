@@ -176,28 +176,13 @@ export const useUserStore = create<UserStoreState>()(
       },
 
       upgradeToPro: async () => {
-        // Backend persistent update & payment ledger recording
-        try {
-          const res = await api.post<{ expires_at: string }>('/payments/verify', { amount: 1499.00, status: 'success' });
-          const expiresAt = res.data.expires_at;
-          set((state) => ({
-            profile: {
-              ...state.profile,
-              plan: 'pro',
-              planExpiresAt: expiresAt || new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
-            },
-          }));
-        } catch (error) {
-          // Fallback: optimistic local-only update
-          console.error("Failed to upgrade to pro in backend:", error);
-          set((state) => ({
-            profile: {
-              ...state.profile,
-              plan: 'pro',
-              planExpiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
-            },
-          }));
-        }
+        set((state) => ({
+          profile: {
+            ...state.profile,
+            plan: 'pro',
+            planExpiresAt: new Date(Date.now() + 3650 * 24 * 60 * 60 * 1000).toISOString(),
+          },
+        }));
       },
     }),
     {

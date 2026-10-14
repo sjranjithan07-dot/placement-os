@@ -5,8 +5,8 @@ AI-powered placement preparation platform with a Vite frontend and modular FastA
 ## Run locally
 
 1. Install frontend dependencies with `npm install` and backend dependencies with `python -m pip install -r backend/requirements.txt`.
-2. In one terminal, run `npm run server` (FastAPI: `http://localhost:8000`, docs: `http://localhost:8000/docs`).
-3. In another terminal, run `npm run dev` (web: `http://localhost:5173`).
+2. In one terminal, run `npm run server:local` (FastAPI: `http://127.0.0.1:8000`, docs: `http://127.0.0.1:8000/docs`). This always uses local SQLite.
+3. In another terminal, run `npm run dev:local` (web: `http://127.0.0.1:5173`).
 
 ## Cloud AI (Groq)
 

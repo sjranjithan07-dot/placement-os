@@ -1,5 +1,6 @@
 import React from 'react';
-import { Sparkles, HelpCircle, CheckCircle2, MessageSquare } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { Sparkles, CheckCircle2, ShieldCheck } from 'lucide-react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import { InterviewQuestion as QuestionType } from '../../data/mockInterviewQuestions';
@@ -18,60 +19,80 @@ export const InterviewQuestion: React.FC<InterviewQuestionProps> = ({
   className = '',
 }) => {
   return (
-    <Card variant="ai" className={`p-6 space-y-4 border-primary-500/30 bg-gradient-to-br from-[#12121B] to-[#0A0A0F] ${className}`}>
-      {/* Interviewer Persona Banner */}
-      <div className="flex items-center justify-between border-b border-[#1E1E28] pb-3">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary-600 to-violet-600 flex items-center justify-center font-bold text-xs text-white shadow-glow-primary">
-            AI
-          </div>
-          <div>
-            <h4 className="text-xs font-bold text-white">{interviewerName}</h4>
-            <span className="text-[10px] text-[#8E8EA0] font-mono">{interviewerRole}</span>
-          </div>
-        </div>
-
-        <Badge variant="primary" size="xs">
-          {question.category || question.type}
-        </Badge>
-      </div>
-
-      {/* Main Question Text */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-mono uppercase text-primary-400 font-bold">Interview Prompt:</span>
-        </div>
-        <h3 className="text-base md:text-lg font-bold text-white leading-snug tracking-tight">
-          "{question.question}"
-        </h3>
-      </div>
-
-      {/* Key Evaluation Rubric / Criteria */}
-      <div className="p-3.5 rounded-xl bg-[#08080C] border border-[#1A1A24] space-y-1.5">
-        <span className="text-[10px] uppercase font-mono text-[#636375] font-bold block">
-          What the interviewer expects to see:
-        </span>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-[#8E8EA0]">
-          {question.evaluationCriteria?.map((crit: string, idx: number) => (
-            <div key={idx} className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary-400 shrink-0" />
-              <span className="truncate">{crit}</span>
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
+      <Card
+        variant="default"
+        className={`p-6 sm:p-7 space-y-5 rounded-2xl bg-white/95 dark:bg-[#0B1528]/90 border-slate-200/90 dark:border-white/10 backdrop-blur-md shadow-sm dark:shadow-2xl transition-all ${className}`}
+      >
+        {/* Interviewer Persona Banner */}
+        <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-[#0070AD] to-[#00C2FF] flex items-center justify-center font-bold text-xs text-white shadow-md">
+                AI
+              </div>
+              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0B1528]" />
             </div>
-          )) || (
-            <>
+            <div>
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary-400 shrink-0" />
-                <span>Situation context and clear technical ownership</span>
+                <h4 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">{interviewerName}</h4>
+                <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-medium bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800/40">
+                  Verified Evaluator
+                </span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary-400 shrink-0" />
-                <span>Quantified engineering impact (latency, scale, cost)</span>
-              </div>
-            </>
-          )}
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">{interviewerRole}</span>
+            </div>
+          </div>
+
+          <Badge variant="primary" size="sm">
+            {question.category || question.type}
+          </Badge>
         </div>
-      </div>
-    </Card>
+
+        {/* Main Question Text */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
+            <span className="text-[11px] font-mono uppercase text-[#0070AD] dark:text-[#00C2FF] font-bold tracking-wider">
+              Interview Prompt:
+            </span>
+          </div>
+          <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug tracking-tight">
+            "{question.question}"
+          </h3>
+        </div>
+
+        {/* Key Evaluation Rubric / Criteria */}
+        <div className="p-4 rounded-xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-2.5">
+          <span className="text-[10px] uppercase font-mono text-slate-500 dark:text-slate-400 font-bold tracking-wider block">
+            What the interviewer evaluates in your response:
+          </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+            {question.evaluationCriteria?.map((crit: string, idx: number) => (
+              <div key={idx} className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0070AD] dark:bg-[#00C2FF] shrink-0" />
+                <span className="truncate">{crit}</span>
+              </div>
+            )) || (
+              <>
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0070AD] dark:bg-[#00C2FF] shrink-0" />
+                  <span>Situation context and clear technical ownership</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0070AD] dark:bg-[#00C2FF] shrink-0" />
+                  <span>Quantified engineering impact (latency, scale, cost)</span>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </Card>
+    </motion.div>
   );
 };
 

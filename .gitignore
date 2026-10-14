@@ -13,9 +13,10 @@ dist-ssr
 *.local
 .env
 backend/.env
-backend/*.db
-backend/*.sqlite3
+*.db
+*.sqlite3
 backend/uploads/
+pytest-out.txt
 __pycache__/
 *.py[cod]
 

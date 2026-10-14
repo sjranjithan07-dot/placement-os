@@ -6,17 +6,18 @@ import PublicLayout from '../layouts/PublicLayout';
 import AuthLayout from '../layouts/AuthLayout';
 import AppLayout from '../layouts/AppLayout';
 import AssessmentLayout from '../layouts/AssessmentLayout';
+import AdminLayout from '../layouts/AdminLayout';
 
 // Protection & Guards
 import ProtectedRoute from './ProtectedRoute';
 import GuestRoute from './GuestRoute';
+import AdminRoute from './AdminRoute';
 import AssessmentLockGuard from '../components/assessment/AssessmentLockGuard';
 
 const named = <T extends Record<string, React.ComponentType>>(load: () => Promise<T>, key: keyof T) => lazy(async () => ({ default: (await load())[key] }));
 
 const LandingPage = lazy(() => import('../pages/landing'));
 const FeaturesPage = named(() => import('../pages/public'), 'FeaturesPage');
-const PricingPage = named(() => import('../pages/public'), 'PricingPage');
 const FAQPage = named(() => import('../pages/public'), 'FAQPage');
 const ContactPage = named(() => import('../pages/public'), 'ContactPage');
 const LoginPage = named(() => import('../pages/auth'), 'LoginPage');
@@ -25,7 +26,7 @@ const ForgotPasswordPage = named(() => import('../pages/auth'), 'ForgotPasswordP
 const ResetPasswordPage = named(() => import('../pages/auth'), 'ResetPasswordPage');
 const GoogleCallbackPage = named(() => import('../pages/auth'), 'GoogleCallbackPage');
 const OnboardingPage = lazy(() => import('../pages/onboarding'));
-const DashboardPage = lazy(() => import('../pages/dashboard'));
+const DashboardPage = lazy(() => import('../pages/dashboard/index'));
 const JourneyPage = lazy(() => import('../pages/journey'));
 const ResumePage = lazy(() => import('../pages/resume'));
 const CompaniesPage = lazy(() => import('../pages/companies'));
@@ -57,6 +58,7 @@ const AssessmentHubPage = lazy(() => import('../pages/assessment'));
 const LiveAptitudeRoundPage = lazy(() => import('../pages/assessment/LiveAptitudeRoundPage'));
 const LiveInterviewRoundPage = lazy(() => import('../pages/assessment/LiveInterviewRoundPage'));
 const NotificationsPage = lazy(() => import('../pages/notifications'));
+const SuggestionBoxPage = lazy(() => import('../pages/suggestions'));
 const AdminPage = lazy(() => import('../pages/admin'));
 const DemoApp = lazy(() => import('../demo/App'));
 const PageLoader = () => <main className="min-h-screen bg-[#0A0A0F] grid place-items-center text-sm text-[#BDBDD0]" role="status">Loading PlacementOS…</main>;
@@ -70,9 +72,9 @@ export const AppRoutes: React.FC = () => {
       <Route path="/" element={<LandingPage />} />
 
       <Route element={<PublicLayout />}>
-        <Route path="/pricing" element={<PricingPage />} />
-        <Route path="/features" element={<FeaturesPage />} />
-        <Route path="/faq" element={<FAQPage />} />
+        <Route path="/pricing" element={<Navigate to="/" replace />} />
+        <Route path="/features" element={<Navigate to="/#features" replace />} />
+        <Route path="/faq" element={<Navigate to="/#faq" replace />} />
         <Route path="/contact" element={<ContactPage />} />
       </Route>
 
@@ -93,9 +95,7 @@ export const AppRoutes: React.FC = () => {
       {/* ==========================================
           3. ONBOARDING
       ========================================== */}
-      <Route element={<ProtectedRoute />}>
-        <Route path="/onboarding" element={<OnboardingPage />} />
-      </Route>
+      <Route path="/onboarding" element={<OnboardingPage />} />
 
       {/* ==========================================
           4. PROTECTED APPLICATION ROUTES (/app/*)
@@ -116,7 +116,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/app/company-round/:companyId/:roleId/:roundId" element={<LiveAptitudeRoundPage />} />
           <Route path="/app/company-interview/:companyId/:roleId/:roundId" element={<LiveInterviewRoundPage />} />
           <Route path="/app/notifications" element={<NotificationsPage />} />
-          <Route path="/app/admin" element={<AdminPage />} />
+          <Route path="/app/suggestions" element={<SuggestionBoxPage />} />
 
           {/* Assessment Gateways with Lock Logic */}
           <Route path="/app/aptitude" element={<AptitudeIntroPage />} />
@@ -185,7 +185,18 @@ export const AppRoutes: React.FC = () => {
       </Route>
 
       {/* ==========================================
-          5. LEGACY REDIRECTS & ALIASES
+          5. DEDICATED PLATFORM ADMIN PORTAL
+          Completely isolated layout & code for Admin
+      ========================================== */}
+      <Route element={<AdminRoute />}>
+        <Route element={<AdminLayout />}>
+          <Route path="/admin" element={<Navigate to="/app/admin" replace />} />
+          <Route path="/app/admin" element={<AdminPage />} />
+        </Route>
+      </Route>
+
+      {/* ==========================================
+          6. LEGACY REDIRECTS & ALIASES
       ========================================== */}
       <Route path="/dashboard" element={<Navigate to="/app/dashboard" replace />} />
       <Route path="/journey" element={<Navigate to="/app/journey" replace />} />

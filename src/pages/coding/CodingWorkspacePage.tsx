@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useUserStore } from '../../store/userStore';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Play,
@@ -92,35 +91,8 @@ const DEFAULT_PROBLEMS: Problem[] = [
   }
 ];
 
-function PlacementProRequired({ onUpgrade, onBack }: { onUpgrade: () => void; onBack: () => void }) {
-  return (
-    <div className="min-h-screen bg-[#050505] flex items-center justify-center p-6 font-sans">
-      <div className="max-w-md w-full bg-[#0E0E14] border border-[#222228] rounded-2xl p-8 text-center space-y-6 shadow-2xl shadow-primary-900/10">
-        <div className="w-16 h-16 bg-primary-900/20 border border-primary-500/30 rounded-2xl mx-auto flex items-center justify-center">
-          <span className="material-symbols-outlined text-3xl text-primary-400">lock</span>
-        </div>
-        <div>
-          <h2 className="text-2xl font-bold text-white mb-2">Placement Pro Required</h2>
-          <p className="text-sm text-[#8E8EA0] leading-relaxed">
-            The advanced Monaco Coding Sandbox with hidden edge cases, AST complexity analysis, and real-time proctoring is a Pro feature.
-          </p>
-        </div>
-        <div className="space-y-3 pt-2">
-          <Button variant="primary" className="w-full" onClick={onUpgrade}>
-            Upgrade to Placement Pro
-          </Button>
-          <Button variant="ghost" className="w-full text-[#8E8EA0]" onClick={onBack}>
-            Return to Assessment Hub
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export const CodingWorkspacePage: React.FC = () => {
   const navigate = useNavigate();
-  const profile = useUserStore((state) => state.profile);
 
   // Test Session State
   const [isTestStarted, setIsTestStarted] = useState<boolean>(false);
@@ -333,15 +305,6 @@ export const CodingWorkspacePage: React.FC = () => {
       setIsSubmitting(false);
     }
   };
-
-  if (profile.plan !== 'pro') {
-    return (
-      <PlacementProRequired
-        onUpgrade={() => navigate('/')}
-        onBack={() => navigate('/app/assessment')}
-      />
-    );
-  }
 
   return (
     <div
