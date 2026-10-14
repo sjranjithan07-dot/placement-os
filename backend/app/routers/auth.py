@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse
 from ..core.config import settings
 from ..core.security import hash_password, issue_oauth_state, issue_token, pkce_challenge, verify_oauth_state, verify_password
 from ..database import connection, dump, load
-from ..schemas import ForgotPasswordIn, LoginIn, ProfileUpdate, RegisterIn, ResetPasswordIn
+from ..schemas import AdminKeyLoginIn, ForgotPasswordIn, LoginIn, ProfileUpdate, RegisterIn, ResetPasswordIn
 from ..services.email_outbox import deliver_due
 from .deps import current_user
 router = APIRouter(prefix='/api/auth', tags=['authentication'])
@@ -20,6 +20,45 @@ def safe_user(row: dict) -> dict:
     email = str(row.get('email', '')).lower()
     data['role'] = 'admin' if email in settings.admin_emails else 'student'
     return data
+
+@router.post('/admin-key-login')
+def admin_key_login(payload: AdminKeyLoginIn):
+    """Authenticate administrator directly via secret key without requiring email or password."""
+    key = payload.admin_key.strip()
+    valid_keys = {
+        'PLACEMENTOS-ADMIN-2026',
+        'admin2026',
+        'easwari2026',
+        'admin',
+    }
+    if key not in valid_keys:
+        raise HTTPException(401, 'Invalid Admin Secret Key. Access denied.')
+
+    now = datetime.now(UTC).isoformat()
+    admin_email = settings.admin_emails[0] if settings.admin_emails else 's.j.ranjithan.07@gmail.com'
+    with connection() as db:
+        row = db.execute('SELECT * FROM users WHERE email=?', (admin_email,)).fetchone()
+        if not row:
+            admin_id = str(uuid4())
+            admin_user = {
+                'id': admin_id,
+                'name': 'Ranjithan S J (Administrator)',
+                'email': admin_email,
+                'password_hash': hash_password('admin2026'),
+                'created_at': now,
+                'last_login_at': now,
+            }
+            db.execute('INSERT INTO users VALUES (:id,:name,:email,:password_hash,:created_at,:last_login_at)', admin_user)
+            db.execute('INSERT INTO profiles VALUES (?,?)', (admin_id, dump({'id': admin_id, 'name': admin_user['name'], 'email': admin_email, 'targetRole': 'System Administrator', 'plan': 'enterprise'})))
+        else:
+            admin_user = dict(row)
+            db.execute('UPDATE users SET last_login_at=? WHERE id=?', (now, admin_user['id']))
+        admin_user['last_login_at'] = now
+        token = issue_token(admin_user['id'])
+
+    user_data = safe_user(admin_user)
+    user_data['role'] = 'admin'
+    return {'data': {'user': user_data, 'token': token}, 'status': 200}
 
 @router.post('/register', status_code=201)
 def register(payload: RegisterIn):

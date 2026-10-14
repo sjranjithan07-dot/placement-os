@@ -520,12 +520,12 @@ export const PlacementCopilot: React.FC = () => {
             onTouchCancel={handleTouchEnd}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
-            className={`group relative w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center select-none touch-none ${
+            className={`group relative w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center select-none touch-none ${
               isDragging
-                ? 'cursor-grabbing scale-110 rotate-6 drop-shadow-[0_20px_35px_rgba(0,194,255,0.7)]'
+                ? 'cursor-grabbing scale-110 rotate-6 drop-shadow-[0_16px_28px_rgba(0,194,255,0.7)]'
                 : isHovered
-                ? 'cursor-grab animate-robot-beat drop-shadow-[0_16px_30px_rgba(0,194,255,0.65)]'
-                : 'cursor-grab animate-robot-float drop-shadow-[0_12px_24px_rgba(0,194,255,0.45)] dark:drop-shadow-[0_12px_28px_rgba(0,194,255,0.65)]'
+                ? 'cursor-grab animate-robot-beat drop-shadow-[0_14px_24px_rgba(0,194,255,0.65)]'
+                : 'cursor-grab animate-robot-float drop-shadow-[0_10px_20px_rgba(0,194,255,0.4)] dark:drop-shadow-[0_10px_24px_rgba(0,194,255,0.6)]'
             }`}
             style={{
               transform: !isDragging
@@ -546,7 +546,7 @@ export const PlacementCopilot: React.FC = () => {
 
             {/* Breathing shadow / glow ring under robot feet */}
             <span
-              className={`absolute -bottom-1 left-1/2 -translate-x-1/2 w-16 h-2.5 rounded-full bg-[#00C2FF]/30 blur-sm pointer-events-none transition-all duration-300 ${
+              className={`absolute -bottom-1 left-1/2 -translate-x-1/2 w-11 h-2 rounded-full bg-[#00C2FF]/30 blur-sm pointer-events-none transition-all duration-300 ${
                 isDragging
                   ? 'opacity-20 scale-75'
                   : isHovered
@@ -556,13 +556,13 @@ export const PlacementCopilot: React.FC = () => {
             />
 
             {/* Online Pulse Indicator on antenna */}
-            <span className="absolute top-1.5 right-3.5 flex h-4 w-4 pointer-events-none">
+            <span className="absolute top-1 right-2 flex h-3.5 w-3.5 pointer-events-none">
               <span
                 className={`animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 ${
                   isHovered ? 'duration-500' : ''
                 }`}
               />
-              <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-white dark:border-slate-900 shadow-md" />
+              <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 border-2 border-white dark:border-slate-900 shadow-md" />
             </span>
           </div>
         )}
