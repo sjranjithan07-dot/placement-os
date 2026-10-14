@@ -807,7 +807,6 @@ export const InterviewResultPage: React.FC = () => {
         </div>
       </div>
     </div>
-    </div>
   );
 };
 
