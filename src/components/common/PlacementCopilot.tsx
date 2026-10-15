@@ -15,21 +15,11 @@ import {
   ArrowRight,
   RefreshCw,
   Video,
-  KeyRound,
-  ExternalLink,
   CheckCircle2,
   AlertCircle,
-  Check,
-  Zap,
-  Loader2,
 } from 'lucide-react';
 import {
   queryPlacementCopilot,
-  getCustomApiKey,
-  setCustomApiKey,
-  getApiKeyStatus,
-  testCustomApiKey,
-  getKeyProvider,
 } from '../../services/placementCopilotService';
 import { useBrowserSpeech } from '../../hooks/useBrowserSpeech';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
@@ -60,55 +50,6 @@ export const PlacementCopilot: React.FC = () => {
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
   const [inputMessage, setInputMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-
-  // AI Key configuration modal state
-  const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState(() => getCustomApiKey());
-  const [apiKeyStatus, setApiKeyStatus] = useState(() => getApiKeyStatus());
-  const [isTestingKey, setIsTestingKey] = useState(false);
-  const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
-  const [saveSuccess, setSaveSuccess] = useState(false);
-
-  const handleOpenKeyModal = () => {
-    setApiKeyInput(getCustomApiKey());
-    setApiKeyStatus(getApiKeyStatus());
-    setTestResult(null);
-    setSaveSuccess(false);
-    setIsKeyModalOpen(true);
-  };
-
-  const handleTestKey = async () => {
-    if (!apiKeyInput.trim()) {
-      setTestResult({ success: false, message: 'Please paste an API key first.' });
-      return;
-    }
-    setIsTestingKey(true);
-    setTestResult(null);
-    try {
-      const res = await testCustomApiKey(apiKeyInput.trim());
-      setTestResult(res);
-    } finally {
-      setIsTestingKey(false);
-    }
-  };
-
-  const handleSaveKey = () => {
-    setCustomApiKey(apiKeyInput.trim());
-    const updated = getApiKeyStatus();
-    setApiKeyStatus(updated);
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 2500);
-  };
-
-  const handleResetToDefault = () => {
-    setCustomApiKey('');
-    setApiKeyInput('');
-    const updated = getApiKeyStatus();
-    setApiKeyStatus(updated);
-    setTestResult(null);
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 2500);
-  };
 
   // Draggable mascot position & interaction state
   const [coords, setCoords] = useState<{ x: number; y: number } | null>(null);
@@ -606,24 +547,6 @@ export const PlacementCopilot: React.FC = () => {
 
             {/* Header Action Icons */}
             <div className="flex items-center gap-1">
-              {/* Bot API Key / Settings Button */}
-              <button
-                type="button"
-                onClick={handleOpenKeyModal}
-                className={`p-1.5 rounded-lg relative transition-colors cursor-pointer ${
-                  apiKeyStatus.hasCustomKey
-                    ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20'
-                    : 'text-slate-500 dark:text-[#94A3B8] hover:text-[#0070AD] dark:hover:text-[#00C2FF] hover:bg-slate-100 dark:hover:bg-[#070D18]'
-                }`}
-                title={apiKeyStatus.hasCustomKey ? `Custom ${apiKeyStatus.provider.toUpperCase()} Key Active` : 'Configure Bot API Key (Groq / Gemini / OpenAI)'}
-                aria-label="Configure Bot API Key"
-              >
-                <KeyRound className="w-4 h-4" />
-                {apiKeyStatus.hasCustomKey && (
-                  <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 border border-white dark:border-slate-900" />
-                )}
-              </button>
-
               {/* Video Demo Button */}
               <button
                 type="button"
@@ -892,168 +815,6 @@ export const PlacementCopilot: React.FC = () => {
         </div>
       )}
 
-      {/* ── 4. BOT API KEY & CLOUD ENGINE MODAL ── */}
-      {isKeyModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 overflow-hidden shadow-2xl relative">
-            {/* Modal Header */}
-            <div className="p-4 bg-slate-50 dark:bg-[#070D18] border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#0070AD]/10 dark:bg-[#00C2FF]/15 text-[#0070AD] dark:text-[#00C2FF] flex items-center justify-center">
-                  <KeyRound className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">AI Bot API Key & Engine</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-[#94A3B8]">Cloud High-Speed AI • Zero Local Ollama</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsKeyModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
-                aria-label="Close API Key Modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-5 space-y-4 text-xs">
-              {/* Current Status Banner */}
-              <div className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
-                apiKeyStatus.hasCustomKey
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
-                  : 'bg-blue-500/10 border-blue-500/30 text-blue-800 dark:text-blue-300'
-              }`}>
-                <div className="flex items-center gap-2">
-                  <Zap className="w-4 h-4 shrink-0 text-current" />
-                  <div>
-                    <p className="font-semibold text-xs">
-                      {apiKeyStatus.hasCustomKey
-                        ? `Custom ${apiKeyStatus.provider.toUpperCase()} Key Active`
-                        : 'System Cloud AI Active (Default)'}
-                    </p>
-                    <p className="text-[11px] opacity-80 font-mono mt-0.5">
-                      {apiKeyStatus.hasCustomKey ? apiKeyStatus.maskedKey : 'Groq Llama-3.1 + Gemini Cloud'}
-                    </p>
-                  </div>
-                </div>
-
-                {apiKeyStatus.hasCustomKey && (
-                  <button
-                    type="button"
-                    onClick={handleResetToDefault}
-                    className="px-2.5 py-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors cursor-pointer shrink-0"
-                    title="Remove custom key and use server default"
-                  >
-                    Reset
-                  </button>
-                )}
-              </div>
-
-              {/* Key Input Field */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="font-semibold text-slate-700 dark:text-slate-200">
-                    Your Personal API Key
-                  </label>
-                  {apiKeyInput.trim() && (
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">
-                      {getKeyProvider(apiKeyInput).toUpperCase()} Detected
-                    </span>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  value={apiKeyInput}
-                  onChange={(e) => {
-                    setApiKeyInput(e.target.value);
-                    setTestResult(null);
-                  }}
-                  placeholder="Paste gsk_... (Groq) or AIza... (Gemini) or sk-... (OpenAI)"
-                  className="w-full px-3 py-2.5 font-mono text-xs rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD] dark:focus:border-[#00C2FF] focus:ring-1 focus:ring-[#0070AD]/30"
-                />
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleTestKey}
-                  disabled={isTestingKey || !apiKeyInput.trim()}
-                  className="flex-1 py-2 px-3 rounded-xl border border-slate-300 dark:border-white/15 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 cursor-pointer"
-                >
-                  {isTestingKey ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5 text-amber-500" />}
-                  <span>Test Connection</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSaveKey}
-                  disabled={isTestingKey}
-                  className="flex-1 py-2 px-3 rounded-xl bg-[#0070AD] hover:bg-[#005a8c] dark:bg-[#00C2FF] dark:hover:bg-[#00a8dd] text-white dark:text-slate-950 font-semibold flex items-center justify-center gap-1.5 shadow-md transition-colors cursor-pointer"
-                >
-                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                  <span>Save Key</span>
-                </button>
-              </div>
-
-              {/* Test / Save Feedback */}
-              {saveSuccess && (
-                <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>Key saved! Copilot will now use your key for ultra-fast responses.</span>
-                </div>
-              )}
-
-              {testResult && (
-                <div className={`p-2.5 rounded-xl border flex items-center gap-2 ${
-                  testResult.success
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300'
-                }`}>
-                  {testResult.success ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                  )}
-                  <span>{testResult.message}</span>
-                </div>
-              )}
-
-              {/* Get Free Key Help Links */}
-              <div className="pt-2 border-t border-slate-200/80 dark:border-white/10 space-y-2">
-                <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  Where to get free API keys:
-                </p>
-                <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <a
-                    href="https://console.groq.com/keys"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 hover:border-emerald-500/50 flex items-center justify-between text-slate-700 dark:text-slate-300 group transition-colors"
-                  >
-                    <span>⚡ Groq Cloud (Free)</span>
-                    <ExternalLink className="w-3 h-3 opacity-60 group-hover:opacity-100" />
-                  </a>
-                  <a
-                    href="https://aistudio.google.com/apikey"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-2 rounded-lg bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 hover:border-blue-500/50 flex items-center justify-between text-slate-700 dark:text-slate-300 group transition-colors"
-                  >
-                    <span>✨ Google Gemini (Free)</span>
-                    <ExternalLink className="w-3 h-3 opacity-60 group-hover:opacity-100" />
-                  </a>
-                </div>
-                <p className="text-[10px] text-slate-500 dark:text-[#94A3B8] leading-tight pt-1">
-                  💡 No local Ollama required. Adding your personal key ensures you never hit shared quota limits.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
     </>
   );
