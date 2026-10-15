@@ -1,6 +1,3 @@
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
-
 export interface ReportExportOptions {
   elementId?: string;
   filename?: string;
@@ -14,7 +11,7 @@ export interface ReportExportOptions {
 
 /**
  * Exports the interview evaluation scorecard to a high-quality PDF document.
- * Uses html2canvas + jsPDF with a graceful print fallback.
+ * Uses html2canvas + jsPDF loaded dynamically on demand to minimize initial bundle size.
  */
 export async function exportInterviewReportToPDF(options: ReportExportOptions = {}): Promise<boolean> {
   const {
@@ -37,6 +34,12 @@ export async function exportInterviewReportToPDF(options: ReportExportOptions = 
   }
 
   try {
+    // Dynamically load heavy PDF generation dependencies on demand
+    const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
+      import('jspdf'),
+      import('html2canvas'),
+    ]);
+
     // Create an overlay indicator
     const toast = document.createElement('div');
     toast.id = 'pdf-generating-toast';

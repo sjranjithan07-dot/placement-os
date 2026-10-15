@@ -47,25 +47,104 @@ class PostgresConnection:
         self._connection.close()
 
 
+import os
+import queue
+import threading
+
+class PostgresConnectionPool:
+    def __init__(self, dsn: str, max_connections: int = 20, timeout: float = 3.0):
+        self.dsn = dsn
+        self.max_connections = max_connections
+        self.timeout = timeout
+        self._pool: queue.Queue = queue.Queue(maxsize=max_connections)
+        self._active_count = 0
+        self._lock = threading.Lock()
+
+    def get_connection(self):
+        try:
+            conn = self._pool.get_nowait()
+            conn.execute("SELECT 1")
+            return conn
+        except (queue.Empty, Exception):
+            pass
+
+        with self._lock:
+            if self._active_count < self.max_connections:
+                from psycopg import connect
+                from psycopg.rows import dict_row
+                raw_conn = connect(self.dsn, row_factory=dict_row, connect_timeout=self.timeout)
+                self._active_count += 1
+                return raw_conn
+
+        conn = self._pool.get(timeout=self.timeout)
+        conn.execute("SELECT 1")
+        return conn
+
+    def release_connection(self, conn, discard: bool = False):
+        if discard:
+            try:
+                conn.close()
+            except Exception:
+                pass
+            with self._lock:
+                self._active_count = max(0, self._active_count - 1)
+            return
+
+        try:
+            self._pool.put_nowait(conn)
+        except queue.Full:
+            try:
+                conn.close()
+            except Exception:
+                pass
+            with self._lock:
+                self._active_count = max(0, self._active_count - 1)
+
+
+_pg_pool: PostgresConnectionPool | None = None
+
+
 @contextmanager
 def connection():
+    global _pg_pool
     if settings.database_url and settings.database_url.startswith('postgresql://'):
+        if _pg_pool is None or _pg_pool.dsn != settings.database_url:
+            _pg_pool = PostgresConnectionPool(settings.database_url)
+        raw_conn = None
+        discard = False
         try:
-            from psycopg import connect
-            from psycopg.rows import dict_row
-
-            db = PostgresConnection(connect(settings.database_url, row_factory=dict_row, connect_timeout=2))
-        except Exception:
+            raw_conn = _pg_pool.get_connection()
+            db = PostgresConnection(raw_conn)
+        except Exception as exc:
+            allow_fallback = os.getenv('ALLOW_SQLITE_FALLBACK', 'false').lower() in ('true', '1')
+            if not allow_fallback:
+                raise RuntimeError(
+                    f"Production database connection failed: Unable to connect to PostgreSQL. "
+                    f"Silent fallback to SQLite is disabled to prevent student data fragmentation. Error: {exc}"
+                ) from exc
             db = sqlite3.connect(settings.database_path)
             db.row_factory = sqlite3.Row
+            raw_conn = None
+
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            discard = True
+            raise
+        finally:
+            if raw_conn is not None and _pg_pool is not None:
+                _pg_pool.release_connection(raw_conn, discard=discard)
+            elif raw_conn is None and hasattr(db, 'close'):
+                db.close()
     else:
         db = sqlite3.connect(settings.database_path)
         db.row_factory = sqlite3.Row
-    try:
-        yield db
-        db.commit()
-    finally:
-        db.close()
+        try:
+            yield db
+            db.commit()
+        finally:
+            db.close()
 
 def init_db() -> None:
     with connection() as db:

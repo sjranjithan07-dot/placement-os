@@ -366,6 +366,7 @@ def get_company_attempts_history(user_id: str, company_id: str, assessment_type:
         if assessment_type:
             best_query += " AND assessment_type = ?"
             params.append(assessment_type)
+        best_query += " ORDER BY updated_at DESC"
 
         best_row = db.execute(best_query, tuple(params)).fetchone()
         best_session_id = best_row["best_session_id"] if best_row else None

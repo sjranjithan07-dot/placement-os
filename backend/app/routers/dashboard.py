@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from .deps import current_user
 from ..database import connection, dump, load
 from ..services.company_intelligence import company as get_company
-from ..services.journey import current_journey
+from ..services.journey import current_journey, submit as submit_journey
 from ..data.companies import COMPANIES
 
 router = APIRouter(tags=['frontend dashboard'])
@@ -74,6 +74,123 @@ def assessment_summary(user: dict = Depends(current_user)):
             ],
         },
         'status': 200,
+    }
+
+
+class AssessmentSubmitGenericIn(BaseModel):
+    roundId: str | None = None
+    round_id: str | None = None
+    score: float
+    companyId: str | None = None
+    company_id: str | None = None
+    roleId: str | None = None
+    role_id: str | None = None
+    topicScores: dict[str, float] | None = None
+    topic_scores: dict[str, float] | None = None
+    timeSeconds: int | None = None
+    time_seconds: int | None = None
+
+
+@router.post('/api/assessments/submit', status_code=200)
+def submit_assessment_generic(payload: AssessmentSubmitGenericIn, user: dict = Depends(current_user)):
+    """Persists assessment round results, updates readiness score, and syncs attempt history."""
+    profile = _user_profile(user['id'])
+    default_company, default_role = _pick_company(profile)
+    company_id = payload.company_id or payload.companyId or default_company
+    role_id = payload.role_id or payload.roleId or default_role
+
+    raw_round = str(payload.round_id or payload.roundId or 'round-1').lower()
+    if 'aptitude' in raw_round or raw_round == '1':
+        round_id = 'round-1'
+    elif 'code' in raw_round or 'coding' in raw_round or raw_round == '2':
+        round_id = 'round-2'
+    elif 'interview' in raw_round or raw_round == '3':
+        round_id = 'round-3'
+    else:
+        round_id = raw_round
+
+    topics = payload.topic_scores or payload.topicScores or {}
+    duration = payload.time_seconds or payload.timeSeconds or 1800
+
+    submission_dict = {
+        'company_id': company_id,
+        'role_id': role_id,
+        'round_id': round_id,
+        'score': float(payload.score),
+        'topic_scores': topics,
+        'time_seconds': int(duration)
+    }
+
+    blueprint = get_company(company_id)
+    round_match = None
+    if blueprint:
+        round_match = next((item for item in blueprint.get('rounds', []) if item['id'] == round_id or item.get('canonical_id') == round_id or f"round-{item.get('order')}" == str(round_id)), None)
+    assessment_type = round_match.get('type', 'TECHNICAL_ASSESSMENT').upper() if round_match else 'DIAGNOSTIC_ASSESSMENT'
+
+    try:
+        res = submit_journey(user['id'], submission_dict)
+    except PermissionError:
+        from datetime import UTC, datetime
+        from uuid import uuid4
+        from ..services.attempt_history import record_assessment_attempt
+
+        record_assessment_attempt(
+            user_id=user['id'],
+            company_id=company_id,
+            job_role_id=role_id,
+            assessment_type=assessment_type,
+            assessment_title=f"{company_id.upper()} Assessment - {round_id}",
+            score=float(payload.score),
+            max_score=100.0,
+            duration_seconds=int(duration),
+            topic_breakdown=topics
+        )
+
+        with connection() as db:
+            cnt_row = db.execute(
+                'SELECT COUNT(*) FROM attempts WHERE user_id=? AND company_id=? AND role_id=? AND round_id=?',
+                (user['id'], company_id, role_id, round_id)
+            ).fetchone()
+            attempt_no = (cnt_row[0] if cnt_row else 0) + 1
+            rec = {
+                'id': str(uuid4()),
+                'user_id': user['id'],
+                'company_id': company_id,
+                'role_id': role_id,
+                'round_id': round_id,
+                'attempt_no': attempt_no,
+                'score': float(payload.score),
+                'outcome': 'RECORDED',
+                'breakdown': dump({'topic_scores': topics, 'time_seconds': duration}),
+                'created_at': datetime.now(UTC).isoformat()
+            }
+            db.execute(
+                'INSERT INTO attempts VALUES (:id,:user_id,:company_id,:role_id,:round_id,:attempt_no,:score,:outcome,:breakdown,:created_at)',
+                rec
+            )
+
+        res = {'attempt': {'score': payload.score, 'outcome': 'RECORDED'}, 'journey': current_journey(user['id'], company_id, role_id)}
+
+    with connection() as db:
+        all_attempts = db.execute(
+            'SELECT score FROM attempts WHERE user_id=? ORDER BY created_at DESC',
+            (user['id'],)
+        ).fetchall()
+
+    scores = [a['score'] for a in all_attempts]
+    new_readiness = round(sum(scores) / len(scores)) if scores else int(payload.score)
+
+    return {
+        'data': {
+            'success': True,
+            'newReadiness': new_readiness,
+            'score': payload.score,
+            'round_id': round_id,
+            'attempt': res.get('attempt'),
+            'journey': res.get('journey'),
+            'recovery_plan': res.get('recovery_plan')
+        },
+        'status': 200
     }
 
 

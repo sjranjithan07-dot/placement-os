@@ -58,14 +58,24 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animationFrameId: number;
+    let animationFrameId: number | null = null;
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
+
+    // Hardware & accessibility checks
+    const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isLowPower = typeof navigator !== 'undefined' && (
+      (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4) ||
+      (typeof window !== 'undefined' && window.innerWidth < 768)
+    );
 
     const handleResize = () => {
       if (!canvas) return;
       width = canvas.width = window.innerWidth;
       height = canvas.height = window.innerHeight;
+      if (prefersReducedMotion) {
+        drawStaticScene();
+      }
     };
 
     window.addEventListener('resize', handleResize);
@@ -89,7 +99,8 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
     const strokeBase = isDark ? 'rgba(0, 194, 255, ' : 'rgba(0, 112, 173, ';
 
     const particles: Particle[] = [];
-    const count = Math.min(particleCount, Math.floor((width * height) / 18000));
+    const baseCap = isLowPower ? 18 : particleCount;
+    const count = Math.min(baseCap, Math.floor((width * height) / (isLowPower ? 36000 : 18000)));
 
     for (let i = 0; i < count; i++) {
       const color = colors[Math.floor(Math.random() * colors.length)];
@@ -97,8 +108,8 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
       particles.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.45,
-        vy: (Math.random() - 0.5) * 0.45,
+        vx: (Math.random() - 0.5) * (isLowPower ? 0.25 : 0.45),
+        vy: (Math.random() - 0.5) * (isLowPower ? 0.25 : 0.45),
         radius: baseRadius,
         baseRadius,
         color,
@@ -106,6 +117,24 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
         pulseSpeed: Math.random() * 0.025 + 0.01,
         pulsePhase: Math.random() * Math.PI * 2,
       });
+    }
+
+    const drawStaticScene = () => {
+      ctx.clearRect(0, 0, width, height);
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.baseRadius, 0, Math.PI * 2);
+        ctx.fillStyle = `${p.color}${p.alpha * 0.75})`;
+        ctx.fill();
+      }
+    };
+
+    if (prefersReducedMotion) {
+      drawStaticScene();
+      return () => {
+        window.removeEventListener('resize', handleResize);
+      };
     }
 
     const handleMouseMove = (e: MouseEvent) => {
@@ -118,7 +147,7 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
       mouseRef.current.active = false;
     };
 
-    if (interactive) {
+    if (interactive && !isLowPower) {
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseleave', handleMouseLeave);
     }
@@ -146,7 +175,7 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
         else if (p.y > height) p.y = 0;
 
         // Mouse gentle repel
-        if (mouse.active) {
+        if (mouse.active && !isLowPower) {
           const dx = p.x - mouse.x;
           const dy = p.y - mouse.y;
           const dist = Math.sqrt(dx * dx + dy * dy);
@@ -167,24 +196,26 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
         ctx.arc(p.x, p.y, Math.max(0.6, p.radius), 0, Math.PI * 2);
         ctx.fillStyle = `${p.color}${currentAlpha})`;
         ctx.shadowColor = isDark ? `${p.color}0.8)` : `${p.color}0.35)`;
-        ctx.shadowBlur = isDark ? p.radius * 3.5 : p.radius * 2;
+        ctx.shadowBlur = isLowPower ? 0 : (isDark ? p.radius * 3.5 : p.radius * 2);
         ctx.fill();
 
-        // Connect nearby particles with subtle constellations
-        for (let j = i + 1; j < particles.length; j++) {
-          const p2 = particles[j];
-          const distSq = (p.x - p2.x) ** 2 + (p.y - p2.y) ** 2;
-          const maxDist = 115;
-          if (distSq < maxDist * maxDist) {
-            const dist = Math.sqrt(distSq);
-            const lineAlpha = (1 - dist / maxDist) * (isDark ? 0.18 : 0.22);
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p2.x, p2.y);
-            ctx.strokeStyle = `${strokeBase}${lineAlpha})`;
-            ctx.shadowBlur = 0;
-            ctx.lineWidth = isDark ? 0.8 : 0.9;
-            ctx.stroke();
+        // Connect nearby particles with subtle constellations (skipped on lower-powered devices to conserve CPU)
+        if (!isLowPower) {
+          for (let j = i + 1; j < particles.length; j++) {
+            const p2 = particles[j];
+            const distSq = (p.x - p2.x) ** 2 + (p.y - p2.y) ** 2;
+            const maxDist = 115;
+            if (distSq < maxDist * maxDist) {
+              const dist = Math.sqrt(distSq);
+              const lineAlpha = (1 - dist / maxDist) * (isDark ? 0.18 : 0.22);
+              ctx.beginPath();
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(p2.x, p2.y);
+              ctx.strokeStyle = `${strokeBase}${lineAlpha})`;
+              ctx.shadowBlur = 0;
+              ctx.lineWidth = isDark ? 0.8 : 0.9;
+              ctx.stroke();
+            }
           }
         }
       }
@@ -195,9 +226,11 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
     render();
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
       window.removeEventListener('resize', handleResize);
-      if (interactive) {
+      if (interactive && !isLowPower) {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseleave', handleMouseLeave);
       }

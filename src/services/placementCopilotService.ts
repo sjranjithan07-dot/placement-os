@@ -11,7 +11,8 @@ export interface CopilotResponse {
 
 export type ApiKeyProvider = 'groq' | 'gemini' | 'openai' | 'custom' | 'none';
 
-export const DEFAULT_BOT_API_KEY = 'AQ.Ab8RN6LlAf2MUVGaczmAVK1WClGd2ulJ86t4ZacdZ3Zrt8_cSw';
+// Live secrets are strictly prohibited in frontend source code. All requests route server-side.
+export const DEFAULT_BOT_API_KEY = '';
 
 export const getKeyProvider = (key: string): ApiKeyProvider => {
   const trimmed = key.trim();
@@ -23,8 +24,8 @@ export const getKeyProvider = (key: string): ApiKeyProvider => {
 };
 
 export const getCustomApiKey = (): string => {
-  if (typeof window === 'undefined') return DEFAULT_BOT_API_KEY;
-  return localStorage.getItem('placementos_custom_ai_key') || DEFAULT_BOT_API_KEY;
+  if (typeof window === 'undefined') return '';
+  return localStorage.getItem('placementos_custom_ai_key') || '';
 };
 
 export const setCustomApiKey = (key: string): void => {

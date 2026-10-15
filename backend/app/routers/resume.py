@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from uuid import uuid4
 from io import BytesIO
@@ -10,6 +11,13 @@ from ..services.ai_quota import reserve_ai_request
 from .deps import current_user
 
 router=APIRouter(prefix='/api/resumes',tags=['resume intelligence'])
+
+
+def _extract_pdf_text(content: bytes) -> str:
+    from pypdf import PdfReader
+    return '\n'.join(page.extract_text() or '' for page in PdfReader(BytesIO(content)).pages)
+
+
 @router.post('/upload',status_code=201)
 async def upload_resume(file:UploadFile=File(...),user:dict=Depends(current_user)):
     if file.content_type not in {'application/pdf','text/plain'}: raise HTTPException(415,'Only PDF or plain text resumes are accepted')
@@ -18,8 +26,7 @@ async def upload_resume(file:UploadFile=File(...),user:dict=Depends(current_user
     if file.content_type == 'text/plain': text=content.decode('utf-8',errors='ignore')
     else:
         try:
-            from pypdf import PdfReader
-            text='\n'.join(page.extract_text() or '' for page in PdfReader(BytesIO(content)).pages)
+            text = await asyncio.to_thread(_extract_pdf_text, content)
         except ImportError: raise HTTPException(503,'PDF extraction dependency is unavailable. Install backend requirements.')
         except Exception: raise HTTPException(422,'The uploaded PDF could not be read. Upload a non-encrypted PDF.')
     patch=extract_profile(text)

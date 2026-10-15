@@ -88,11 +88,26 @@ export const AppLayout: React.FC = () => {
   const isAdmin = isAdminUser(authUser);
 
   useEffect(() => {
-    void fetchNotifications();
-    const interval = setInterval(() => {
-      void fetchNotifications();
-    }, 15000);
-    return () => clearInterval(interval);
+    const pollIfVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void fetchNotifications();
+      }
+    };
+
+    pollIfVisible();
+    const interval = setInterval(pollIfVisible, 45000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchNotifications();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [fetchNotifications]);
 
   const latestUnreadAdminMessage = useMemo(() => {
