@@ -29,5 +29,10 @@ scratch/
 *.suo
 *.ntvs*
 *.njsproj
-*.sln
 *.sw?
+
+# Generated artifacts & temporary audit logs
+.codex*
+tsc*.txt
+lint*.txt
+*.pptx

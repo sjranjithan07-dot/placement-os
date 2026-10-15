@@ -95,7 +95,7 @@ export const AppLayout: React.FC = () => {
     };
 
     pollIfVisible();
-    const interval = setInterval(pollIfVisible, 45000);
+    const interval = setInterval(pollIfVisible, 60000);
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {

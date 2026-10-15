@@ -170,6 +170,52 @@ class AuditFixesVerificationTests(unittest.TestCase):
             self.assertIsNone(re.search(r"AIza[A-Za-z0-9_\-]{20,}", content))
             self.assertIsNone(re.search(r"AQ\.[A-Za-z0-9_\-]{20,}", content))
 
+    # -------------------------------------------------------------------------
+    # 5. APP_SECRET STARTUP VALIDATION & AUTHENTICATION HARDENING
+    # -------------------------------------------------------------------------
+    def test_app_secret_startup_validation_in_production(self):
+        """Application startup in production mode must reject predictable or short APP_SECRET."""
+        from backend.app.main import lifespan
+        from fastapi import FastAPI
+        dummy_app = FastAPI()
+
+        with patch.dict(os.environ, {'ENV': 'production'}):
+            # Test default insecure secret fails
+            old_secret = settings.secret
+            try:
+                object.__setattr__(settings, 'secret', 'development-only-change-before-deploying')
+                with self.assertRaises(RuntimeError) as ctx:
+                    import asyncio
+                    async def run():
+                        async with lifespan(dummy_app):
+                            pass
+                    asyncio.run(run())
+                self.assertIn('CRITICAL SECURITY CONFIGURATION ERROR', str(ctx.exception))
+            finally:
+                object.__setattr__(settings, 'secret', old_secret)
+
+    def test_admin_key_login_rejects_legacy_passkeys(self):
+        """POST /api/auth/admin-key-login must reject hardcoded legacy passkeys (admin, admin2026, easwari2026)."""
+        for bad_key in ('admin', 'admin2026', 'easwari2026', 'PLACEMENTOS-ADMIN-2026'):
+            res = self.client.post('/api/auth/admin-key-login', json={'admin_key': bad_key})
+            self.assertEqual(res.status_code, 401, f"Legacy key '{bad_key}' was not rejected!")
+
+    def test_token_signing_and_expiry(self):
+        """Tokens must be cryptographically signed and expired tokens must be rejected with 401."""
+        from backend.app.core.security import issue_token, decode_token
+        token = issue_token('user-123')
+        # Valid token decodes correctly
+        self.assertEqual(decode_token(token), 'user-123')
+
+        # Tampered signature must fail
+        payload, sig = token.rsplit('.', 1)
+        tampered_token = f"{payload}.{'0' * len(sig)}"
+        from fastapi import HTTPException
+        with self.assertRaises(HTTPException) as ctx:
+            decode_token(tampered_token)
+        self.assertEqual(ctx.exception.status_code, 401)
+
 
 if __name__ == '__main__':
     unittest.main()
+

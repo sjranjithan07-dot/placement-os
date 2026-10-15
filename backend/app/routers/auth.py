@@ -41,14 +41,13 @@ def onboarding_status(user: dict = Depends(current_user)):
 @router.post('/admin-key-login')
 def admin_key_login(payload: AdminKeyLoginIn):
     """Authenticate administrator directly via secret key without requiring email or password."""
+    import os
     key = payload.admin_key.strip()
-    valid_keys = {
-        'PLACEMENTOS-ADMIN-2026',
-        'admin2026',
-        'easwari2026',
-        'admin',
-    }
-    if key not in valid_keys:
+    # Require explicit server configuration for admin secret key access
+    configured_admin_key = os.getenv('ADMIN_SECRET_KEY') or (
+        settings.secret if settings.secret not in {'development-only-change-before-deploying', 'secret', 'admin', ''} else None
+    )
+    if not configured_admin_key or not secrets.compare_digest(key, configured_admin_key):
         raise HTTPException(401, 'Invalid Admin Secret Key. Access denied.')
 
     now = datetime.now(UTC).isoformat()
@@ -61,7 +60,7 @@ def admin_key_login(payload: AdminKeyLoginIn):
                 'id': admin_id,
                 'name': 'Ranjithan S J (Administrator)',
                 'email': admin_email,
-                'password_hash': hash_password('admin2026'),
+                'password_hash': hash_password(secrets.token_urlsafe(32)),
                 'created_at': now,
                 'last_login_at': now,
             }

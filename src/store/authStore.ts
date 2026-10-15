@@ -56,23 +56,6 @@ export const useAuthStore = create<AuthState>()(
 
       login: async (email?: string, password?: string) => {
         set({ isLoading: true });
-        // Demo mode: bypass backend for demo credentials
-        if (email === 'demo@placementos.ai' && password === 'demo123') {
-          const demoUser: AuthUser = {
-            id: 'demo-user-001',
-            name: 'Demo User',
-            email: 'demo@placementos.ai',
-            avatarUrl: '',
-            targetTier: 'Tier-1',
-            readinessScore: 0,
-            role: 'user',
-          };
-          localStorage.setItem('placement_os_token', 'demo-token-placeholder');
-          set({ isAuthenticated: true, isLoading: false, user: demoUser });
-          const userStore = (await import('./userStore')).useUserStore.getState();
-          userStore.syncFromAuth(demoUser);
-          return { success: true };
-        }
         try {
           const result = (await api.post<{ user: AuthUser; token: string }>('/api/auth/login', { email, password })).data;
           localStorage.setItem('placement_os_token', result.token);
@@ -81,24 +64,10 @@ export const useAuthStore = create<AuthState>()(
           userStore.syncFromAuth(result.user);
           await userStore.fetchProfileFromBackend();   // ← pull full profile from DB
           return { success: true };
-        } catch (error) {
-          // If backend is unreachable in local/offline mode, fallback to seamless candidate session
-          const rawName = email ? email.split('@')[0] : 'Ranjithan';
-          const fallbackName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
-          const fallbackUser: AuthUser = {
-            id: 'candidate-' + Date.now(),
-            name: fallbackName || 'Ranjithan',
-            email: email || 'candidate@placementos.ai',
-            avatarUrl: '',
-            targetTier: 'Tier-1',
-            readinessScore: 0,
-            role: (email?.toLowerCase() === 's.j.ranjithan.07@gmail.com' || email?.includes('admin')) ? 'admin' : 'candidate',
-          };
-          localStorage.setItem('placement_os_token', 'offline-token-active');
-          set({ isAuthenticated: true, isLoading: false, user: fallbackUser });
-          const userStore = (await import('./userStore')).useUserStore.getState();
-          userStore.syncFromAuth(fallbackUser);
-          return { success: true };
+        } catch (error: any) {
+          set({ isLoading: false });
+          const detail = error?.response?.data?.detail || error?.response?.data?.data?.error?.message || 'Invalid email or password.';
+          return { success: false, error: detail };
         }
       },
 
@@ -109,7 +78,6 @@ export const useAuthStore = create<AuthState>()(
 
       loginWithAdminKey: async (adminKey: string) => {
         set({ isLoading: true });
-        const validLocalKeys = ['placementos-admin-2026', 'admin2026', 'easwari2026', 'admin'];
         const trimmedKey = adminKey.trim();
 
         try {
@@ -121,25 +89,9 @@ export const useAuthStore = create<AuthState>()(
           await userStore.fetchProfileFromBackend();
           return { success: true };
         } catch (error: any) {
-          // Fallback if offline or local dev
-          if (validLocalKeys.includes(trimmedKey.toLowerCase())) {
-            const adminUser: AuthUser = {
-              id: 'admin-master-001',
-              name: 'Ranjithan S J (Administrator)',
-              email: 's.j.ranjithan.07@gmail.com',
-              role: 'admin',
-              targetTier: 'Tier-1',
-              readinessScore: 100,
-              onboarding_completed: true,
-            };
-            localStorage.setItem('placement_os_token', 'admin-key-verified-token');
-            set({ isAuthenticated: true, isLoading: false, user: adminUser });
-            const userStore = (await import('./userStore')).useUserStore.getState();
-            userStore.syncFromAuth(adminUser);
-            return { success: true };
-          }
           set({ isLoading: false });
-          return { success: false, error: error?.response?.data?.detail || 'Invalid Admin Secret Key. Access denied.' };
+          const detail = error?.response?.data?.detail || 'Invalid Admin Secret Key. Access denied.';
+          return { success: false, error: detail };
         }
       },
 

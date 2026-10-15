@@ -9,6 +9,21 @@ from .services.rate_limit import enforce_request_limit
 
 @asynccontextmanager
 async def lifespan(_:FastAPI):
+    import os
+    insecure_defaults = {
+        'development-only-change-before-deploying',
+        'default-dev-secret',
+        'secret',
+        'admin',
+        'changeme',
+        ''
+    }
+    env = os.getenv('ENV', os.getenv('NODE_ENV', 'development')).lower()
+    if env in ('production', 'prod'):
+        if not settings.secret or settings.secret in insecure_defaults or len(settings.secret) < 32:
+            raise RuntimeError(
+                "CRITICAL SECURITY CONFIGURATION ERROR: In production mode, APP_SECRET must be set to a cryptographically strong random secret (minimum 32 characters). Refusing to start with insecure or predictable default."
+            )
     init_db()
     try:
         from .services.company_intelligence import seed_company_intelligence_data
