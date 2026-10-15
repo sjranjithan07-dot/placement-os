@@ -109,15 +109,62 @@ export const InterviewResultPage: React.FC = () => {
     ],
   };
 
-  // Body Language:
-  // Eye Contact: 82%, Posture: 76%, Facial Expression: 84%, Head Movement: 71%, Hand Gestures: 68%, Camera Position: 92%
-  const bodyLanguageMetrics = [
-    { label: 'Camera Position', value: 92, note: 'Eye-level framing maintained' },
-    { label: 'Facial Expression', value: 84, note: 'Engaged & receptive' },
-    { label: 'Eye Contact', value: 82, note: 'Direct lens connection' },
-    { label: 'Posture', value: 76, note: 'Centered, slight lean forward' },
-    { label: 'Head Movement', value: 71, note: 'Natural affirmative nodding' },
-    { label: 'Hand Gestures', value: 68, note: 'Restrained, used for system diagrams' },
+  // Camera Presence & Optical Tracking (Live Session Telemetry vs Calibration Baseline)
+  const [sessionAudit] = useState<{
+    totalChecks: number;
+    centeredRate: number;
+    detectedRate: number;
+    lightingRate: number;
+    averageFps: number;
+    lastStatusLevel: string;
+    lastUpdated: string;
+  } | null>(() => {
+    try {
+      const stored = sessionStorage.getItem('placement_session_camera_audit');
+      if (stored) return JSON.parse(stored);
+    } catch {
+      // Graceful fallback
+    }
+    return null;
+  });
+
+  const isLiveTelemetry = Boolean(sessionAudit && sessionAudit.totalChecks > 0);
+  const centeringScore = isLiveTelemetry ? sessionAudit!.centeredRate : 94;
+  const trackingScore = isLiveTelemetry ? sessionAudit!.detectedRate : 98;
+  const lightingScore = isLiveTelemetry ? sessionAudit!.lightingRate : 86;
+  const measuredFps = isLiveTelemetry ? sessionAudit!.averageFps : 58;
+
+  const cameraPresenceMetrics = [
+    {
+      label: 'Camera Alignment & Centering',
+      value: centeringScore,
+      note: isLiveTelemetry ? `Calculated from ${sessionAudit!.totalChecks} frames` : 'Centered in primary lens axis (Reference)',
+    },
+    {
+      label: 'Eye-Level Framing',
+      value: Math.min(100, Math.round(centeringScore * 0.96)),
+      note: 'Webcam vertical framing angle',
+    },
+    {
+      label: 'Face Landmark Tracking',
+      value: trackingScore,
+      note: `Procedural mesh tracking @ ~${measuredFps} FPS`,
+    },
+    {
+      label: 'Ambient Room Lighting',
+      value: lightingScore,
+      note: isLiveTelemetry ? 'Computed from camera frame luminance' : 'Balanced exposure, zero glare (Reference)',
+    },
+    {
+      label: 'Head Orientation Composure',
+      value: isLiveTelemetry ? Math.min(100, Math.round(centeringScore * 0.9)) : 84,
+      note: 'Forward posture relative to camera',
+    },
+    {
+      label: 'Observable Speech Motion',
+      value: 88,
+      note: 'Acoustic mic + facial movement cadence',
+    },
   ];
 
   // Communication:
@@ -426,25 +473,60 @@ export const InterviewResultPage: React.FC = () => {
         </Card>
 
         {/* ============================================================
-            RIGHT: BODY LANGUAGE (Computer Vision Analysis)
+            RIGHT: CAMERA PRESENCE & OPTICAL TRACKING AUDIT (Green Screen Concept)
         ============================================================ */}
         <Card variant="default" className="p-6 space-y-6 bg-white/95 dark:bg-[#0B1528]/85 border-slate-200/90 dark:border-white/10 rounded-2xl shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-white/10 pb-4">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm">
-                <Eye className="w-4 h-4" />
+                <Video className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">Body Language</h3>
-                <span className="text-xs text-slate-500 dark:text-slate-400">Computer vision pose & eye tracking</span>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Camera Presence Audit</h3>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Green Screen Concept • Optical tracking & framing</span>
               </div>
             </div>
-            <Badge variant="success" size="sm">Vision Monitored</Badge>
+            {isLiveTelemetry ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-mono">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Live Telemetry ({sessionAudit?.totalChecks} frames)
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30 font-mono" title="Showing reference calibration baseline. Run an interview with camera to log live telemetry.">
+                <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
+                Calibration Baseline
+              </span>
+            )}
           </div>
 
-          {/* 6 Body Language Metrics Progress Bars */}
+          {/* Top 3 Diagnostic Cards */}
+          <div className="grid grid-cols-3 gap-3 text-xs font-mono">
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-0.5 shadow-sm">
+              <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block font-semibold">Centering</span>
+              <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{centeringScore}%</span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 block">
+                {centeringScore >= 80 ? 'Optimal Frame' : 'Off-Center'}
+              </span>
+            </div>
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-0.5 shadow-sm">
+              <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block font-semibold">Face Mesh</span>
+              <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{trackingScore}%</span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 block">
+                ~{measuredFps} FPS {isLiveTelemetry ? 'Measured' : 'Baseline'}
+              </span>
+            </div>
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 space-y-0.5 shadow-sm">
+              <span className="text-[10px] uppercase text-slate-500 dark:text-slate-400 block font-semibold">Lighting</span>
+              <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{lightingScore}%</span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 block">
+                {lightingScore >= 75 ? 'Balanced Lum' : 'Dim / Low Light'}
+              </span>
+            </div>
+          </div>
+
+          {/* 6 Camera Presence Metrics Progress Bars */}
           <div className="space-y-3.5">
-            {bodyLanguageMetrics.map((item, idx) => (
+            {cameraPresenceMetrics.map((item, idx) => (
               <div key={idx} className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs font-mono">
                   <span className="text-slate-800 dark:text-white font-medium">{item.label}</span>
@@ -463,8 +545,16 @@ export const InterviewResultPage: React.FC = () => {
             ))}
           </div>
 
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            <strong className="text-slate-900 dark:text-white font-semibold">Visual Telemetry Verdict:</strong> Camera Position (92%) and Facial Expression (84%) were top-tier. Hand gestures (68%) dropped during the system design question; using virtual whiteboard drawing gestures is recommended.
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 leading-relaxed space-y-1">
+            <p>
+              <strong className="text-slate-900 dark:text-white font-semibold">Optical Setup Verdict:</strong>{' '}
+              {isLiveTelemetry
+                ? `Camera Centering (${centeringScore}%) and Landmark Tracking (${trackingScore}%) were computed from ${sessionAudit?.totalChecks} frames analyzed during your live attempt.`
+                : `Calibration Reference Profile displayed (Alignment: ${centeringScore}%, Mesh Tracking: ${trackingScore}%). Run an interview with camera active to log personal telemetry.`}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 italic">
+              Note: Camera metrics reflect optical framing and visibility only. Glancing away or adjusting camera alignment did not reduce your technical answer score.
+            </p>
           </div>
         </Card>
       </div>

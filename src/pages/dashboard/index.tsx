@@ -31,6 +31,7 @@ import api from '../../services/api';
 import GlowCard from '../../components/animation/GlowCard';
 import FloatingBob from '../../components/animation/FloatingBob';
 import AnimatedScore from '../../components/animation/AnimatedScore';
+import CompanyAttemptHistory from './components/CompanyAttemptHistory';
 
 interface AssessmentSummary {
   overallReadiness: number;
@@ -66,7 +67,12 @@ export const DashboardPage: React.FC = () => {
 
   const displayName = user?.name || profile.name || 'Candidate';
   const role = targetRole || profile.targetRole || 'Software Development Engineer';
-  const companies = profile.targetCompanies?.length ? profile.targetCompanies : ['Google', 'Amazon', 'Microsoft'];
+  const storeTargetCompanies = useUserStore((s) => s.targetCompanies);
+  const companies = profile.targetCompanies?.length
+    ? profile.targetCompanies
+    : storeTargetCompanies?.length
+    ? storeTargetCompanies
+    : ['Capgemini', 'TCS', 'Infosys'];
 
   // Base scores
   const rawReadiness = summary?.overallReadiness ?? profile.scores?.readiness ?? 0;
@@ -503,6 +509,11 @@ export const DashboardPage: React.FC = () => {
             );
           })}
         </div>
+      </motion.div>
+
+      {/* ── COMPANY-WISE ATTEMPT HISTORY & BEST SCORE TRACKING ── */}
+      <motion.div variants={itemVariants}>
+        <CompanyAttemptHistory />
       </motion.div>
 
       {/* ── FOCUS AREAS & RECENT ACTIVITY ── */}

@@ -14,12 +14,29 @@ from ..schemas import AdminKeyLoginIn, ForgotPasswordIn, LoginIn, ProfileUpdate,
 from ..services.email_outbox import deliver_due
 from .deps import current_user
 router = APIRouter(prefix='/api/auth', tags=['authentication'])
+onboarding_router = APIRouter(prefix='/api/onboarding', tags=['onboarding'])
 
-def safe_user(row: dict) -> dict:
+def safe_user(row: dict, profile_payload: dict | None = None) -> dict:
     data = {key: row[key] for key in ('id','name','email','created_at','last_login_at') if key in row}
     email = str(row.get('email', '')).lower()
     data['role'] = 'admin' if email in settings.admin_emails else 'student'
+    if data['role'] == 'admin':
+        data['onboarding_completed'] = True
+    elif profile_payload is not None:
+        data['onboarding_completed'] = bool(profile_payload.get('onboarding_completed', False))
+    else:
+        data['onboarding_completed'] = False
     return data
+
+@router.get('/onboarding/status')
+@onboarding_router.get('/status')
+def onboarding_status(user: dict = Depends(current_user)):
+    with connection() as db:
+        prow = db.execute('SELECT payload FROM profiles WHERE user_id=?', (user['id'],)).fetchone()
+        pdata = load(prow['payload']) if prow else {}
+    is_admin = user.get('role') == 'admin' or str(user.get('email', '')).lower() in settings.admin_emails
+    completed = True if is_admin else bool(pdata.get('onboarding_completed', False))
+    return {'data': {'onboardingCompleted': completed, 'onboarding_completed': completed, 'profile': pdata}, 'status': 200}
 
 @router.post('/admin-key-login')
 def admin_key_login(payload: AdminKeyLoginIn):
@@ -49,7 +66,7 @@ def admin_key_login(payload: AdminKeyLoginIn):
                 'last_login_at': now,
             }
             db.execute('INSERT INTO users VALUES (:id,:name,:email,:password_hash,:created_at,:last_login_at)', admin_user)
-            db.execute('INSERT INTO profiles VALUES (?,?)', (admin_id, dump({'id': admin_id, 'name': admin_user['name'], 'email': admin_email, 'targetRole': 'System Administrator', 'plan': 'enterprise'})))
+            db.execute('INSERT INTO profiles VALUES (?,?)', (admin_id, dump({'id': admin_id, 'name': admin_user['name'], 'email': admin_email, 'targetRole': 'System Administrator', 'plan': 'enterprise', 'onboarding_completed': True})))
         else:
             admin_user = dict(row)
             db.execute('UPDATE users SET last_login_at=? WHERE id=?', (now, admin_user['id']))
@@ -58,6 +75,7 @@ def admin_key_login(payload: AdminKeyLoginIn):
 
     user_data = safe_user(admin_user)
     user_data['role'] = 'admin'
+    user_data['onboarding_completed'] = True
     return {'data': {'user': user_data, 'token': token}, 'status': 200}
 
 @router.post('/register', status_code=201)
@@ -76,9 +94,38 @@ def register(payload: RegisterIn):
         }
         db.execute('INSERT INTO users VALUES (:id,:name,:email,:password_hash,:created_at,:last_login_at)', user)
         db.execute('INSERT INTO user_logins VALUES (?,?,?,?)', (str(uuid4()), user['id'], user['email'], now))
-        profile = {'id':user['id'],'name':user['name'],'email':user['email'],'targetRole':'Software Engineer','targetCompanies':[],'scores':{},'skills':[],'projects':[],'internships':[],'plan':'pro'}
+        profile = {
+            'id': user['id'],
+            'name': user['name'],
+            'email': user['email'],
+            'phone': '',
+            'college': '',
+            'department': '',
+            'studyYear': '',
+            'careerGoal': '',
+            'targetRole': '',
+            'targetCompany': '',
+            'targetCompanies': [],
+            'preferredLanguage': '',
+            'skills': [],
+            'experienceLevel': '',
+            'projectName': '',
+            'projectDesc': '',
+            'projectTech': '',
+            'githubRepo': '',
+            'resumeFile': '',
+            'interviewType': '',
+            'difficultyLevel': '',
+            'dailyPrepTime': '',
+            'mainGoal': '',
+            'scores': {},
+            'projects': [],
+            'internships': [],
+            'plan': 'pro',
+            'onboarding_completed': False,
+        }
         db.execute('INSERT INTO profiles VALUES (?,?)',(user['id'],dump(profile)))
-    return {'data':{'user':safe_user(user),'token':issue_token(user['id'])},'status':201}
+    return {'data':{'user':safe_user(user, profile),'token':issue_token(user['id'])},'status':201}
 
 @router.post('/login')
 def login(payload: LoginIn):
@@ -91,7 +138,9 @@ def login(payload: LoginIn):
         db.execute('UPDATE users SET last_login_at=? WHERE id=?', (now, user['id']))
         db.execute('INSERT INTO user_logins VALUES (?,?,?,?)', (str(uuid4()), user['id'], user['email'], now))
         user['last_login_at'] = now
-    return {'data':{'user':safe_user(user),'token':issue_token(user['id'])},'status':200}
+        prow = db.execute('SELECT payload FROM profiles WHERE user_id=?', (user['id'],)).fetchone()
+        profile_data = load(prow['payload']) if prow else {'onboarding_completed': False}
+    return {'data':{'user':safe_user(user, profile_data),'token':issue_token(user['id'])},'status':200}
 
 @router.post('/forgot-password', status_code=202)
 def forgot_password(payload: ForgotPasswordIn):
@@ -261,7 +310,14 @@ def google_callback(request: FastAPIRequest, code: str | None = None, state: str
     return response
 
 @router.get('/me')
-def me(user: dict = Depends(current_user)): return {'data':user,'status':200}
+def me(user: dict = Depends(current_user)):
+    with connection() as db:
+        prow = db.execute('SELECT payload FROM profiles WHERE user_id=?', (user['id'],)).fetchone()
+        pdata = load(prow['payload']) if prow else {}
+    user_out = dict(user)
+    is_admin = user_out.get('role') == 'admin' or str(user_out.get('email', '')).lower() in settings.admin_emails
+    user_out['onboarding_completed'] = True if is_admin else bool(pdata.get('onboarding_completed', False))
+    return {'data': user_out, 'status': 200}
 
 @router.delete('/me', status_code=204)
 def delete_my_account(user: dict = Depends(current_user)):
@@ -275,12 +331,58 @@ def delete_my_account(user: dict = Depends(current_user)):
 profile_router = APIRouter(prefix='/api/profile', tags=['candidate profile'])
 @profile_router.get('')
 def profile(user: dict = Depends(current_user)):
-    with connection() as db: row = db.execute('SELECT payload FROM profiles WHERE user_id=?',(user['id'],)).fetchone()
-    return {'data':load(row['payload']),'status':200}
+    with connection() as db:
+        row = db.execute('SELECT payload FROM profiles WHERE user_id=?',(user['id'],)).fetchone()
+        if not row:
+            initial = {
+                'id': user['id'],
+                'name': user['name'],
+                'email': user['email'],
+                'targetRole': '',
+                'targetCompanies': [],
+                'scores': {},
+                'skills': [],
+                'projects': [],
+                'internships': [],
+                'plan': 'pro',
+                'onboarding_completed': False,
+            }
+            db.execute('INSERT INTO profiles VALUES (?,?)', (user['id'], dump(initial)))
+            return {'data': initial, 'status': 200}
+    return {'data': load(row['payload']), 'status': 200}
+
 @profile_router.put('')
 @profile_router.patch('')
 def update_profile(payload: ProfileUpdate, user: dict = Depends(current_user)):
     with connection() as db:
-        current = load(db.execute('SELECT payload FROM profiles WHERE user_id=?',(user['id'],)).fetchone()['payload']); current.update({key:value for key,value in payload.model_dump().items() if value is not None}); current['id']=user['id']; current['email']=user['email']; db.execute('UPDATE profiles SET payload=? WHERE user_id=?',(dump(current),user['id']))
-        if payload.name: db.execute('UPDATE users SET name=? WHERE id=?',(payload.name.strip(),user['id']))
-    return {'data':current,'status':200}
+        row = db.execute('SELECT payload FROM profiles WHERE user_id=?',(user['id'],)).fetchone()
+        if not row:
+            current = {
+                'id': user['id'],
+                'name': user['name'],
+                'email': user['email'],
+                'targetRole': '',
+                'targetCompanies': [],
+                'scores': {},
+                'skills': [],
+                'projects': [],
+                'internships': [],
+                'plan': 'pro',
+                'onboarding_completed': False,
+            }
+            db.execute('INSERT INTO profiles VALUES (?,?)', (user['id'], dump(current)))
+        else:
+            current = load(row['payload'])
+
+        updates = {key: value for key, value in payload.model_dump().items() if value is not None}
+        if 'onboardingCompleted' in updates and 'onboarding_completed' not in updates:
+            updates['onboarding_completed'] = updates['onboardingCompleted']
+        elif 'onboarding_completed' in updates and 'onboardingCompleted' not in updates:
+            updates['onboardingCompleted'] = updates['onboarding_completed']
+        current.update(updates)
+        current['id'] = user['id']
+        current['email'] = user['email']
+        db.execute('UPDATE profiles SET payload=? WHERE user_id=?', (dump(current), user['id']))
+        if payload.name:
+            db.execute('UPDATE users SET name=? WHERE id=?', (payload.name.strip(), user['id']))
+    return {'data': current, 'status': 200}

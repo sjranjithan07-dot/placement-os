@@ -52,6 +52,18 @@ const MOCK_INTERVIEW_QUESTIONS: Record<string, string[]> = {
     "Can you share an example of a time when you had to make a high-stakes engineering decision with incomplete data (Bias for Action)? What was the outcome?",
     "How do you approach writing clean, maintainable, and extensible code while delivering results under strict sprint deadlines?"
   ],
+  tcs: [
+    "Welcome to your TCS NQT Technical Interview. Walk me through the architecture of your academic final-year project. Which database and programming language did you choose, and what were the key trade-offs?",
+    "In relational database management systems (DBMS), how do ACID properties guarantee transactional reliability, and how does normalizing up to 3NF eliminate update anomalies?",
+    "TCS delivers digital services to global clients across diverse time zones. How adaptable are you with rotational shifts and pan-India project relocation?",
+    "Explain the core distinction between Abstract Classes and Interfaces in Java or C++, and give an example of when you would choose one over the other."
+  ],
+  zoho: [
+    "Welcome to your Zoho Technical Architecture Interview. In your L2 application, how did you architect state management and data storage without relying on third-party frameworks or collection libraries?",
+    "Explain how pointer arithmetic and dynamic memory allocation work in C with malloc and free. What proactive debugging practices do you use to detect memory leaks and segmentation faults?",
+    "Zoho develops enterprise SaaS platforms entirely in-house from first principles. How do you approach designing a feature when there is no ready-made open-source library to plug in?",
+    "If multiple users access your console reservation application simultaneously, how would you design concurrency control to prevent double-booking race conditions?"
+  ],
   default: [
     "Welcome to your AI Technical & Behavioral Interview. Could you introduce yourself by summarizing your most impactful software project, the core tech stack chosen, and the quantifiable outcome?",
     "What was the most challenging technical roadblock you ran into during this project, and how did you systematically debug and resolve it?",

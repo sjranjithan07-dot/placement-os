@@ -27,13 +27,56 @@ export interface UserStoreState {
   saveProfileToBackend: (updates: Partial<UserProfile>) => Promise<void>;
 }
 
+export const createBlankProfile = (): UserProfile => ({
+  id: '',
+  name: '',
+  email: '',
+  avatarUrl: '',
+  plan: 'free',
+  college: '',
+  degree: '',
+  branch: '',
+  graduationYear: '2026',
+  cgpa: '',
+  targetRole: '',
+  targetTier: 'Tier-1',
+  targetCompanies: [],
+  scores: {
+    readiness: 0,
+    codingScore: 0,
+    systemDesignScore: 0,
+    interviewScore: 0,
+    aptitudeScore: 0,
+    softSkillsScore: 0,
+  },
+  skills: {
+    technical: [],
+    coreCS: [],
+    tools: [],
+    coreLanguages: [],
+    dsa: [],
+    csFundamentals: [],
+    frameworks: [],
+    cloudDevOps: [],
+    softSkills: [],
+  },
+  experience: [],
+  projects: [],
+  education: [],
+  achievements: [],
+  streakDays: 0,
+  lastActive: new Date().toISOString(),
+  readiness: 0,
+  onboarding_completed: false,
+});
+
 export const useUserStore = create<UserStoreState>()(
   persist(
     (set, get) => ({
-      profile: MOCK_USER,
-      targetRole: MOCK_USER.targetRole,
-      targetCompanies: MOCK_USER.targetCompanies,
-      skills: MOCK_USER.skills,
+      profile: createBlankProfile(),
+      targetRole: '',
+      targetCompanies: [],
+      skills: createBlankProfile().skills,
       isProfileLoaded: false,
 
       updateProfile: (updates) => {
@@ -114,26 +157,31 @@ export const useUserStore = create<UserStoreState>()(
       },
 
       resetProfile: () => {
-        const blank = { ...MOCK_USER };
+        const blank = createBlankProfile();
         set({
           profile: blank,
-          targetRole: blank.targetRole,
-          targetCompanies: blank.targetCompanies,
+          targetRole: '',
+          targetCompanies: [],
           skills: blank.skills,
+          isProfileLoaded: false,
         });
-        // Wipe persisted key so the old user's data is gone completely
         localStorage.removeItem('career_os_user');
       },
 
       syncFromAuth: (authUser) => {
-        set((state) => ({
-          profile: {
-            ...state.profile,
-            id: authUser.id,
-            name: authUser.name,
-            email: authUser.email,
-          },
-        }));
+        set((state) => {
+          // If switching to a different user, start with fresh profile for this user
+          const isDifferentUser = state.profile.id && state.profile.id !== authUser.id;
+          const base = isDifferentUser ? createBlankProfile() : state.profile;
+          return {
+            profile: {
+              ...base,
+              id: authUser.id,
+              name: authUser.name,
+              email: authUser.email,
+            },
+          };
+        });
       },
 
       fetchProfileFromBackend: async () => {
@@ -145,7 +193,7 @@ export const useUserStore = create<UserStoreState>()(
             profile: {
               ...state.profile,
               ...remote,
-              // keep local scores until backend provides them
+              onboarding_completed: Boolean((remote as any)?.onboarding_completed),
               scores: (remote as any).scores ?? state.profile.scores,
             },
             targetRole: (remote as any).targetRole || state.targetRole,
@@ -154,7 +202,6 @@ export const useUserStore = create<UserStoreState>()(
               : state.targetCompanies,
           }));
         } catch {
-          // silently fall back to local store — user not logged in or network issue
           set({ isProfileLoaded: true });
         }
       },

@@ -66,7 +66,7 @@ def assessment_summary(user: dict = Depends(current_user)):
                     'roundNumber': item['order'],
                     'status': item['status'].lower(),
                     'score': item['latest_attempt']['score'] if item['latest_attempt'] else 0,
-                    'cutoff': item['thresholds']['pass'],
+                    'cutoff': item.get('thresholds', {}).get('pass', 70) if isinstance(item.get('thresholds'), dict) else 70,
                     'lastAttemptDate': item['latest_attempt']['created_at'] if item['latest_attempt'] else 'Not attempted',
                     'primaryGapIdentified': item['topics'][0] if item.get('topics') else '',
                 }

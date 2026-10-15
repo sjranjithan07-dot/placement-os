@@ -44,7 +44,7 @@ def current_journey(user_id: str, company_id: str, role_id: str) -> dict:
 def submit(user_id: str, payload: dict) -> dict:
     blueprint = company(payload['company_id'])
     if not blueprint: raise ValueError('Unknown company')
-    round_ = next((item for item in blueprint['rounds'] if item['id'] == payload['round_id']), None)
+    round_ = next((item for item in blueprint['rounds'] if item['id'] == payload['round_id'] or item.get('canonical_id') == payload['round_id'] or f"round-{item.get('order')}" == str(payload['round_id'])), None)
     if not round_: raise ValueError('Unknown round')
     journey = current_journey(user_id, payload['company_id'], payload['role_id'])
     current = next(item for item in journey['rounds'] if item['id'] == round_['id'])
@@ -52,13 +52,42 @@ def submit(user_id: str, payload: dict) -> dict:
     if current['status'] == 'LOCKED': raise PermissionError('This round is locked until the previous required round is passed.')
     if current['status'] in ('FAIL', 'PARTIAL'):
         plan = _latest_plan(user_id, payload['company_id'], round_['id'])
-        if plan and (not all(day.get('completed') for day in plan['days']) or datetime.now(UTC).date().isoformat() < plan['retake_due']):
-            raise PermissionError(f"Complete the 7-day recovery plan. Your retake is available on {plan['retake_due']}.")
+        if plan and not plan.get('early_retake_unlocked'):
+            completed_days = sum(1 for day in plan.get('days', []) if day.get('completed'))
+            # Allow retake if all days completed, OR at least 3 days completed, OR retake_due date reached
+            if not all(day.get('completed') for day in plan['days']) and completed_days < 3 and datetime.now(UTC).date().isoformat() < plan['retake_due']:
+                raise PermissionError(f"Complete at least 3 roadmap practice days or request a fast-track retake. Scheduled retake: {plan['retake_due']}.")
     outcome = classify(payload['score'], round_['thresholds'])
     with connection() as db:
         attempt_no = db.execute('SELECT COUNT(*) FROM attempts WHERE user_id=? AND company_id=? AND role_id=? AND round_id=?', (user_id,payload['company_id'],payload['role_id'],payload['round_id'])).fetchone()[0] + 1
         record = {'id':str(uuid4()), 'user_id':user_id, 'company_id':payload['company_id'], 'role_id':payload['role_id'], 'round_id':payload['round_id'], 'attempt_no':attempt_no, 'score':payload['score'], 'outcome':outcome, 'breakdown':dump({'topic_scores':payload.get('topic_scores',{}), 'time_seconds':payload.get('time_seconds',0), 'performance_band':performance_band(payload['score'])}), 'created_at':datetime.now(UTC).isoformat()}
         db.execute('INSERT INTO attempts VALUES (:id,:user_id,:company_id,:role_id,:round_id,:attempt_no,:score,:outcome,:breakdown,:created_at)', record)
+    
+    # Synchronize with Attempt History & Best-Score Engine
+    try:
+        from .attempt_history import record_assessment_attempt
+        t_scores = payload.get('topic_scores') or {}
+        sorted_topics = sorted(t_scores.keys(), key=lambda k: t_scores[k]) if t_scores else []
+        weak_t = sorted_topics[:2] if sorted_topics else []
+        strong_t = sorted_topics[-2:] if len(sorted_topics) >= 2 else sorted_topics
+
+        record_assessment_attempt(
+            user_id=user_id,
+            company_id=payload['company_id'],
+            job_role_id=payload.get('role_id', 'default_role'),
+            assessment_type=round_.get('type', 'TECHNICAL_ASSESSMENT').upper(),
+            assessment_title=f"{blueprint['name']} - {round_['name']}",
+            score=float(payload['score']),
+            max_score=100.0,
+            duration_seconds=int(payload.get('time_seconds', 1800)),
+            topic_breakdown=t_scores,
+            weak_topics=weak_t,
+            strengths=strong_t,
+            ai_feedback=f"Outcome: {outcome}. Performance rating: {performance_band(payload['score'])}."
+        )
+    except Exception:
+        pass
+
     recovery = create_recovery_plan(user_id, payload, round_) if outcome in ('FAIL','PARTIAL') else None
     if outcome in ('PASS', 'EXCELLENT'):
         queue_email(user_id, 'ROUND_PASSED', f"{blueprint['name']}: {round_['name']} cleared", f"You cleared {round_['name']} with {payload['score']}/100. Your next required round is now available in PlacementOS.", datetime.now(UTC).isoformat())
@@ -115,3 +144,15 @@ def readiness(user_id: str, company_id: str, role_id: str) -> dict:
     components = [{'round':r['name'], 'weight':round(100/len(blueprint['rounds'])), 'score':float(latest[r['id']]['score']) if r['id'] in latest else 0, 'status':latest[r['id']]['outcome'] if r['id'] in latest else 'NOT_ATTEMPTED'} for r in blueprint['rounds']]
     score = round(sum(item['score'] * item['weight'] for item in components) / 100)
     return {'company_id':company_id,'role_id':role_id,'preparation_readiness':score,'components':components,'explanation':'Preparation readiness summarizes completed company-specific practice. It is not a probability of selection.'}
+
+def request_early_retake(user_id: str, plan_id: str) -> dict:
+    with connection() as db:
+        row = db.execute('SELECT payload FROM plans WHERE id=? AND user_id=?', (plan_id, user_id)).fetchone()
+        if not row:
+            raise ValueError('Recovery plan not found')
+        plan = load(row['payload'])
+        plan['early_retake_unlocked'] = True
+        plan['early_retake_unlocked_at'] = datetime.now(UTC).isoformat()
+        db.execute('UPDATE plans SET payload=? WHERE id=? AND user_id=?', (dump(plan), plan_id, user_id))
+    return plan
+

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   ArrowRight,
   ChevronDown,
@@ -103,6 +104,41 @@ export default function LandingPage() {
   const [activeSuiteTab, setActiveSuiteTab] = useState<'interview' | 'codelab' | 'radar'>('interview');
   const [selectedModalCompanyId, setSelectedModalCompanyId] = useState<string>('tcs');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [activeSection, setActiveSection] = useState<string>('');
+
+  useEffect(() => {
+    const sectionIds = ['features', 'product-tour', 'roadmap', 'codelab', 'companies', 'audit', 'faq'];
+    const handleScroll = () => {
+      const scrollY = window.scrollY;
+      setIsScrolled(scrollY > 20);
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      if (docHeight > 0) {
+        setScrollProgress(Math.min(100, Math.max(0, (scrollY / docHeight) * 100)));
+      }
+
+      // Dynamic active section detection while scrolling down
+      const scrollPosition = scrollY + 160;
+      let current = '';
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (el) {
+          const top = el.offsetTop;
+          const height = el.offsetHeight;
+          if (scrollPosition >= top && scrollPosition < top + height) {
+            current = id;
+            break;
+          }
+        }
+      }
+      setActiveSection(current);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   // Interactive Drive-Day Placement Readiness Self-Audit State
   const AUDIT_PILLARS = [
@@ -209,6 +245,36 @@ export default function LandingPage() {
   const currentModalCompany =
     MODAL_COMPANY_TRACKS.find((c) => c.id === selectedModalCompanyId) || MODAL_COMPANY_TRACKS[0];
 
+  const pillarContainerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.22, // One by one sequential cascade
+        delayChildren: 0.1,
+      },
+    },
+  };
+
+  const pillarCardVariants = {
+    hidden: {
+      opacity: 0,
+      y: 60,
+      scale: 0.93,
+      filter: 'blur(8px)',
+    },
+    visible: {
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      filter: 'blur(0px)',
+      transition: {
+        duration: 1.05, // Cinematic slow motion glide
+        ease: [0.16, 1, 0.3, 1] as const, // Smooth cubic-bezier
+      },
+    },
+  };
+
   const pillars = [
     {
       icon: <Mic className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
@@ -216,6 +282,7 @@ export default function LandingPage() {
       title: 'AI Mock Interviews',
       desc: 'Practice realistic interviews with AI-powered feedback on communication, confidence, eye contact, speech pace (WPM), and STAR answer quality.',
       cta: 'Voice & Vision Calibration',
+      route: '/app/assessment',
     },
     {
       icon: <Code2 className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
@@ -223,6 +290,7 @@ export default function LandingPage() {
       title: 'Coding Assessments',
       desc: 'Solve company-style coding problems inside an integrated coding workspace with memory and runtime complexity profiling across Python, C++, and Java.',
       cta: 'O(1) Engine Benchmarks',
+      route: '/app/coding',
     },
     {
       icon: <Zap className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
@@ -230,6 +298,7 @@ export default function LandingPage() {
       title: 'Aptitude Practice',
       desc: 'Improve quantitative, logical, and verbal reasoning through adaptive assessments calibrated for speed under real campus drive pressure.',
       cta: 'Speed & Accuracy Index',
+      route: '/app/aptitude',
     },
     {
       icon: <FileCheck className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
@@ -237,13 +306,15 @@ export default function LandingPage() {
       title: 'ATS Resume Scorer',
       desc: 'Analyze your resume and identify missing skills, ATS parsability flaws, quantifiable metrics, and recommended impactful engineering project additions.',
       cta: 'ATS Score & Gap Check',
+      route: '/app/resume',
     },
     {
       icon: <Building2 className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
       tag: 'Targeted Tracks',
-      title: 'Company Preparation',
+      title: 'Target Company Preparation',
       desc: 'Prepare specifically for Capgemini, TCS, Infosys, Amazon, and Microsoft with vetted round workflows, pseudocode tests, and past drive patterns.',
-      cta: '13+ Company Hiring Tracks',
+      cta: '15+ Target Company Tracks',
+      route: '/app/companies',
     },
     {
       icon: <Compass className="w-6 h-6 text-[#0070AD] dark:text-[#00C2FF]" />,
@@ -251,6 +322,7 @@ export default function LandingPage() {
       title: 'Adaptive 7-Day Roadmap',
       desc: 'Every practice quiz and mock interview triggers a recalculation, instantly shifting practice allocation to your chokepoints without cluttering mastered topics.',
       cta: 'Personalized Daily Plan',
+      route: '/app/roadmap',
     },
   ];
 
@@ -292,134 +364,149 @@ export default function LandingPage() {
         <CosmicParticleField particleCount={65} />
       </div>
 
-      {/* ── FIXED MAIN HEADER NAVBAR (Always stays at top while scrolling) ── */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-[#FFFFFF]/95 dark:bg-[#050811]/90 backdrop-blur-md border-b border-[#E5E7EB] dark:border-white/[0.08] shadow-sm transition-all">
-        <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 h-16 sm:h-18 flex items-center justify-between gap-4">
-          {/* Logo */}
-          <Link to="/" className="flex items-center group shrink-0">
-            <PlacementOSBrandLogo showSubtitle={false} />
-          </Link>
+      {/* ── FLOATING GLASS HEADER NAVBAR (Dynamic elevation, capsule geometry, and embedded scroll telemetry) ── */}
+      <header className="fixed top-0 inset-x-0 z-50 px-3 sm:px-6 pt-3 sm:pt-4 pointer-events-none transition-all duration-300">
+        <div
+          className={`pointer-events-auto max-w-7xl mx-auto rounded-2xl transition-all duration-300 ease-out relative overflow-hidden ${
+            isScrolled
+              ? 'bg-white/90 dark:bg-[#060D1E]/90 backdrop-blur-2xl border border-slate-200/90 dark:border-white/[0.12] shadow-[0_12px_40px_rgba(0,112,173,0.12)] dark:shadow-[0_18px_50px_rgba(0,0,0,0.6),0_0_30px_rgba(0,194,255,0.08)] py-2 sm:py-2.5 px-4 sm:px-6'
+              : 'bg-white/80 dark:bg-[#071326]/80 backdrop-blur-xl border border-slate-200/70 dark:border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.06)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.4)] py-2.5 sm:py-3.5 px-4 sm:px-6'
+          }`}
+        >
+          {/* Subtle top specular highlight on floating capsule */}
+          <div className="absolute top-0 inset-x-8 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/30 dark:via-cyan-400/40 to-transparent pointer-events-none" />
 
-          {/* Nav Items — Single-line whitespace-nowrap */}
-          <nav className="hidden lg:flex items-center gap-2 xl:gap-5 2xl:gap-7 text-[14px] xl:text-[15px] font-medium text-[#374151] dark:text-[#D1D5DB]">
-            <a href="#features" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
-              Features
-            </a>
-            <a href="#product-tour" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
-              Platform Tour
-            </a>
-            <a href="#codelab" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
-              CodeLab
-            </a>
-            <a href="#companies" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
-              Company Cutoffs
-            </a>
-            <a href="#roadmap" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
-              Roadmap
-            </a>
-            <a href="#audit" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
-              Readiness Audit
-            </a>
-            <a href="#faq" className="whitespace-nowrap hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors px-2 py-1">
-              FAQ
-            </a>
-          </nav>
-
-          {/* Right Action CTAs */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <CapgeminiThemeToggle />
-
-            <Link
-              to="/login"
-              className="whitespace-nowrap shrink-0 text-xs font-semibold text-[#374151] dark:text-white hover:text-[#0070AD] px-2.5 py-1.5 transition-colors inline-block"
-            >
-              Sign In
-            </Link>
-            <Link
-              to="/login"
-              className="cg-btn-primary !py-2 !px-3.5 sm:!px-4 text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1.5 shadow-sm"
-            >
-              <span>Build My Plan</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+          <div className="w-full flex items-center justify-between gap-3 sm:gap-4">
+            {/* Logo */}
+            <Link to="/" className="flex items-center group shrink-0 transition-transform duration-300 hover:opacity-95">
+              <PlacementOSBrandLogo
+                showSubtitle={false}
+                className={`transition-transform duration-300 ${isScrolled ? 'scale-95 origin-left' : 'scale-100'}`}
+              />
             </Link>
 
-            {/* Mobile Hamburger Button */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-              aria-label="Toggle menu"
-            >
-              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
+            {/* Center Nav Items — Modern Glass Dock with Smooth Pill Highlights */}
+            <nav className="hidden lg:flex items-center gap-1 p-1 rounded-xl bg-slate-100/70 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/[0.06] backdrop-blur-md">
+              {[
+                { label: 'Features', id: 'features' },
+                { label: 'Platform Tour', id: 'product-tour' },
+                { label: 'Roadmap', id: 'roadmap' },
+                { label: 'CodeLab', id: 'codelab' },
+                { label: 'Companies', id: 'companies' },
+                { label: 'Readiness Audit', id: 'audit' },
+                { label: 'FAQ', id: 'faq' },
+              ].map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      const el = document.getElementById(item.id);
+                      if (el) {
+                        el.scrollIntoView({ behavior: 'smooth' });
+                      }
+                    }}
+                    className={`relative px-3 py-1.5 rounded-lg whitespace-nowrap text-xs xl:text-[13px] font-medium transition-all duration-200 ${
+                      isActive
+                        ? 'text-[#0070AD] dark:text-[#00C2FF] font-semibold bg-white dark:bg-white/[0.12] shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+            </nav>
+
+            {/* Right Action CTAs */}
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              <CapgeminiThemeToggle />
+
+              <Link
+                to="/login"
+                className="whitespace-nowrap shrink-0 text-xs sm:text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:text-[#0070AD] dark:hover:text-[#00C2FF] px-3 py-2 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/[0.08] transition-all hidden sm:inline-flex items-center"
+              >
+                Sign In
+              </Link>
+
+              <Link
+                to="/login"
+                className="relative group overflow-hidden px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-[13px] font-bold text-white whitespace-nowrap shrink-0 flex items-center gap-2 shadow-[0_4px_16px_rgba(0,112,173,0.35)] dark:shadow-[0_4px_20px_rgba(0,194,255,0.28)] bg-gradient-to-r from-[#0070AD] via-[#0086CE] to-[#00C2FF] hover:shadow-[0_6px_26px_rgba(0,194,255,0.45)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+              >
+                {/* Shimmer light sweep */}
+                <div className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/25 to-transparent pointer-events-none" />
+                <span>Build My Plan</span>
+                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 shrink-0" />
+              </Link>
+
+              {/* Mobile Hamburger Button */}
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+                aria-label="Toggle menu"
+              >
+                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Embedded Ambient Scroll Progress Bar at the base of the floating capsule */}
+          <div className="absolute bottom-0 inset-x-3 h-[2px] rounded-full overflow-hidden bg-slate-200/40 dark:bg-white/5 pointer-events-none">
+            <div
+              className="h-full bg-gradient-to-r from-[#0070AD] via-[#00C2FF] to-sky-400 shadow-[0_0_10px_rgba(0,194,255,0.8)] transition-all duration-150 ease-out"
+              style={{ width: `${scrollProgress}%` }}
+            />
           </div>
         </div>
 
-        {/* Mobile Dropdown Drawer */}
+        {/* Mobile Floating Dropdown Card */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-gray-200 dark:border-white/10 bg-white/98 dark:bg-[#071326]/98 backdrop-blur-md px-5 py-4 space-y-3 shadow-xl">
-            <nav className="flex flex-col space-y-1.5 text-sm font-medium text-gray-700 dark:text-gray-200">
-              <a
-                href="#features"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-              >
-                Platform Features
-              </a>
-              <a
-                href="#product-tour"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-              >
-                Platform Tour
-              </a>
-              <a
-                href="#codelab"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-              >
-                Monaco CodeLab
-              </a>
-              <a
-                href="#companies"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-              >
-                Company Cutoffs
-              </a>
-              <a
-                href="#roadmap"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-              >
-                7-Day Roadmap
-              </a>
-              <a
-                href="#audit"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-              >
-                Readiness Audit
-              </a>
-              <a
-                href="#faq"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-              >
-                FAQ
-              </a>
+          <div className="pointer-events-auto max-w-7xl mx-auto mt-2 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-[#060D1E]/95 backdrop-blur-2xl p-4 shadow-2xl lg:hidden">
+            <nav className="flex flex-col space-y-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+              {[
+                { label: 'Platform Features', id: 'features' },
+                { label: 'Platform Tour', id: 'product-tour' },
+                { label: '7-Day Roadmap', id: 'roadmap' },
+                { label: 'Monaco CodeLab', id: 'codelab' },
+                { label: 'Company Cutoffs', id: 'companies' },
+                { label: 'Readiness Audit', id: 'audit' },
+                { label: 'FAQ', id: 'faq' },
+              ].map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setMobileMenuOpen(false);
+                    const el = document.getElementById(item.id);
+                    if (el) {
+                      el.scrollIntoView({ behavior: 'smooth' });
+                    }
+                  }}
+                  className={`px-3 py-2 rounded-xl transition-all ${
+                    activeSection === item.id
+                      ? 'text-[#0070AD] dark:text-[#00C2FF] bg-[#0070AD]/10 dark:bg-[#00C2FF]/15 font-semibold'
+                      : 'hover:bg-slate-100 dark:hover:bg-white/10'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              ))}
             </nav>
-            <div className="pt-3 border-t border-gray-200 dark:border-white/10 flex flex-col gap-2">
+            <div className="pt-3 mt-2 border-t border-slate-200 dark:border-white/10 flex flex-col gap-2">
               <Link
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full text-center py-2.5 rounded-lg border border-gray-300 dark:border-white/20 text-sm font-semibold text-gray-800 dark:text-white"
+                className="w-full text-center py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-sm font-semibold text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-white/5 transition-all"
               >
                 Sign In
               </Link>
               <Link
                 to="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full text-center py-2.5 rounded-lg bg-[#0070AD] hover:bg-[#005a8c] text-sm font-semibold text-white shadow-md"
+                className="w-full text-center py-2.5 rounded-xl bg-gradient-to-r from-[#0070AD] via-[#0086CE] to-[#00C2FF] text-sm font-bold text-white shadow-md hover:opacity-95 transition-all"
               >
                 Build My Plan →
               </Link>
@@ -427,8 +514,9 @@ export default function LandingPage() {
           </div>
         )}
       </header>
+
       {/* Spacer to prevent content jump under fixed navbar */}
-      <div className="h-16 shrink-0" aria-hidden="true" />
+      <div className="h-20 sm:h-24 shrink-0" aria-hidden="true" />
 
       {/* ── 1. HERO SECTION (Capgemini Editorial Pattern + PlacementOS Radar Telemetry) ── */}
       <section className="relative w-full overflow-hidden bg-[#F9FAFB] dark:bg-[#071326]/75 backdrop-blur-[2px] border-b border-[#E5E7EB] dark:border-white/10 min-h-[calc(100vh-4.5rem)] flex items-center py-8 lg:py-12">
@@ -592,9 +680,18 @@ export default function LandingPage() {
         <TrustBar />
       </section>
 
-      {/* ── 4. 6 CORE PILLARS (Capgemini Card Grid Pattern) ── */}
-      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-20 space-y-12" id="product">
-        <div className="max-w-2xl space-y-3">
+      {/* ── 4. 6 CORE PILLARS (One-by-one Slow Motion Staggered Entrance) ── */}
+      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-24 space-y-12 relative" id="product">
+        {/* Ambient section backdrop glow */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[350px] bg-[#0070AD]/5 dark:bg-[#00C2FF]/5 rounded-full blur-[140px] pointer-events-none" />
+
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+          className="max-w-2xl space-y-3 relative z-10"
+        >
           <span className="cg-section-tag">— ENGINEERED FOR EXCELLENCE</span>
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111827] dark:text-white leading-snug">
             Everything you need to turn rejection into an offer letter.
@@ -602,37 +699,62 @@ export default function LandingPage() {
           <p className="text-base text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
             High-fidelity simulation engines that replace generic tutorials with tailored, outcome-focused interview calibration.
           </p>
-        </div>
+        </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {pillars.map((p, i) => (
-            <div
-              key={i}
-              className="group p-8 rounded-none bg-white dark:bg-[#0B1528] border border-[#E5E7EB] dark:border-white/10 cg-card-shadow flex flex-col justify-between space-y-6"
+        {/* Staggered One-By-One Slow Motion Cards Grid */}
+        <motion.div
+          variants={pillarContainerVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, amount: 0.12 }}
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative z-10"
+        >
+          {pillars.map((p) => (
+            <motion.div
+              key={p.title}
+              variants={pillarCardVariants}
+              whileHover={{
+                y: -8,
+                scale: 1.015,
+                transition: { duration: 0.35, ease: 'easeOut' },
+              }}
+              className="group relative overflow-hidden p-8 rounded-2xl bg-white/95 dark:bg-[#0B1528]/95 border border-[#E5E7EB] dark:border-white/10 hover:border-[#0070AD]/50 dark:hover:border-[#00C2FF]/50 shadow-sm hover:shadow-2xl hover:shadow-[#0070AD]/10 dark:hover:shadow-[#00C2FF]/15 flex flex-col justify-between space-y-6 transition-all duration-300 backdrop-blur-md"
             >
-              <div className="space-y-4">
+              {/* Top Specular Neon Shimmer Line */}
+              <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#0070AD] dark:via-[#00C2FF] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
+
+              {/* Radial Corner Glow on Hover */}
+              <div className="absolute -top-16 -right-16 w-36 h-36 rounded-full bg-[#0070AD]/10 dark:bg-[#00C2FF]/10 blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
+
+              <div className="space-y-4 relative z-10">
                 <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-lg bg-[#0070AD]/10 dark:bg-white/10 flex items-center justify-center">
+                  <div className="w-12 h-12 rounded-xl bg-[#0070AD]/10 dark:bg-white/10 group-hover:bg-[#0070AD]/15 dark:group-hover:bg-[#00C2FF]/15 flex items-center justify-center border border-[#0070AD]/20 dark:border-white/10 transition-all duration-300 group-hover:scale-105">
                     {p.icon}
                   </div>
-                  <span className="text-[11px] font-semibold text-[#0070AD] dark:text-[#00C2FF] uppercase tracking-wider">
+                  <span className="text-[11px] font-bold text-[#0070AD] dark:text-[#00C2FF] uppercase tracking-wider">
                     — {p.tag}
                   </span>
                 </div>
-                <h3 className="text-xl font-bold text-[#111827] dark:text-white tracking-tight">
+                <h3 className="text-xl font-bold text-[#111827] dark:text-white tracking-tight group-hover:text-[#0070AD] dark:group-hover:text-[#00C2FF] transition-colors duration-200">
                   {p.title}
                 </h3>
                 <p className="text-sm text-[#4B5563] dark:text-[#9CA3AF] leading-relaxed">
                   {p.desc}
                 </p>
               </div>
-              <div className="pt-4 border-t border-[#F3F4F6] dark:border-white/10 flex items-center text-xs font-semibold text-[#0070AD] dark:text-[#00C2FF] group-hover:translate-x-1 transition-transform">
+
+              <Link
+                to={p.route}
+                className="pt-4 border-t border-[#F3F4F6] dark:border-white/10 flex items-center justify-between text-xs font-bold text-[#0070AD] dark:text-[#00C2FF] transition-colors relative z-10"
+              >
                 <span>{p.cta}</span>
-                <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-              </div>
-            </div>
+                <div className="grid h-6 w-6 place-items-center rounded-lg bg-[#0070AD]/10 dark:bg-white/10 group-hover:bg-[#0070AD] group-hover:text-white dark:group-hover:bg-[#00C2FF] dark:group-hover:text-black transition-all duration-300">
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform duration-300" />
+                </div>
+              </Link>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
       </section>
 
       {/* ── 5. CAPGEMINI "MAKE IT REAL" INTERACTIVE PLATFORM SUITE SHOWCASE ── */}
@@ -975,7 +1097,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── 6. INTERACTIVE PLATFORM TOUR & VIDEO WALKTHROUGH ── */}
-      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-24 space-y-12" id="product-tour">
+      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-24 space-y-12 scroll-mt-20" id="product-tour">
         <div className="max-w-2xl space-y-3">
           <span className="cg-section-tag">— COMPLETE PLATFORM WALKTHROUGH</span>
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111827] dark:text-white">
@@ -1080,7 +1202,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── 7. ADAPTIVE 7-DAY ROADMAP & CHOKEPOINT (From Original PlacementOS) ── */}
-      <section className="w-full bg-[#F9FAFB] dark:bg-[#070E1B] py-16 sm:py-24 border-y border-[#E5E7EB] dark:border-white/10" id="roadmap">
+      <section className="w-full bg-[#F9FAFB] dark:bg-[#070E1B] py-16 sm:py-24 border-y border-[#E5E7EB] dark:border-white/10 scroll-mt-20" id="roadmap">
         <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 space-y-12">
           <div className="max-w-2xl space-y-3">
             <span className="cg-section-tag">— DYNAMIC ADAPTATION ENGINE</span>
@@ -1161,7 +1283,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── 8. MONACO CODING WORKSPACE SECTION (From Original PlacementOS) ── */}
-      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-24 space-y-12" id="codelab">
+      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-24 space-y-12 scroll-mt-20" id="codelab">
         <div className="max-w-2xl space-y-3">
           <span className="cg-section-tag">— MONACO-POWERED COMPILER ENGINE</span>
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#111827] dark:text-white">
@@ -1236,7 +1358,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── 9. COMPANY CUTOFF CALCULATOR & BLUEPRINTS ── */}
-      <section className="w-full bg-[#F9FAFB] dark:bg-[#070D18] py-16 sm:py-24 border-y border-[#E5E7EB] dark:border-white/10" id="companies">
+      <section className="w-full bg-[#F9FAFB] dark:bg-[#070D18] py-16 sm:py-24 border-y border-[#E5E7EB] dark:border-white/10 scroll-mt-20" id="companies">
         <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 space-y-12">
           <div className="max-w-3xl space-y-3">
             <span className="cg-section-tag">— 2026 RECRUITMENT BENCHMARKS</span>
@@ -1253,7 +1375,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── 10. DRIVE-DAY PLACEMENT READINESS SELF-AUDIT & SCORECARD ── */}
-      <section className="w-full bg-[#FFFFFF] dark:bg-[#070E1B] py-16 sm:py-24 border-t border-[#E5E7EB] dark:border-white/10" id="audit">
+      <section className="w-full bg-[#FFFFFF] dark:bg-[#070E1B] py-16 sm:py-24 border-t border-[#E5E7EB] dark:border-white/10 scroll-mt-20" id="audit">
         <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 space-y-10">
           <div className="max-w-2xl space-y-3">
             <span className="cg-section-tag">— 2026 RECRUITMENT CALIBRATION</span>
@@ -1499,7 +1621,7 @@ export default function LandingPage() {
       </section>
 
       {/* ── 11. CANDIDATE KNOWLEDGE BASE & FREQUENTLY ASKED QUESTIONS ── */}
-      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-24 border-t border-[#E5E7EB] dark:border-white/10" id="faq">
+      <section className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16 sm:py-24 border-t border-[#E5E7EB] dark:border-white/10 scroll-mt-20" id="faq">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
           {/* Left Column (5 cols): Sticky Heading, Help Desk & Verification Badges */}
           <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">

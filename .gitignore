@@ -19,6 +19,7 @@ backend/uploads/
 pytest-out.txt
 __pycache__/
 *.py[cod]
+scratch/
 
 # Editor directories and files
 .vscode/*

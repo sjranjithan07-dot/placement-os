@@ -26,31 +26,45 @@ def _try_gemini(messages: list[dict[str, str]], timeout: int = 15) -> str | None
     """Attempt request using Gemini API if key is available."""
     if not settings.gemini_api_key:
         return None
-    try:
-        url = f'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={settings.gemini_api_key}'
-        prompt_text = "\n".join(f"{m.get('role', 'user')}: {m.get('content', '')}" for m in messages)
-        body = {
-            "contents": [
-                {
-                    "parts": [{"text": f"{SYSTEM_PROMPT}\n\n{prompt_text}"}]
-                }
-            ]
-        }
-        req = Request(
-            url,
-            data=json.dumps(body).encode('utf-8'),
-            headers={'Content-Type': 'application/json'},
-            method='POST',
-        )
-        with urlopen(req, timeout=timeout) as response:
-            payload = json.loads(response.read().decode('utf-8'))
-        candidates = payload.get('candidates', [])
-        if candidates and 'content' in candidates[0]:
-            parts = candidates[0]['content'].get('parts', [])
-            if parts and 'text' in parts[0]:
-                return parts[0]['text'].strip()
-    except Exception as exc:
-        log.warning('Gemini fallback failed: %s', exc)
+    models_to_try = [
+        settings.gemini_model,
+        'gemini-3.1-flash-lite',
+        'gemini-3.8-flash',
+        'gemini-flash-latest',
+    ]
+    # Deduplicate while preserving order
+    seen = set()
+    models_to_try = [m for m in models_to_try if m and not (m in seen or seen.add(m))]
+
+    prompt_text = "\n".join(f"{m.get('role', 'user')}: {m.get('content', '')}" for m in messages)
+    body = {
+        "contents": [
+            {
+                "parts": [{"text": f"{SYSTEM_PROMPT}\n\n{prompt_text}"}]
+            }
+        ]
+    }
+    data_bytes = json.dumps(body).encode('utf-8')
+
+    for model_name in models_to_try:
+        try:
+            url = f'https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={settings.gemini_api_key}'
+            req = Request(
+                url,
+                data=data_bytes,
+                headers={'Content-Type': 'application/json'},
+                method='POST',
+            )
+            with urlopen(req, timeout=timeout) as response:
+                payload = json.loads(response.read().decode('utf-8'))
+            candidates = payload.get('candidates', [])
+            if candidates and 'content' in candidates[0]:
+                parts = candidates[0]['content'].get('parts', [])
+                if parts and 'text' in parts[0]:
+                    return parts[0]['text'].strip()
+        except Exception as exc:
+            log.warning('Gemini model %s failed: %s', model_name, exc)
+            continue
     return None
 
 

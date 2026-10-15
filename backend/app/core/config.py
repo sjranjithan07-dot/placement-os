@@ -29,7 +29,7 @@ class Settings:
     groq_api_key: str | None = os.getenv('GROQ_API_KEY')
     groq_model: str = os.getenv('GROQ_MODEL', 'llama-3.1-8b-instant')
     gemini_api_key: str | None = os.getenv('GEMINI_API_KEY')
-    gemini_model: str = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash')
+    gemini_model: str = os.getenv('GEMINI_MODEL', 'gemini-3.1-flash-lite')
     ollama_url: str = os.getenv('OLLAMA_URL', 'http://127.0.0.1:11434/api/chat')
     ollama_model: str = os.getenv('OLLAMA_MODEL', 'placementos-assistant')
     ai_daily_request_limit: int = int(os.getenv('AI_DAILY_REQUEST_LIMIT', '10'))

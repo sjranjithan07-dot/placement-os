@@ -6,6 +6,12 @@ export interface SkillCategoryGroup {
   technical: string[];
   coreCS: string[];
   tools: string[];
+  coreLanguages?: string[];
+  dsa?: string[];
+  csFundamentals?: string[];
+  frameworks?: string[];
+  cloudDevOps?: string[];
+  softSkills?: string[];
 }
 
 export interface ExperienceItem {
@@ -45,7 +51,8 @@ export interface AchievementItem {
 
 export interface UserPlacementScores {
   readiness: number; // e.g. 78%
-  resumeScore: number; // e.g. 86%
+  resumeScore?: number; // e.g. 86%
+  systemDesignScore?: number;
   codingScore: number; // e.g. 74%
   interviewScore: number; // e.g. 71%
   aptitudeScore: number; // e.g. 88%
@@ -77,6 +84,22 @@ export interface UserProfile {
   lastActive: string;
   readiness?: number;
   onboarding_completed?: boolean;
+  phone?: string;
+  department?: string;
+  studyYear?: string;
+  careerGoal?: string;
+  targetCompany?: string;
+  preferredLanguage?: string;
+  experienceLevel?: string;
+  projectName?: string;
+  projectDesc?: string;
+  projectTech?: string;
+  githubRepo?: string;
+  resumeFile?: string;
+  interviewType?: string;
+  difficultyLevel?: string;
+  dailyPrepTime?: string;
+  mainGoal?: string;
   github?: string;
   leetcode?: string;
   linkedin?: string;

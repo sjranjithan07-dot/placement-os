@@ -132,6 +132,95 @@ const MOCK_COMPANY_QUESTIONS: Record<string, Question[]> = {
       options: ['Method Overloading', 'Method Overriding (Dynamic Polymorphism)', 'Encapsulation', 'Multiple Inheritance'],
       correctAnswerIndex: 1,
     },
+  ],
+  tcs: [
+    {
+      id: 'tcs-1',
+      topic: 'Numerical Ability (Speed & Distance)',
+      difficulty: 'Easy',
+      prompt: 'A train 120 meters long running at 54 km/hr crosses a platform in 20 seconds. What is the length of the platform in meters?',
+      options: ['150 meters', '180 meters', '200 meters', '220 meters'],
+      correctAnswerIndex: 1,
+    },
+    {
+      id: 'tcs-2',
+      topic: 'Reasoning Ability (Puzzles)',
+      difficulty: 'Medium',
+      prompt: 'If in a certain code language, "SYSTEM" is written as "SYSMET" and "NEARER" is written as "AENRER", how is "FRACTION" written in that code?',
+      options: ['CARFNOIT', 'CARFTION', 'CRAFOITN', 'ACRFTION'],
+      correctAnswerIndex: 0,
+    },
+    {
+      id: 'tcs-3',
+      topic: 'Work & Time',
+      difficulty: 'Medium',
+      prompt: 'A can complete a project in 12 days and B can complete it in 18 days. If they work together for 4 days, what fraction of the project remains incomplete?',
+      options: ['1/3', '4/9', '5/9', '2/3'],
+      correctAnswerIndex: 1,
+    },
+    {
+      id: 'tcs-4',
+      topic: 'Verbal Ability (Error Identification)',
+      difficulty: 'Easy',
+      prompt: 'Identify the grammatically correct sentence:',
+      options: [
+        'Neither of the candidates have submitted their assignment.',
+        'Neither of the candidates has submitted their assignment.',
+        'Neither of the candidates are submitting assignments.',
+        'Neither of the candidates were present today.'
+      ],
+      correctAnswerIndex: 1,
+    },
+    {
+      id: 'tcs-5',
+      topic: 'Advanced Quant (Probability)',
+      difficulty: 'Hard',
+      prompt: 'Two dice are rolled simultaneously. What is the probability that the sum of the numbers appearing on both dice is a prime number?',
+      options: ['5/12', '7/18', '15/36', '1/2'],
+      correctAnswerIndex: 0,
+    }
+  ],
+  zoho: [
+    {
+      id: 'zoho-1',
+      topic: 'C Pointer Arithmetic',
+      difficulty: 'Hard',
+      prompt: 'What will be the output of the following C code snippet?\nint arr[] = {10, 20, 30, 40, 50};\nint *ptr = arr;\nprintf("%d ", *(ptr + 2));\nprintf("%d", *ptr++);',
+      options: ['30 10', '20 10', '30 20', 'Undefined behavior'],
+      correctAnswerIndex: 0,
+    },
+    {
+      id: 'zoho-2',
+      topic: 'Bitwise Operators',
+      difficulty: 'Medium',
+      prompt: 'Given int a = 5, b = 3, c = 2. What is the value of expression: (a & b) + (a ^ c)?',
+      options: ['6', '7', '8', '9'],
+      correctAnswerIndex: 2,
+    },
+    {
+      id: 'zoho-3',
+      topic: 'Precedence & Sequence Points',
+      difficulty: 'Medium',
+      prompt: 'In C, what is the output of:\nint x = 5;\nint y = ++x * x++;\nprintf("%d", y);',
+      options: ['36', '42', '30', 'Undefined / Compiler-dependent in C standards prior to C23'],
+      correctAnswerIndex: 3,
+    },
+    {
+      id: 'zoho-4',
+      topic: 'Mathematical Puzzles',
+      difficulty: 'Medium',
+      prompt: 'You have 8 balls of identical size and color. One ball is slightly heavier than the other 7. What is the minimum number of balance scale weighings needed to guarantee finding the heavy ball?',
+      options: ['1 weighing', '2 weighings', '3 weighings', '4 weighings'],
+      correctAnswerIndex: 1,
+    },
+    {
+      id: 'zoho-5',
+      topic: 'Matrix Traversals',
+      difficulty: 'Hard',
+      prompt: 'In a Spiral Matrix traversal algorithm of an N x M matrix, what is the time complexity when visiting every cell exactly once?',
+      options: ['O(N + M)', 'O(N * M)', 'O(N log M)', 'O((N * M)^2)'],
+      correctAnswerIndex: 1,
+    }
   ]
 };
 
@@ -165,7 +254,8 @@ export default function LiveAptitudeRoundPage() {
       }
 
       if (active) {
-        setQuestions(MOCK_COMPANY_QUESTIONS.default);
+        const normalized = companyId.toLowerCase();
+        setQuestions(MOCK_COMPANY_QUESTIONS[normalized] || MOCK_COMPANY_QUESTIONS.default);
       }
     };
 

@@ -1,4 +1,14 @@
-"""Privacy-scoped OpenCV frame checks for an opt-in interview preview."""
+"""
+Privacy-scoped OpenCV frame checks for opt-in interview camera setup.
+
+Architecture Note:
+- Server-side: Uses OpenCV Haar Cascade ('haarcascade_frontalface_default.xml') for
+  lightweight, fast face presence bounding-box detection (x, y, w, h) and frame luminance calculation.
+- Client-side: Canvas renders a procedural facial landmark wireframe aligned to the
+  detected coordinates for framing guidance.
+- Frame Privacy: Consented frames are evaluated transiently in RAM and NEVER written to disk or database.
+- Non-Judgmental: Used strictly for hardware/framing verification; never scores emotion or psychology.
+"""
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from .deps import current_user
@@ -28,8 +38,47 @@ async def face_check(frame: UploadFile = File(...), _: dict = Depends(current_us
     faces = classifier.detectMultiScale(image, scaleFactor=1.1, minNeighbors=5, minSize=(48, 48))
     height, width = image.shape[:2]
     centered = False
+    box = None
+    mean_brightness = float(np.mean(image))
+    lighting_status = "Good" if 55.0 <= mean_brightness <= 215.0 else ("Dim / Low Light" if mean_brightness < 55.0 else "Overexposed")
+
     if len(faces) == 1:
         x, y, face_width, face_height = faces[0]
         center_x, center_y = x + face_width / 2, y + face_height / 2
-        centered = abs(center_x - width / 2) < width * 0.25 and abs(center_y - height / 2) < height * 0.25
-    return {'data': {'face_detected': bool(len(faces)), 'face_count': int(len(faces)), 'face_centered': centered, 'notice': 'A transient camera frame was checked for face presence only. It was not stored and is not an assessment of identity, attention, personality, or employability.'}, 'status': 200}
+        centered = abs(center_x - width / 2) < width * 0.22 and abs(center_y - height / 2) < height * 0.22
+        box = {"x": int(x), "y": int(y), "w": int(face_width), "h": int(face_height)}
+
+    # Green / Yellow / Red Status Model
+    if len(faces) == 1 and centered and lighting_status == "Good":
+        status_level = "GREEN"
+        status_message = "Good Camera Setup — Face centered with balanced lighting"
+        framing = "Well positioned"
+        orientation = "Facing forward"
+    elif len(faces) == 1:
+        status_level = "YELLOW"
+        status_message = "Adjustment Recommended — Face near edge or lighting needs adjustment"
+        framing = "Near frame boundary" if not centered else "Adjust room lighting"
+        orientation = "Slightly off-center"
+    else:
+        status_level = "RED"
+        status_message = "Attention Required — No face detected in frame" if len(faces) == 0 else "Multiple faces detected"
+        framing = "Outside visible frame"
+        orientation = "Undetected"
+
+    return {
+        'data': {
+            'status_level': status_level,
+            'status_message': status_message,
+            'face_detected': bool(len(faces) == 1),
+            'face_count': int(len(faces)),
+            'face_centered': centered,
+            'framing': framing,
+            'head_orientation': orientation,
+            'lighting': lighting_status,
+            'brightness_score': round(mean_brightness, 1),
+            'box': box,
+            'notice': 'Camera telemetry inspects camera positioning and lighting quality only. It is strictly transient, never stored, and not an assessment of personality, emotion, or employability.'
+        },
+        'status': 200
+    }
+

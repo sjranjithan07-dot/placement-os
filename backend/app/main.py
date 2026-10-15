@@ -4,12 +4,17 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from .core.config import settings
 from .database import init_db
-from .routers import admin, ai_interview, auth, coding_engine, companies, dashboard, journeys, local_ai, notifications, practice, questions, resume, suggestions, vision
+from .routers import admin, ai_interview, attempt_history, auth, coding_engine, companies, dashboard, journeys, local_ai, notifications, practice, questions, recovery_roadmap, resume, suggestions, vision
 from .services.rate_limit import enforce_request_limit
 
 @asynccontextmanager
 async def lifespan(_:FastAPI):
     init_db()
+    try:
+        from .services.company_intelligence import seed_company_intelligence_data
+        seed_company_intelligence_data()
+    except Exception as e:
+        print("Seed error:", e)
     yield
 
 app=FastAPI(title='PlacementAI API',version='0.1.0',description='Evidence-aware, adaptive company-specific placement readiness API.',lifespan=lifespan)
@@ -30,7 +35,7 @@ async def api_rate_limit(request: Request, call_next):
         except HTTPException as error:
             return JSONResponse({'data': {'error': {'message': error.detail}}, 'status': error.status_code}, status_code=error.status_code)
     return await call_next(request)
-app.include_router(auth.router); app.include_router(auth.profile_router); app.include_router(companies.router); app.include_router(journeys.router); app.include_router(resume.router); app.include_router(practice.router)
+app.include_router(auth.router); app.include_router(auth.onboarding_router); app.include_router(auth.profile_router); app.include_router(companies.router); app.include_router(journeys.router); app.include_router(resume.router); app.include_router(practice.router)
 app.include_router(dashboard.router)
 app.include_router(local_ai.router)
 app.include_router(ai_interview.router)
@@ -40,6 +45,8 @@ app.include_router(admin.router)
 app.include_router(questions.router)
 app.include_router(coding_engine.router)
 app.include_router(vision.router)
+app.include_router(recovery_roadmap.router)
+app.include_router(attempt_history.router)
 
 @app.get('/api/health',tags=['system'])
 def health(): return {'data':{'service':'placementai-fastapi','status':'ok'},'status':200}

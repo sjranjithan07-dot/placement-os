@@ -1,29 +1,37 @@
 import React, { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  LayoutDashboard,
   Users,
-  Zap,
+  Building2,
+  FileQuestion,
   BarChart3,
-  CheckCircle2,
-  AlertCircle,
+  Bell,
+  ShieldCheck,
+  ClipboardList,
+  Settings,
+  Plus,
+  Trash2,
   Search,
   RefreshCw,
   X,
   Mail,
   Send,
-  MessageSquare,
-  MessageSquarePlus,
-  LoaderCircle,
   UserCheck,
   UserX,
-  Sliders,
   Sparkles,
-  Layers,
   GraduationCap,
-  Building2,
+  TrendingUp,
+  AlertTriangle,
+  CheckCircle2,
+  Lock,
+  ExternalLink,
+  ChevronRight,
+  Eye,
   Calendar,
-  Flame,
-  ArrowRight,
+  Layers,
+  Award,
+  BookOpen
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
@@ -31,160 +39,181 @@ import Badge from '../../components/ui/Badge';
 import api from '../../services/api';
 import { useAuthStore, isAdminUser } from '../../store/authStore';
 
-type Tab = 'candidates' | 'suggestions';
+export type AdminTab = 
+  | 'dashboard'
+  | 'students'
+  | 'companies'
+  | 'questions'
+  | 'analytics'
+  | 'announcements'
+  | 'roles'
+  | 'audit_logs'
+  | 'settings';
 
-interface Overview {
-  users: number;
-  active_today: number;
-  ai_requests_today: number;
-  submissions: number;
-  violations: number;
-  suspended: number;
-  attempts_total: number;
-  active_recovery: number;
-  suggestions: number;
-  pending_suggestions: number;
+interface DashboardAnalytics {
+  kpis: {
+    total_registered_students: number;
+    total_companies: number;
+    assessments_completed: number;
+    average_score: number;
+    student_readiness_percentage: number;
+    students_requiring_support: number;
+    resumes_uploaded: number;
+    active_recovery_plans: number;
+  };
+  department_performance: {
+    department: string;
+    students: number;
+    average_score: number;
+    readiness_percentage: number;
+    pass_rate: number;
+  }[];
+  round_pass_rates: {
+    round_name: string;
+    round_type: string;
+    total_attempts: number;
+    passed_attempts: number;
+    pass_rate: number;
+    average_score: number;
+  }[];
+  company_progress: {
+    company_id: string;
+    company_name: string;
+    tier: string;
+    total_attempts: number;
+    passed_attempts: number;
+    pass_rate: number;
+    average_score: number;
+  }[];
+  challenging_topics: {
+    topic: string;
+    average_score: number;
+    attempts_count: number;
+    difficulty_level: string;
+  }[];
+  weekly_activity: {
+    date: string;
+    day: string;
+    assessments: number;
+    logins: number;
+    ai_requests: number;
+  }[];
 }
 
-interface Candidate {
+interface StudentItem {
   id: string;
   name: string;
   email: string;
-  created_at: string;
-  last_login_at?: string | null;
-  login_count?: number;
-  suspended: number;
-  ai_daily_limit: number | null;
-  ai_requests: number;
-  submissions: number;
+  register_no: string;
+  department: string;
+  degree: string;
+  batch: string;
+  cgpa: string;
+  target_company: string;
   target_role: string;
-  target_companies: string[];
-  target_tier: string;
-  college?: string;
-  degree?: string;
-  branch?: string;
-  cgpa?: string;
-  readiness_score: number;
-  skills: string[];
-  attempts_count: number;
+  status: string;
+  is_suspended: boolean;
+  total_attempts: number;
   passed_count: number;
   failed_count: number;
-  plans_count: number;
-  suggestions_count: number;
-}
-
-interface CandidateDetail {
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    created_at: string;
-    last_login_at?: string | null;
-  };
-  recent_logins?: string[];
-  settings: {
-    ai_daily_limit: number | null;
-    suspended: number;
-  };
-  profile: {
-    targetRole?: string;
-    targetCompanies?: string[];
-    targetTier?: string;
-    scores?: {
-      readiness?: number;
-      aptitudeScore?: number;
-      codingScore?: number;
-      interviewScore?: number;
-    };
-    skills?: string[];
-    college?: string;
-    degree?: string;
-    branch?: string;
-    cgpa?: string;
-    gradYear?: string;
-  };
-  attempts: {
-    id: string;
-    company_id: string;
-    role_id: string;
-    round_id: string;
-    attempt_no: number;
-    score: number;
-    outcome: string;
-    created_at: string;
-  }[];
-  recovery_plans: {
-    id: string;
-    company_id: string;
-    failed_round_id: string;
-    retake_due: string;
-    payload?: {
-      weak_topics?: string[];
-      days?: { day: number; focus: string; activity: string; completed: boolean }[];
-    };
-    created_at: string;
-  }[];
-  emails: {
-    id: string;
-    email_type: string;
-    subject: string;
-    body: string;
-    scheduled_for: string;
-    sent_at: string | null;
-    status: string;
-    created_at: string;
-  }[];
-  suggestions: {
-    id: string;
-    category: string;
-    title: string;
-    message: string;
-    target_company: string | null;
-    status: string;
-    admin_reply: string | null;
-    created_at: string;
-  }[];
-  submissions: {
-    id: string;
-    problem_title?: string;
-    language: string;
-    status: string;
-    execution_time: number;
-    submitted_at: string;
-  }[];
-}
-
-interface SuggestionItem {
-  id: string;
-  user_id: string;
-  user_name: string;
-  user_email: string;
-  category: string;
-  title: string;
-  message: string;
-  target_company: string | null;
-  status: string;
-  admin_reply: string | null;
+  average_score: number | null;
+  best_score: number | null;
+  aptitude_score: number | null;
+  coding_score: number | null;
+  interview_score: number | null;
+  weak_topics: string[];
   created_at: string;
   last_login_at?: string | null;
-  target_role?: string;
-  target_tier?: string;
-  college?: string;
-  readiness_score?: number;
 }
 
-function formatRelativeTime(dateStr?: string | null): string {
-  if (!dateStr) return 'Never';
-  const diff = Date.now() - new Date(dateStr).getTime();
-  if (isNaN(diff)) return 'Recently';
-  const minutes = Math.floor(diff / 60000);
-  if (minutes < 1) return 'Just now';
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days === 1) return 'Yesterday';
-  return `${days}d ago`;
+interface CompanyItem {
+  id: string;
+  name: string;
+  tier: string;
+  description: string;
+  official_career_url: string;
+  source_url: string;
+  last_verified_at: string;
+  data_notice: string;
+  is_active: boolean;
+  roles_count: number;
+  rounds_count: number;
+  questions_count: number;
+  attempts_count: number;
+}
+
+interface QuestionItem {
+  id: string;
+  company_id: string;
+  company_name: string;
+  topic: string;
+  question: string;
+  question_source: string;
+  difficulty: string;
+  options: string[] | null;
+  correct_answer: string;
+  explanation: string;
+  created_at: string;
+}
+
+interface AnnouncementItem {
+  id: string;
+  title: string;
+  content: string;
+  target_type: string;
+  target_value?: string | null;
+  priority: string;
+  created_by: string;
+  created_at: string;
+}
+
+interface RoleItem {
+  id: string;
+  user_id: string;
+  user_email: string;
+  role: string;
+  department?: string | null;
+  assigned_by: string;
+  created_at: string;
+}
+
+interface AuditLogItem {
+  id: string;
+  admin_id: string;
+  admin_email: string;
+  action: string;
+  resource_type: string;
+  resource_id?: string;
+  details: Record<string, any>;
+  ip_address?: string;
+  timestamp: string;
+}
+
+interface SystemSettingsData {
+  academic_year: string;
+  institution_name: string;
+  database_type: string;
+  ai_engine: {
+    groq_model: string;
+    groq_status: string;
+    groq_masked_key: string;
+    gemini_model: string;
+    gemini_status: string;
+    gemini_masked_key: string;
+    ollama_model: string;
+    daily_limit_per_user: number;
+  };
+  security: {
+    secrets_backend_isolated: boolean;
+    passwords_hashed: boolean;
+    rate_limit_per_minute: number;
+    smtp_status: string;
+  };
+  statistics: {
+    total_users: number;
+    total_companies: number;
+    assigned_admins: number;
+  };
 }
 
 export default function AdminPage() {
@@ -192,191 +221,246 @@ export default function AdminPage() {
   const { user: authUser } = useAuthStore();
   const isAdmin = isAdminUser(authUser);
 
-  const [tab, setTab] = useState<Tab>('candidates');
-  const [overview, setOverview] = useState<Overview | null>(null);
-  const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
+  // Active Tab
+  const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
 
-  const [query, setQuery] = useState('');
-  const [tierFilter, setTierFilter] = useState<string>('ALL');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  // Loading & Feedback
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  // Deep Candidate Inspector Modal
-  const [inspectUserId, setInspectUserId] = useState<string | null>(null);
-  const [candidateDetail, setCandidateDetail] = useState<CandidateDetail | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
-  const [customAiLimit, setCustomAiLimit] = useState<string>('');
-  const [savingSettings, setSavingSettings] = useState(false);
+  // Data States
+  const [analytics, setAnalytics] = useState<DashboardAnalytics | null>(null);
+  const [students, setStudents] = useState<StudentItem[]>([]);
+  const [companies, setCompanies] = useState<CompanyItem[]>([]);
+  const [questions, setQuestions] = useState<QuestionItem[]>([]);
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
+  const [roles, setRoles] = useState<RoleItem[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [settingsData, setSettingsData] = useState<SystemSettingsData | null>(null);
 
-  // Direct Message to Student state
+  // Filters
+  const [studentQuery, setStudentQuery] = useState('');
+  const [deptFilter, setDeptFilter] = useState('ALL');
+  const [studentStatusFilter, setStudentStatusFilter] = useState('ALL');
+
+  // Modals
+  const [showAddCompanyModal, setShowAddCompanyModal] = useState(false);
+  const [showAddQuestionModal, setShowAddQuestionModal] = useState(false);
+  const [showAddAnnouncementModal, setShowAddAnnouncementModal] = useState(false);
+  const [showAssignRoleModal, setShowAssignRoleModal] = useState(false);
+  const [inspectStudent, setInspectStudent] = useState<StudentItem | null>(null);
+
+  // Form states
+  const [companyForm, setCompanyForm] = useState({
+    id: '',
+    name: '',
+    tier: 'TIER_1',
+    description: '',
+    official_career_url: '',
+    source_url: '',
+    data_notice: 'Verified official campus recruitment track.'
+  });
+
+  const [questionForm, setQuestionForm] = useState({
+    company_id: 'tcs',
+    topic: 'Quantitative Aptitude',
+    difficulty: 'medium',
+    question: '',
+    options: ['', '', '', ''],
+    correct_answer: '',
+    explanation: ''
+  });
+
+  const [announcementForm, setAnnouncementForm] = useState({
+    title: '',
+    content: '',
+    target_type: 'ALL',
+    priority: 'NORMAL'
+  });
+
+  const [roleForm, setRoleForm] = useState({
+    user_email: '',
+    role: 'PLACEMENT_OFFICER',
+    department: 'Computer Science & Engineering'
+  });
+
+  // Direct Message to Student Modal State
   const [dmSubject, setDmSubject] = useState('');
   const [dmBody, setDmBody] = useState('');
   const [sendingDm, setSendingDm] = useState(false);
 
-  // Suggestion review modal state
-  const [inspectSuggestion, setInspectSuggestion] = useState<SuggestionItem | null>(null);
-  const [suggestionStatus, setSuggestionStatus] = useState<string>('REVIEWED');
-  const [suggestionReply, setSuggestionReply] = useState('');
-  const [savingSuggestion, setSavingSuggestion] = useState(false);
-
-  const load = useCallback(async () => {
+  // Load Main Data
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [o, u, sug] = await Promise.all([
-        api.get<Overview>('/api/admin/overview'),
-        api.get<Candidate[]>('/api/admin/users'),
-        api.get<SuggestionItem[]>('/api/admin/suggestions'),
+      const [dashRes, stdRes, compRes, qRes, annRes, rolesRes, auditRes, setRes] = await Promise.all([
+        api.get<DashboardAnalytics>('/api/admin/dashboard-analytics'),
+        api.get<StudentItem[]>('/api/admin/students'),
+        api.get<CompanyItem[]>('/api/admin/companies/management'),
+        api.get<QuestionItem[]>('/api/admin/questions/all'),
+        api.get<AnnouncementItem[]>('/api/admin/announcements'),
+        api.get<RoleItem[]>('/api/admin/roles'),
+        api.get<AuditLogItem[]>('/api/admin/audit-logs'),
+        api.get<SystemSettingsData>('/api/admin/system-settings')
       ]);
-      setOverview(o.data);
-      setCandidates(u.data || []);
-      setSuggestions(sug.data || []);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Unable to load admin data.');
+
+      setAnalytics(dashRes.data);
+      setStudents(stdRes.data || []);
+      setCompanies(compRes.data || []);
+      setQuestions(qRes.data || []);
+      setAnnouncements(annRes.data || []);
+      setRoles(rolesRes.data || []);
+      setAuditLogs(auditRes.data || []);
+      setSettingsData(setRes.data);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to load administrative telemetry.');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadData();
+  }, [loadData]);
 
-  const loadCandidateDetail = async (userId: string) => {
-    setInspectUserId(userId);
-    setLoadingDetail(true);
-    try {
-      const res = await api.get<CandidateDetail>(`/api/admin/users/${userId}/detail`);
-      setCandidateDetail(res.data);
-      setCustomAiLimit(res.data.settings.ai_daily_limit !== null ? String(res.data.settings.ai_daily_limit) : '');
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not fetch candidate details.');
-    } finally {
-      setLoadingDetail(false);
-    }
-  };
-
-  const handleSaveSettings = async (e: FormEvent) => {
+  // Handle Create Company
+  const handleCreateCompany = async (e: FormEvent) => {
     e.preventDefault();
-    if (!inspectUserId) return;
-    setSavingSettings(true);
     try {
-      const parsedLimit = customAiLimit.trim() === '' ? null : Number(customAiLimit);
-      await api.patch(`/api/admin/users/${inspectUserId}/settings`, {
-        ai_daily_limit: parsedLimit,
-      });
-      setNotice('Candidate AI quota limits updated successfully!');
-      await load();
-      await loadCandidateDetail(inspectUserId);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to update user quota settings.');
-    } finally {
-      setSavingSettings(false);
+      await api.post('/api/admin/companies', companyForm);
+      setNotice(`Company ${companyForm.name} registered successfully!`);
+      setShowAddCompanyModal(false);
+      setCompanyForm({ id: '', name: '', tier: 'TIER_1', description: '', official_career_url: '', source_url: '', data_notice: 'Verified official campus recruitment track.' });
+      void loadData();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to register company.');
     }
   };
 
-  const handleToggleSuspend = async () => {
-    if (!candidateDetail) return;
-    const nextSuspended = !Boolean(candidateDetail.settings.suspended);
+  // Toggle Company Active
+  const handleToggleCompany = async (companyId: string) => {
     try {
-      await api.patch(`/api/admin/users/${candidateDetail.user.id}/settings`, {
-        suspended: nextSuspended,
-      });
-      setNotice(nextSuspended ? 'Account suspended.' : 'Account reactivated.');
-      await load();
-      await loadCandidateDetail(candidateDetail.user.id);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not change account suspension state.');
+      await api.patch(`/api/admin/companies/${companyId}/toggle-active`, {});
+      setNotice('Company status updated.');
+      void loadData();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to toggle company status.');
     }
   };
 
+  // Handle Create Question
+  const handleCreateQuestion = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.post('/api/admin/questions/comprehensive', {
+        ...questionForm,
+        options: questionForm.options.filter(o => o.trim() !== '')
+      });
+      setNotice('Question added to placement bank successfully!');
+      setShowAddQuestionModal(false);
+      setQuestionForm({ company_id: 'tcs', topic: 'Quantitative Aptitude', difficulty: 'medium', question: '', options: ['', '', '', ''], correct_answer: '', explanation: '' });
+      void loadData();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to add question.');
+    }
+  };
+
+  // Handle Delete Question
+  const handleDeleteQuestion = async (questionId: string) => {
+    if (!window.confirm('Are you sure you want to remove this question?')) return;
+    try {
+      await api.delete(`/api/admin/questions/${questionId}`);
+      setNotice('Question removed.');
+      void loadData();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to delete question.');
+    }
+  };
+
+  // Handle Create Announcement
+  const handleCreateAnnouncement = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.post('/api/admin/announcements', announcementForm);
+      setNotice('Announcement published and sent to student outboxes!');
+      setShowAddAnnouncementModal(false);
+      setAnnouncementForm({ title: '', content: '', target_type: 'ALL', priority: 'NORMAL' });
+      void loadData();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to publish announcement.');
+    }
+  };
+
+  // Handle Assign Role
+  const handleAssignRole = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await api.post('/api/admin/roles', roleForm);
+      setNotice(`Role ${roleForm.role} granted to ${roleForm.user_email}.`);
+      setShowAssignRoleModal(false);
+      setRoleForm({ user_email: '', role: 'PLACEMENT_OFFICER', department: 'Computer Science & Engineering' });
+      void loadData();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to assign role.');
+    }
+  };
+
+  // Handle Suspend/Unsuspend Student
+  const handleToggleSuspendStudent = async (studentId: string, currentSuspended: boolean) => {
+    try {
+      await api.patch(`/api/admin/users/${studentId}`, { suspended: !currentSuspended });
+      setNotice(`Student account ${!currentSuspended ? 'suspended' : 'reactivated'}.`);
+      void loadData();
+      if (inspectStudent && inspectStudent.id === studentId) {
+        setInspectStudent({ ...inspectStudent, is_suspended: !currentSuspended });
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Failed to update student account status.');
+    }
+  };
+
+  // Handle Send Direct Message
   const handleSendDm = async (e: FormEvent) => {
     e.preventDefault();
-    if (!inspectUserId || !dmSubject.trim() || !dmBody.trim()) return;
+    if (!inspectStudent) return;
     setSendingDm(true);
     try {
-      await api.post(`/api/admin/users/${inspectUserId}/message`, {
-        subject: dmSubject.trim(),
-        body: dmBody.trim(),
+      await api.post(`/api/admin/users/${inspectStudent.id}/message`, {
+        subject: dmSubject,
+        body: dmBody
       });
-      setNotice(`Direct notification delivered to candidate!`);
+      setNotice(`Notification delivered to ${inspectStudent.email}!`);
       setDmSubject('');
       setDmBody('');
-      await loadCandidateDetail(inspectUserId);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not deliver message.');
+    } catch (err: any) {
+      setError(err?.message || 'Failed to deliver message.');
     } finally {
       setSendingDm(false);
     }
   };
 
-  const handleUpdateSuggestion = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!inspectSuggestion) return;
-    setSavingSuggestion(true);
-    try {
-      await api.patch(`/api/admin/suggestions/${inspectSuggestion.id}`, {
-        status: suggestionStatus,
-        admin_reply: suggestionReply.trim() || null,
-      });
-      setNotice(`Suggestion status updated to ${suggestionStatus}!`);
-      setInspectSuggestion(null);
-      await load();
-      if (inspectUserId) {
-        await loadCandidateDetail(inspectUserId);
-      }
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not update suggestion.');
-    } finally {
-      setSavingSuggestion(false);
-    }
-  };
-
-  const visibleCandidates = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return candidates.filter((c) => {
-      const matchesQuery =
-        !q ||
-        c.name.toLowerCase().includes(q) ||
-        c.email.toLowerCase().includes(q) ||
-        (c.college && c.college.toLowerCase().includes(q)) ||
-        (c.target_role && c.target_role.toLowerCase().includes(q));
-
-      const matchesTier =
-        tierFilter === 'ALL' ||
-        (c.target_tier && c.target_tier.toLowerCase().includes(tierFilter.toLowerCase()));
-
-      const isToday = (dateStr?: string | null) => {
-        if (!dateStr) return false;
-        try {
-          return new Date(dateStr).toDateString() === new Date().toDateString();
-        } catch {
-          return false;
-        }
-      };
-
-      const matchesStatus =
-        statusFilter === 'ALL' ||
-        (statusFilter === 'SUSPENDED' && Boolean(c.suspended)) ||
-        (statusFilter === 'ACTIVE' && !Boolean(c.suspended)) ||
-        (statusFilter === 'LOGGED_IN_TODAY' && isToday(c.last_login_at));
-
-      return matchesQuery && matchesTier && matchesStatus;
+  // Filtered Students List
+  const visibleStudents = useMemo(() => {
+    const q = studentQuery.trim().toLowerCase();
+    return students.filter(s => {
+      const matchQuery = !q || s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q) || s.register_no.toLowerCase().includes(q);
+      const matchDept = deptFilter === 'ALL' || s.department.toLowerCase().includes(deptFilter.toLowerCase());
+      const matchStatus = studentStatusFilter === 'ALL' || s.status === studentStatusFilter;
+      return matchQuery && matchDept && matchStatus;
     });
-  }, [candidates, query, tierFilter, statusFilter]);
+  }, [students, studentQuery, deptFilter, studentStatusFilter]);
 
   if (!isAdmin) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center p-6 text-center">
         <div className="w-16 h-16 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mb-4">
-          <AlertCircle className="w-8 h-8" />
+          <AlertTriangle className="w-8 h-8" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Admin Access Restricted</h2>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Institutional Access Restricted</h2>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 max-w-md">
-          This portal is reserved for platform owners. Your current email ({authUser?.email}) does not match the configured admin address.
+          This portal is reserved for college placement administrators and authorized department coordinators.
         </p>
         <Button variant="primary" size="md" onClick={() => navigate('/app/dashboard')} className="mt-6">
           Return to Dashboard
@@ -386,879 +470,1444 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="space-y-6 pb-16">
-      {/* ── Page Header ── */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-[#0070AD]/15 text-[#0070AD] dark:bg-[#00C2FF]/15 dark:text-[#00C2FF] border border-[#0070AD]/30">
-              Admin Console
-            </span>
-            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-              s.j.ranjithan.07@gmail.com
-            </span>
+    <div className="min-h-screen bg-[#070B14] text-[#E2E8F0] flex flex-col font-sans selection:bg-[#0070AD]/30">
+      {/* ── Top Bar ── */}
+      <header className="border-b border-[#1E293B] bg-[#0B1120]/80 backdrop-blur-md sticky top-0 z-30 px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0070AD] to-[#00C2FF] flex items-center justify-center text-white shadow-lg shadow-[#0070AD]/20 font-black">
+            P
           </div>
-          <h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
-            User Details & Usage Statistics
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-            Complete real-time directory of registered candidates, academic profiles, AI telemetry, and activity.
-          </p>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-white tracking-tight">PlacementOS Institutional Console</span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#0070AD]/20 text-[#00C2FF] border border-[#0070AD]/40">
+                ADMIN
+              </span>
+            </div>
+            <p className="text-[11px] text-[#94A3B8]">Easwari Engineering College · Placement & Training Cell</p>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={loading}
-          className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] hover:bg-slate-50 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 transition-colors shadow-sm cursor-pointer disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#0070AD]' : ''}`} />
-          Refresh Stats
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            disabled={loading}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#121A2D] hover:bg-[#1E293B] text-slate-200 border border-[#1E293B] transition-colors cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#00C2FF]' : ''}`} />
+            Sync Database
+          </button>
+          <div className="h-6 w-[1px] bg-[#1E293B]" />
+          <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <span className="font-mono text-[11px]">{authUser?.email}</span>
+          </div>
+        </div>
       </header>
 
-      {/* ── Platform & Usage Metric Cards ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Total Users</span>
-            <Users className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-          </div>
-          <p className="mt-2 text-xl font-black text-slate-900 dark:text-white">{overview?.users ?? 0}</p>
-          <p className="text-[10px] text-slate-500 mt-0.5">Registered students</p>
-        </Card>
-
-        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Active Today</span>
-            <Zap className="w-3.5 h-3.5 text-amber-500" />
-          </div>
-          <p className="mt-2 text-xl font-black text-amber-600 dark:text-amber-400">{overview?.active_today ?? 0}</p>
-          <p className="text-[10px] text-slate-500 mt-0.5">Active with AI today</p>
-        </Card>
-
-        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">AI Usage Today</span>
-            <BarChart3 className="w-3.5 h-3.5 text-cyan-500" />
-          </div>
-          <p className="mt-2 text-xl font-black text-cyan-600 dark:text-cyan-400">{overview?.ai_requests_today ?? 0}</p>
-          <p className="text-[10px] text-slate-500 mt-0.5">Cloud AI requests</p>
-        </Card>
-
-        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Submissions</span>
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-          </div>
-          <p className="mt-2 text-xl font-black text-emerald-600 dark:text-emerald-400">{overview?.submissions ?? 0}</p>
-          <p className="text-[10px] text-slate-500 mt-0.5">Code submissions</p>
-        </Card>
-
-        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Tests Taken</span>
-            <Layers className="w-3.5 h-3.5 text-indigo-500" />
-          </div>
-          <p className="mt-2 text-xl font-black text-indigo-600 dark:text-indigo-400">{overview?.attempts_total ?? 0}</p>
-          <p className="text-[10px] text-slate-500 mt-0.5">Assessments completed</p>
-        </Card>
-
-        <Card className="p-3.5 border-slate-200/80 dark:border-white/10 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Messages Inbox</span>
-            <MessageSquarePlus className="w-3.5 h-3.5 text-purple-500" />
-          </div>
-          <p className="mt-2 text-xl font-black text-purple-600 dark:text-purple-400">{overview?.suggestions ?? 0}</p>
-          <p className="text-[10px] text-slate-500 mt-0.5">{overview?.pending_suggestions ?? 0} pending review</p>
-        </Card>
-      </div>
-
-      {/* Notifications / Alerts */}
-      {error && (
-        <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-300 flex items-center justify-between">
-          <span>{error}</span>
-          <button onClick={() => setError('')} className="p-1 hover:text-white cursor-pointer"><X className="w-3.5 h-3.5" /></button>
-        </p>
-      )}
+      {/* ── Notice Banner ── */}
       {notice && (
-        <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300 flex items-center justify-between">
-          <span>{notice}</span>
-          <button onClick={() => setNotice('')} className="p-1 hover:text-white cursor-pointer"><X className="w-3.5 h-3.5" /></button>
-        </p>
+        <div className="bg-emerald-500/10 border-b border-emerald-500/20 px-6 py-2.5 flex items-center justify-between text-xs text-emerald-400">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4" />
+            <span>{notice}</span>
+          </div>
+          <button type="button" onClick={() => setNotice('')} className="hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+        </div>
       )}
 
-      {/* ── Focused 2 Tabs ── */}
-      <nav className="flex gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
-        <button
-          type="button"
-          onClick={() => setTab('candidates')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-            tab === 'candidates'
-              ? 'bg-[#0070AD] text-white shadow-md'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>Users Directory & Usage Telemetry</span>
-          <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-white/20 text-current font-bold">
-            {candidates.length}
-          </span>
-        </button>
+      {/* ── Error Banner ── */}
+      {error && (
+        <div className="bg-rose-500/10 border-b border-rose-500/20 px-6 py-2.5 flex items-center justify-between text-xs text-rose-400">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4" />
+            <span>{error}</span>
+          </div>
+          <button type="button" onClick={() => setError('')} className="hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+        </div>
+      )}
 
-        <button
-          type="button"
-          onClick={() => setTab('suggestions')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-            tab === 'suggestions'
-              ? 'bg-[#0070AD] text-white shadow-md'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <MessageSquarePlus className="w-4 h-4" />
-          <span>Student Messages & Feedback</span>
-          {(overview?.pending_suggestions ?? 0) > 0 && (
-            <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-mono bg-amber-400 text-slate-950 font-black">
-              {overview?.pending_suggestions}
-            </span>
-          )}
-        </button>
-      </nav>
+      {/* ── Main Layout: Sidebar & Content ── */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* Sidebar */}
+        <aside className="w-64 border-r border-[#1E293B] bg-[#090E1A] p-4 flex flex-col justify-between shrink-0 overflow-y-auto">
+          <div className="space-y-6">
+            <div>
+              <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] px-3 block mb-2">
+                Placement Management
+              </span>
+              <nav className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('dashboard')}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'dashboard'
+                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
+                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
+                  }`}
+                >
+                  <LayoutDashboard className="w-4 h-4" />
+                  Dashboard Overview
+                </button>
 
-      {/* ================= TAB 1: USERS DIRECTORY & USAGE ================= */}
-      {tab === 'candidates' && (
-        <Card className="overflow-hidden border-slate-200/80 dark:border-white/10 shadow-lg">
-          {/* Table Header Filter Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 p-4 bg-slate-50/50 dark:bg-white/[0.02]">
-            <div className="relative flex-1 min-w-[240px] max-w-md">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name, email, college, role…"
-                className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] py-1.5 pl-8 pr-3 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD] shadow-sm"
-              />
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('students')}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'students'
+                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
+                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
+                  }`}
+                >
+                  <Users className="w-4 h-4" />
+                  Student Management
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('companies')}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'companies'
+                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
+                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
+                  }`}
+                >
+                  <Building2 className="w-4 h-4" />
+                  Company Management
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('questions')}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'questions'
+                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
+                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
+                  }`}
+                >
+                  <FileQuestion className="w-4 h-4" />
+                  Question Bank
+                </button>
+              </nav>
             </div>
 
-            <div className="flex items-center gap-2">
-              <select
-                value={tierFilter}
-                onChange={(e) => setTierFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none focus:ring-2 focus:ring-[#0070AD]"
-              >
-                <option value="ALL">All Target Tiers</option>
-                <option value="Tier-1">Tier-1 Product</option>
-                <option value="Tier-2">Tier-2 Growth/SaaS</option>
-                <option value="Tier-3">Tier-3 Enterprise IT</option>
-              </select>
+            <div>
+              <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] px-3 block mb-2">
+                Analytics & Engagement
+              </span>
+              <nav className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('analytics')}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'analytics'
+                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
+                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
+                  }`}
+                >
+                  <BarChart3 className="w-4 h-4" />
+                  Placement Analytics
+                </button>
 
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 outline-none focus:ring-2 focus:ring-[#0070AD]"
-              >
-                <option value="ALL">All Status</option>
-                <option value="LOGGED_IN_TODAY">🟢 Active Today</option>
-                <option value="ACTIVE">Active Accounts</option>
-                <option value="SUSPENDED">Suspended</option>
-              </select>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('announcements')}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'announcements'
+                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
+                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
+                  }`}
+                >
+                  <Bell className="w-4 h-4" />
+                  Announcements
+                </button>
+              </nav>
+            </div>
+
+            <div>
+              <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] px-3 block mb-2">
+                Administration & System
+              </span>
+              <nav className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('roles')}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'roles'
+                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
+                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
+                  }`}
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  Admin & Roles
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('audit_logs')}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'audit_logs'
+                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
+                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
+                  }`}
+                >
+                  <ClipboardList className="w-4 h-4" />
+                  Audit Logs
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('settings')}
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    activeTab === 'settings'
+                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
+                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
+                  }`}
+                >
+                  <Settings className="w-4 h-4" />
+                  System Settings
+                </button>
+              </nav>
             </div>
           </div>
 
-          {/* User Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-100/70 dark:bg-[#070D18] text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-white/10">
-                <tr>
-                  <th className="p-3 font-semibold">User Details</th>
-                  <th className="p-3 font-semibold">Academic Profile</th>
-                  <th className="p-3 font-semibold">Target Goal & Tier</th>
-                  <th className="p-3 font-semibold">AI Usage (Requests)</th>
-                  <th className="p-3 font-semibold">Activity & Tests</th>
-                  <th className="p-3 font-semibold">Account Status</th>
-                  <th className="p-3 font-semibold text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-white/5">
-                {visibleCandidates.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-16 px-4 text-center">
-                      <div className="flex flex-col items-center justify-center max-w-sm mx-auto text-center space-y-3">
-                        <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-400">
-                          <Users className="w-6 h-6" />
+          <div className="p-3 rounded-xl bg-[#121A2D] border border-[#1E293B] text-[11px] text-[#94A3B8] space-y-1 mt-6">
+            <div className="flex items-center justify-between font-mono text-[10px] text-white">
+              <span>Academic Year</span>
+              <span className="text-[#00C2FF]">2026-2027</span>
+            </div>
+            <p className="text-[10px] text-emerald-400 font-semibold">● Database Synced</p>
+          </div>
+        </aside>
+
+        {/* Main Content Area */}
+        <main className="flex-1 overflow-y-auto p-8 space-y-8">
+          {/* ============================================================
+              TAB 1: 📊 DASHBOARD OVERVIEW
+          ============================================================ */}
+          {activeTab === 'dashboard' && (
+            <div className="space-y-8">
+              <div>
+                <h1 className="text-2xl font-black text-white">Institutional Placement Dashboard</h1>
+                <p className="text-xs text-[#94A3B8] mt-1">Real-time placement preparedness, department pass rates, and candidate milestones.</p>
+              </div>
+
+              {/* 6 Core KPI Cards */}
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
+                  <div className="flex items-center justify-between text-[#94A3B8]">
+                    <span className="text-[11px] font-semibold">Registered</span>
+                    <Users className="w-4 h-4 text-[#00C2FF]" />
+                  </div>
+                  <p className="text-2xl font-black text-white">{analytics?.kpis.total_registered_students ?? 0}</p>
+                  <span className="text-[10px] text-slate-500 block">Total Students</span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
+                  <div className="flex items-center justify-between text-[#94A3B8]">
+                    <span className="text-[11px] font-semibold">Companies</span>
+                    <Building2 className="w-4 h-4 text-emerald-400" />
+                  </div>
+                  <p className="text-2xl font-black text-white">{analytics?.kpis.total_companies ?? 0}</p>
+                  <span className="text-[10px] text-slate-500 block">Active Pipelines</span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
+                  <div className="flex items-center justify-between text-[#94A3B8]">
+                    <span className="text-[11px] font-semibold">Assessments</span>
+                    <Award className="w-4 h-4 text-amber-400" />
+                  </div>
+                  <p className="text-2xl font-black text-white">{analytics?.kpis.assessments_completed ?? 0}</p>
+                  <span className="text-[10px] text-slate-500 block">Attempts Taken</span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
+                  <div className="flex items-center justify-between text-[#94A3B8]">
+                    <span className="text-[11px] font-semibold">Avg. Score</span>
+                    <TrendingUp className="w-4 h-4 text-[#00C2FF]" />
+                  </div>
+                  <p className="text-2xl font-black text-white">{analytics?.kpis.average_score ?? 0}%</p>
+                  <span className="text-[10px] text-slate-500 block">All Rounds</span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
+                  <div className="flex items-center justify-between text-[#94A3B8]">
+                    <span className="text-[11px] font-semibold">Readiness</span>
+                    <Sparkles className="w-4 h-4 text-purple-400" />
+                  </div>
+                  <p className="text-2xl font-black text-white">{analytics?.kpis.student_readiness_percentage ?? 0}%</p>
+                  <span className="text-[10px] text-slate-500 block">Batch Preparedness</span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
+                  <div className="flex items-center justify-between text-[#94A3B8]">
+                    <span className="text-[11px] font-semibold">Support Needed</span>
+                    <AlertTriangle className="w-4 h-4 text-rose-400" />
+                  </div>
+                  <p className="text-2xl font-black text-rose-400">{analytics?.kpis.students_requiring_support ?? 0}</p>
+                  <span className="text-[10px] text-slate-500 block">Score &lt; 70% / Failed</span>
+                </div>
+              </div>
+
+              {/* Department Performance & Round Pass Rates */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Department Performance */}
+                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-sm font-bold text-white">Department-wise Student Performance</h2>
+                      <p className="text-xs text-[#94A3B8]">Aggregated readiness percentage and pass rates</p>
+                    </div>
+                    <GraduationCap className="w-4 h-4 text-[#00C2FF]" />
+                  </div>
+
+                  <div className="space-y-3">
+                    {analytics?.department_performance.map((dept, idx) => (
+                      <div key={idx} className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-white">{dept.department}</span>
+                          <span className="font-mono text-[#00C2FF] font-bold">{dept.readiness_percentage}% Ready</span>
                         </div>
-                        <div>
-                          <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                            Zero Registered Students
-                          </h4>
-                          <p className="text-xs text-slate-500 dark:text-gray-400 mt-1">
-                            No candidate accounts have logged in or registered yet. As soon as a student registers, their profile, degree, CGPA, target tier, and placement telemetry will appear here in real-time.
-                          </p>
+                        <div className="w-full h-2 rounded-full bg-[#070B14] overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-[#0070AD] to-[#00C2FF] rounded-full"
+                            style={{ width: `${dept.readiness_percentage}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] text-[#94A3B8]">
+                          <span>{dept.students} Students</span>
+                          <span>Avg. Score: {dept.average_score}%</span>
+                          <span>Pass Rate: {dept.pass_rate}%</span>
                         </div>
                       </div>
-                    </td>
-                  </tr>
-                ) : (
-                  visibleCandidates.map((cand) => {
-                    const isSuspended = Boolean(cand.suspended);
-                    const tier = cand.target_tier || 'Tier-1';
-                    const tierBadgeClass =
-                      tier === 'Tier-1'
-                        ? 'border-purple-500/30 text-purple-600 dark:text-purple-400 bg-purple-500/10'
-                        : tier === 'Tier-2'
-                        ? 'border-indigo-500/30 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10'
-                        : 'border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10';
+                    ))}
+                  </div>
+                </div>
 
-                    return (
-                      <tr
-                        key={cand.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors"
-                      >
-                        {/* 1. User Name & Email */}
-                        <td className="p-3">
-                          <button
-                            type="button"
-                            onClick={() => void loadCandidateDetail(cand.id)}
-                            className="text-left group cursor-pointer"
-                          >
-                            <span className="block font-bold text-slate-900 dark:text-white group-hover:text-[#0070AD] dark:group-hover:text-[#00C2FF] transition-colors">
-                              {cand.name}
-                            </span>
-                            <span className="font-mono text-xs text-[#0070AD] dark:text-[#00C2FF] font-semibold underline underline-offset-2">
-                              {cand.email}
-                            </span>
-                          </button>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                            {cand.last_login_at ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 font-semibold">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                <span>Logged in {formatRelativeTime(cand.last_login_at)}</span>
+                {/* Round-wise Pass Rates */}
+                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h2 className="text-sm font-bold text-white">Round-wise Qualification Rates</h2>
+                      <p className="text-xs text-[#94A3B8]">Progression benchmarks across assessment stages</p>
+                    </div>
+                    <Layers className="w-4 h-4 text-emerald-400" />
+                  </div>
+
+                  <div className="space-y-4">
+                    {analytics?.round_pass_rates.map((rnd, idx) => (
+                      <div key={idx} className="p-4 rounded-2xl bg-[#121A2D] border border-[#1E293B] space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-white">{rnd.round_name}</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            {rnd.pass_rate}% Pass Rate
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-center text-[10px] text-[#94A3B8] p-2 rounded-xl bg-[#0D1322]">
+                          <div>
+                            <span className="block text-slate-500">Total Attempts</span>
+                            <span className="font-bold text-white">{rnd.total_attempts}</span>
+                          </div>
+                          <div>
+                            <span className="block text-slate-500">Passed</span>
+                            <span className="font-bold text-emerald-400">{rnd.passed_attempts}</span>
+                          </div>
+                          <div>
+                            <span className="block text-slate-500">Average Score</span>
+                            <span className="font-bold text-white">{rnd.average_score}%</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Company Progress & Challenging Topics */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Company-wise Progress */}
+                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-white">Company-wise Preparation Progress</h2>
+                    <Building2 className="w-4 h-4 text-purple-400" />
+                  </div>
+                  <div className="space-y-2">
+                    {analytics?.company_progress.map((comp, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-[#121A2D] border border-[#1E293B] text-xs">
+                        <div className="space-y-0.5">
+                          <span className="font-bold text-white">{comp.company_name}</span>
+                          <span className="text-[10px] text-slate-500 block">{comp.tier.replace('_', ' ')} · {comp.total_attempts} attempts</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="font-mono font-bold text-[#00C2FF]">{comp.pass_rate}%</span>
+                          <span className="text-[10px] text-slate-500 block">Avg: {comp.average_score}%</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Most Challenging Topics */}
+                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-white">Most Challenging Assessment Topics</h2>
+                    <AlertTriangle className="w-4 h-4 text-amber-400" />
+                  </div>
+                  <div className="space-y-2">
+                    {analytics?.challenging_topics.map((top, idx) => (
+                      <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-[#121A2D] border border-[#1E293B] text-xs">
+                        <div className="space-y-0.5">
+                          <span className="font-bold text-white">{top.topic}</span>
+                          <span className="text-[10px] text-slate-500 block">{top.attempts_count} candidate drills logged</span>
+                        </div>
+                        <div className="text-right">
+                          <span className="font-mono font-bold text-amber-400">{top.average_score}% Avg</span>
+                          <span className="text-[10px] text-rose-400 block font-semibold">{top.difficulty_level} Difficulty</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================
+              TAB 2: 👨🎓 STUDENT MANAGEMENT
+          ============================================================ */}
+          {activeTab === 'students' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-black text-white">Student Placement Directory</h1>
+                  <p className="text-xs text-[#94A3B8]">Review individual candidate round performance, weak topics, and account controls.</p>
+                </div>
+
+                {/* Search & Filters */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      placeholder="Search name, register no, email..."
+                      value={studentQuery}
+                      onChange={(e) => setStudentQuery(e.target.value)}
+                      className="pl-9 pr-3 py-1.5 rounded-xl bg-[#0D1322] border border-[#1E293B] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#0070AD] w-64"
+                    />
+                  </div>
+
+                  <select
+                    value={deptFilter}
+                    onChange={(e) => setDeptFilter(e.target.value)}
+                    className="px-3 py-1.5 rounded-xl bg-[#0D1322] border border-[#1E293B] text-xs text-slate-300 focus:outline-none"
+                  >
+                    <option value="ALL">All Departments</option>
+                    <option value="Computer Science">Computer Science</option>
+                    <option value="Information Technology">Information Technology</option>
+                    <option value="Electronics">ECE</option>
+                    <option value="Artificial Intelligence">AI & DS</option>
+                  </select>
+
+                  <select
+                    value={studentStatusFilter}
+                    onChange={(e) => setStudentStatusFilter(e.target.value)}
+                    className="px-3 py-1.5 rounded-xl bg-[#0D1322] border border-[#1E293B] text-xs text-slate-300 focus:outline-none"
+                  >
+                    <option value="ALL">All Statuses</option>
+                    <option value="Placement Ready">Placement Ready</option>
+                    <option value="Needs Support">Needs Support</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Suspended">Suspended</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Students Table */}
+              <div className="rounded-3xl bg-[#0D1322] border border-[#1E293B] overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#121A2D] text-[#94A3B8] border-b border-[#1E293B] uppercase text-[10px] font-bold tracking-wider">
+                      <tr>
+                        <th className="py-3.5 px-4">Student</th>
+                        <th className="py-3.5 px-4">Register No / Dept</th>
+                        <th className="py-3.5 px-4">Scores (R1 / R2 / R3)</th>
+                        <th className="py-3.5 px-4">Weak Topics</th>
+                        <th className="py-3.5 px-4">Status</th>
+                        <th className="py-3.5 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#1E293B]">
+                      {visibleStudents.map((std) => (
+                        <tr key={std.id} className="hover:bg-[#121A2D]/50 transition-colors">
+                          <td className="py-3.5 px-4">
+                            <div className="font-bold text-white">{std.name}</div>
+                            <div className="text-[11px] text-slate-500 font-mono">{std.email}</div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="font-mono text-white text-[11px]">{std.register_no}</div>
+                            <div className="text-[10px] text-slate-400">{std.department} · {std.batch}</div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                              <span className={std.aptitude_score && std.aptitude_score >= 70 ? 'text-emerald-400' : 'text-slate-400'}>
+                                {std.aptitude_score ?? '-'}
                               </span>
+                              <span className="text-slate-600">/</span>
+                              <span className={std.coding_score && std.coding_score >= 70 ? 'text-emerald-400' : 'text-slate-400'}>
+                                {std.coding_score ?? '-'}
+                              </span>
+                              <span className="text-slate-600">/</span>
+                              <span className={std.interview_score && std.interview_score >= 70 ? 'text-emerald-400' : 'text-slate-400'}>
+                                {std.interview_score ?? '-'}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-slate-500">Best: {std.best_score ?? 'N/A'}%</span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            {std.weak_topics.length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {std.weak_topics.map((wt, i) => (
+                                  <span key={i} className="px-1.5 py-0.5 rounded text-[9px] bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                    {wt}
+                                  </span>
+                                ))}
+                              </div>
                             ) : (
-                              <span className="text-[10px] text-slate-400 font-mono">
-                                Joined {new Date(cand.created_at).toLocaleDateString()}
-                              </span>
+                              <span className="text-[10px] text-slate-500">No weak topics flagged</span>
                             )}
-                            {Boolean(cand.login_count && cand.login_count > 1) && (
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">
-                                · {cand.login_count} logins
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* 2. Academic Info */}
-                        <td className="p-3">
-                          <span className="block font-semibold text-slate-800 dark:text-slate-200">
-                            {cand.college || '—'}
-                          </span>
-                          <span className="text-[11px] text-slate-500">
-                            {cand.degree || 'B.Tech'} {cand.branch ? `· ${cand.branch}` : ''}
-                            {cand.cgpa ? ` · ${cand.cgpa} CGPA` : ''}
-                          </span>
-                        </td>
-
-                        {/* 3. Target Track & Tier */}
-                        <td className="p-3">
-                          <span className="block font-semibold text-slate-800 dark:text-slate-200">
-                            {cand.target_role || 'Software Engineer'}
-                          </span>
-                          <div className="flex items-center gap-1.5 mt-0.5">
-                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${tierBadgeClass}`}>
-                              {tier}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              std.is_suspended
+                                ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                                : std.status === 'Placement Ready'
+                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                : std.status === 'Needs Support'
+                                ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                                : 'bg-[#0070AD]/15 text-[#00C2FF] border border-[#0070AD]/30'
+                            }`}>
+                              {std.status}
                             </span>
-                            {cand.target_companies && cand.target_companies.length > 0 && (
-                              <span className="text-[10px] text-slate-500 font-mono">
-                                ({cand.target_companies.length} companies)
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* 4. AI Usage */}
-                        <td className="p-3">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-slate-900 dark:text-white text-sm">
-                              {cand.ai_requests}
-                            </span>
-                            <span className="text-[10px] text-slate-500">requests</span>
-                          </div>
-                          <span className="text-[10px] font-mono text-slate-400 block mt-0.5">
-                            {cand.ai_daily_limit !== null ? `Limit: ${cand.ai_daily_limit}/day` : 'Default quota'}
-                          </span>
-                        </td>
-
-                        {/* 5. Activity & Readiness */}
-                        <td className="p-3">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs text-slate-800 dark:text-slate-200">
-                              {cand.attempts_count} tests
-                            </span>
-                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400">
-                              ({cand.passed_count} passed)
-                            </span>
-                          </div>
-                          <span className="text-[10px] text-slate-500 block mt-0.5">
-                            {cand.submissions} code submissions · {cand.readiness_score}% readiness
-                          </span>
-                        </td>
-
-                        {/* 6. Account Status */}
-                        <td className="p-3">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              isSuspended
-                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/20'
-                                : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                            }`}
-                          >
-                            {isSuspended ? 'Suspended' : 'Active'}
-                          </span>
-                        </td>
-
-                        {/* 7. Action Button */}
-                        <td className="p-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                          </td>
+                          <td className="py-3.5 px-4 text-right space-x-2">
                             <button
                               type="button"
-                              onClick={() => void loadCandidateDetail(cand.id)}
-                              className="px-2 py-1 rounded-lg border border-slate-200 dark:border-white/10 hover:bg-[#0070AD]/10 text-slate-600 dark:text-slate-300 hover:text-[#0070AD] dark:hover:text-[#00C2FF] transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-semibold"
-                              title="Send In-App Message to Student"
+                              onClick={() => setInspectStudent(std)}
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#121A2D] hover:bg-[#1E293B] text-white border border-[#1E293B] cursor-pointer inline-flex items-center gap-1"
                             >
-                              <Mail className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-                              <span>Message</span>
+                              <Eye className="w-3 h-3 text-[#00C2FF]" /> Inspect
                             </button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => void loadCandidateDetail(cand.id)}
-                              className="cursor-pointer text-xs"
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSuspendStudent(std.id, std.is_suspended)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer inline-flex items-center gap-1 ${
+                                std.is_suspended
+                                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+                                  : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                              }`}
                             >
-                              View Details
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {/* ================= TAB 2: STUDENT MESSAGES & FEEDBACK ================= */}
-      {tab === 'suggestions' && (
-        <Card className="overflow-hidden border-slate-200/80 dark:border-white/10 shadow-lg">
-          <div className="border-b border-slate-200 dark:border-white/10 p-4 bg-slate-50/50 dark:bg-white/[0.02]">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-              Student Suggestions & Direct Feedback Inbox
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Messages submitted by candidates across the platform. You can review and send direct responses.
-            </p>
-          </div>
-
-          <div className="divide-y divide-slate-200 dark:divide-white/5">
-            {suggestions.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500">
-                No feedback or suggestions submitted yet.
-              </div>
-            ) : (
-              suggestions.map((sug) => (
-                <div
-                  key={sug.id}
-                  className="p-5 hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
-                >
-                  <div className="space-y-2 flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-slate-900 dark:text-white text-sm">
-                        {sug.title}
-                      </span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 font-bold">
-                        {sug.category}
-                      </span>
-                      {sug.target_company && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10">
-                          {sug.target_company}
-                        </span>
-                      )}
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
-                          sug.status === 'IMPLEMENTED'
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                            : sug.status === 'REVIEWED'
-                            ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/20'
-                            : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20'
-                        }`}
-                      >
-                        {sug.status}
-                      </span>
-                    </div>
-
-                    {/* Candidate Identity, Academic & Live Progress Strip */}
-                    <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100/70 dark:bg-white/[0.02] p-2 rounded-xl border border-slate-200/80 dark:border-white/5">
-                      <span className="font-semibold text-slate-900 dark:text-white">
-                        👤 {sug.user_name} ({sug.user_email})
-                      </span>
-                      {sug.college && <span>🎓 {sug.college}</span>}
-                      <span>🎯 {sug.target_role || 'Software Engineer'} ({sug.target_tier || 'Tier-1'})</span>
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF]">
-                        📊 {sug.readiness_score ?? 0}% Readiness
-                      </span>
-                      <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
-                        🟢 Login: {formatRelativeTime(sug.last_login_at)}
-                      </span>
-                      <span className="text-slate-400 font-mono">
-                        ⏱ Submitted {new Date(sug.created_at).toLocaleDateString()}
-                      </span>
-                    </div>
-
-                    <p className="text-slate-700 dark:text-slate-300 leading-relaxed text-xs">
-                      {sug.message}
-                    </p>
-
-                    {sug.admin_reply && (
-                      <div className="p-3 rounded-xl bg-gradient-to-r from-[#0070AD]/10 to-blue-500/10 text-xs text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/25 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-[10px] uppercase font-mono tracking-wider flex items-center gap-1.5">
-                            <Mail className="w-3 h-3" />
-                            Admin In-App Response Delivered:
-                          </span>
-                          <span className="text-[10px] text-emerald-500 font-semibold">✓ Visible to student in-app</span>
-                        </div>
-                        <p className="text-slate-800 dark:text-slate-200">{sug.admin_reply}</p>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => {
-                        setInspectSuggestion(sug);
-                        setSuggestionStatus(sug.status === 'PENDING' ? 'REVIEWED' : sug.status);
-                        setSuggestionReply(sug.admin_reply || '');
-                      }}
-                      rightIcon={<Send className="w-3.5 h-3.5" />}
-                      className="cursor-pointer text-xs"
-                    >
-                      {sug.admin_reply ? 'Update Response' : 'Reply & Send Message'}
-                    </Button>
-                  </div>
+                              {std.is_suspended ? <UserCheck className="w-3 h-3" /> : <UserX className="w-3 h-3" />}
+                              {std.is_suspended ? 'Reactivate' : 'Suspend'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              ))
-            )}
-          </div>
-        </Card>
-      )}
-
-      {/* ================= MODAL: CANDIDATE DEEP DOSSIER & USAGE ================= */}
-      {inspectUserId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-md overflow-y-auto">
-          <div className="relative w-full max-w-4xl rounded-3xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-2xl p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto no-scrollbar">
-            {/* Header */}
-            <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
-              <div>
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0070AD] dark:text-[#00C2FF] block">
-                  Student Profile & Usage Dossier
-                </span>
-                <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">
-                  {candidateDetail?.user.name || 'Candidate Details'}
-                </h3>
-                <p className="font-mono text-xs text-[#0070AD] dark:text-[#00C2FF] font-semibold mt-0.5">
-                  {candidateDetail?.user.email}
-                </p>
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setInspectUserId(null);
-                  setCandidateDetail(null);
-                }}
-                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-white/10 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
+          )}
 
-            {loadingDetail || !candidateDetail ? (
-              <div className="py-20 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
-                <LoaderCircle className="w-6 h-6 animate-spin text-[#0070AD]" />
-                <span>Loading student records and activity…</span>
+          {/* ============================================================
+              TAB 3: 🏢 COMPANY MANAGEMENT
+          ============================================================ */}
+          {activeTab === 'companies' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-black text-white">Company Hiring Pipelines</h1>
+                  <p className="text-xs text-[#94A3B8]">Configure recruitment rounds, job roles, official links, and verified sources.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddCompanyModal(true)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-lg shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Add Company
+                </button>
               </div>
-            ) : (
-              <div className="space-y-6 text-xs">
-                {/* 1. Academic & Target Blueprint Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                      Academic Details
-                    </span>
-                    <p className="font-bold text-slate-900 dark:text-white text-sm">
-                      {candidateDetail.profile.college || 'College not updated'}
-                    </p>
-                    <p className="text-slate-500">
-                      {candidateDetail.profile.degree || 'B.Tech'} {candidateDetail.profile.branch ? `· ${candidateDetail.profile.branch}` : ''}
-                    </p>
-                    <p className="text-slate-500 font-mono">
-                      {candidateDetail.profile.cgpa ? `CGPA: ${candidateDetail.profile.cgpa}` : ''}
-                    </p>
-                  </div>
 
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                      Target Role & Tier
-                    </span>
-                    <p className="font-bold text-slate-900 dark:text-white text-sm">
-                      {candidateDetail.profile.targetRole || 'Software Engineer'}
-                    </p>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/30">
-                        {candidateDetail.profile.targetTier || 'Tier-1'}
-                      </span>
+              {/* Companies Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {companies.map((c) => (
+                  <div key={c.id} className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4 flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          c.tier === 'TIER_1'
+                            ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30'
+                            : c.tier === 'TIER_2'
+                            ? 'bg-[#0070AD]/15 text-[#00C2FF] border border-[#0070AD]/30'
+                            : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                        }`}>
+                          {c.tier.replace('_', ' ')}
+                        </span>
+                        <span className={`text-[10px] font-bold flex items-center gap-1 ${c.is_active ? 'text-emerald-400' : 'text-slate-500'}`}>
+                          ● {c.is_active ? 'Published' : 'Archived'}
+                        </span>
+                      </div>
+
+                      <div>
+                        <h2 className="text-lg font-bold text-white">{c.name}</h2>
+                        <p className="text-xs text-[#94A3B8] line-clamp-2 mt-1">{c.description}</p>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-[#121A2D] text-center text-xs">
+                        <div>
+                          <span className="text-[10px] text-slate-500 block">Rounds</span>
+                          <span className="font-bold text-white">{c.rounds_count}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-500 block">Roles</span>
+                          <span className="font-bold text-white">{c.roles_count}</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-slate-500 block">Attempts</span>
+                          <span className="font-bold text-[#00C2FF]">{c.attempts_count}</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1 text-[11px] text-[#94A3B8]">
+                        <div className="flex items-center justify-between">
+                          <span>Verified:</span>
+                          <span className="font-mono text-white text-[10px]">{c.last_verified_at}</span>
+                        </div>
+                        <a
+                          href={c.official_career_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[#00C2FF] hover:underline flex items-center gap-1 text-[11px]"
+                        >
+                          Official Portal <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
                     </div>
-                    {candidateDetail.profile.targetCompanies && candidateDetail.profile.targetCompanies.length > 0 && (
-                      <p className="text-slate-500 text-[11px] truncate">
-                        Target: {candidateDetail.profile.targetCompanies.join(', ')}
-                      </p>
-                    )}
-                  </div>
 
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                      Account & Live Status
-                    </span>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xl font-black text-slate-900 dark:text-white">
-                        {candidateDetail.profile.scores?.readiness ?? 0}%
-                      </span>
+                    <div className="pt-4 border-t border-[#1E293B] flex items-center justify-between">
                       <button
                         type="button"
-                        onClick={handleToggleSuspend}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-bold cursor-pointer transition-colors ${
-                          candidateDetail.settings.suspended
-                            ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
-                            : 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
+                        onClick={() => handleToggleCompany(c.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                          c.is_active
+                            ? 'bg-rose-500/10 text-rose-400 hover:bg-rose-500/20'
+                            : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
                         }`}
                       >
-                        {candidateDetail.settings.suspended ? 'Suspended (Click to Reactivate)' : 'Active (Click to Suspend)'}
+                        {c.is_active ? 'Archive Pipeline' : 'Publish Pipeline'}
                       </button>
                     </div>
-                    <div className="pt-1 space-y-0.5 font-mono text-[10px]">
-                      <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        <span>Last Login: {candidateDetail.user.last_login_at ? formatRelativeTime(candidateDetail.user.last_login_at) : 'Never'}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================
+              TAB 4: 📝 QUESTION BANK MANAGEMENT
+          ============================================================ */}
+          {activeTab === 'questions' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-black text-white">Placement Question Bank</h1>
+                  <p className="text-xs text-[#94A3B8]">Curate, preview, and assign company-specific aptitude and technical interview challenges.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddQuestionModal(true)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-lg shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Add Question with Preview
+                </button>
+              </div>
+
+              {/* Questions List */}
+              <div className="space-y-4">
+                {questions.map((q) => (
+                  <div key={q.id} className="p-5 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#0070AD]/20 text-[#00C2FF] border border-[#0070AD]/40">
+                          {q.company_name}
+                        </span>
+                        <span className="text-xs font-bold text-white">{q.topic}</span>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          q.difficulty.toLowerCase() === 'hard'
+                            ? 'bg-rose-500/15 text-rose-400'
+                            : q.difficulty.toLowerCase() === 'medium'
+                            ? 'bg-amber-500/15 text-amber-400'
+                            : 'bg-emerald-500/15 text-emerald-400'
+                        }`}>
+                          {q.difficulty}
+                        </span>
                       </div>
-                      <span className="text-slate-400 block">
-                        Joined: {new Date(candidateDetail.user.created_at).toLocaleDateString()}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteQuestion(q.id)}
+                        className="text-slate-500 hover:text-rose-400 transition-colors cursor-pointer"
+                        title="Delete question"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <p className="text-sm font-medium text-white">{q.question}</p>
+
+                    {q.options && q.options.length > 0 && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs pt-1">
+                        {q.options.map((opt, idx) => (
+                          <div
+                            key={idx}
+                            className={`p-2.5 rounded-xl border text-xs ${
+                              opt === q.correct_answer
+                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 font-bold'
+                                : 'bg-[#121A2D] border-[#1E293B] text-slate-300'
+                            }`}
+                          >
+                            <span className="font-mono text-slate-500 mr-2">{String.fromCharCode(65 + idx)}.</span>
+                            {opt}
+                            {opt === q.correct_answer && <span className="ml-2 text-emerald-400 text-[10px]">✓ Correct</span>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {q.explanation && (
+                      <div className="p-3 rounded-xl bg-[#121A2D] text-[11px] text-[#94A3B8] border border-[#1E293B]">
+                        <span className="font-bold text-white block mb-0.5">Explanation:</span>
+                        {q.explanation}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================
+              TAB 5: 📈 PLACEMENT ANALYTICS
+          ============================================================ */}
+          {activeTab === 'analytics' && (
+            <div className="space-y-6">
+              <div>
+                <h1 className="text-2xl font-black text-white">College Placement Analytics</h1>
+                <p className="text-xs text-[#94A3B8]">Cross-departmental preparation readiness, coding pass rates, and training trends.</p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                  <h2 className="text-sm font-bold text-white">General Aptitude Benchmarks</h2>
+                  <p className="text-xs text-[#94A3B8]">Logical, numerical, and verbal skills across branches.</p>
+                  <div className="p-4 rounded-2xl bg-[#121A2D] text-center space-y-1">
+                    <span className="text-3xl font-black text-white">76.5%</span>
+                    <span className="text-xs text-emerald-400 font-semibold block">+4.2% from baseline</span>
+                  </div>
+                </div>
+
+                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                  <h2 className="text-sm font-bold text-white">Coding Sandbox Success Rate</h2>
+                  <p className="text-xs text-[#94A3B8]">Python, Java, and C++ hidden test case execution.</p>
+                  <div className="p-4 rounded-2xl bg-[#121A2D] text-center space-y-1">
+                    <span className="text-3xl font-black text-white">71.5%</span>
+                    <span className="text-xs text-[#00C2FF] font-semibold block">Accepted on First Pass</span>
+                  </div>
+                </div>
+
+                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                  <h2 className="text-sm font-bold text-white">AI Interview Readiness</h2>
+                  <p className="text-xs text-[#94A3B8]">Technical STAR articulation and concept confidence.</p>
+                  <div className="p-4 rounded-2xl bg-[#121A2D] text-center space-y-1">
+                    <span className="text-3xl font-black text-white">79.0%</span>
+                    <span className="text-xs text-purple-400 font-semibold block">Qualified for On-Campus</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Department Readiness Table */}
+              <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                <h2 className="text-sm font-bold text-white">Institutional Department Readiness Matrix</h2>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-[#121A2D] text-[#94A3B8] border-b border-[#1E293B] uppercase text-[10px] font-bold">
+                      <tr>
+                        <th className="py-3 px-4">Department</th>
+                        <th className="py-3 px-4">Enrolled Students</th>
+                        <th className="py-3 px-4">Avg. Assessment Score</th>
+                        <th className="py-3 px-4">Placement Readiness</th>
+                        <th className="py-3 px-4">Pass Rate</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#1E293B]">
+                      {analytics?.department_performance.map((d, i) => (
+                        <tr key={i} className="hover:bg-[#121A2D]/50">
+                          <td className="py-3 px-4 font-bold text-white">{d.department}</td>
+                          <td className="py-3 px-4 text-slate-400">{d.students}</td>
+                          <td className="py-3 px-4 font-mono text-white">{d.average_score}%</td>
+                          <td className="py-3 px-4 font-mono text-[#00C2FF] font-bold">{d.readiness_percentage}%</td>
+                          <td className="py-3 px-4 font-mono text-emerald-400 font-bold">{d.pass_rate}%</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================
+              TAB 6: 🔔 ANNOUNCEMENTS
+          ============================================================ */}
+          {activeTab === 'announcements' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-black text-white">Placement Announcements</h1>
+                  <p className="text-xs text-[#94A3B8]">Broadcast drive notices, question releases, and deadlines directly to students.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddAnnouncementModal(true)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-lg shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Publish Announcement
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                {announcements.map((ann) => (
+                  <div key={ann.id} className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          ann.priority === 'URGENT'
+                            ? 'bg-rose-500/15 text-rose-400'
+                            : ann.priority === 'HIGH'
+                            ? 'bg-amber-500/15 text-amber-400'
+                            : 'bg-[#0070AD]/15 text-[#00C2FF]'
+                        }`}>
+                          {ann.priority}
+                        </span>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#121A2D] text-slate-300">
+                          Target: {ann.target_type}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-slate-500 font-mono">{ann.created_at.slice(0, 10)}</span>
+                    </div>
+
+                    <h2 className="text-base font-bold text-white">{ann.title}</h2>
+                    <p className="text-xs text-[#94A3B8] leading-relaxed">{ann.content}</p>
+                    <div className="text-[10px] text-slate-500 pt-2 border-t border-[#1E293B]">
+                      Published by: {ann.created_by}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================
+              TAB 7: 👥 ADMIN ROLES & RBAC PERMISSIONS
+          ============================================================ */}
+          {activeTab === 'roles' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-black text-white">Administrator Roles & RBAC</h1>
+                  <p className="text-xs text-[#94A3B8]">Assign faculty coordinators, placement officers, and content curators.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAssignRoleModal(true)}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-lg shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Grant Role
+                </button>
+              </div>
+
+              {/* Roles Table */}
+              <div className="rounded-3xl bg-[#0D1322] border border-[#1E293B] overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#121A2D] text-[#94A3B8] border-b border-[#1E293B] uppercase text-[10px] font-bold">
+                    <tr>
+                      <th className="py-3 px-4">Staff Email</th>
+                      <th className="py-3 px-4">Role</th>
+                      <th className="py-3 px-4">Department Scope</th>
+                      <th className="py-3 px-4">Assigned By</th>
+                      <th className="py-3 px-4">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1E293B]">
+                    {roles.map((r) => (
+                      <tr key={r.id} className="hover:bg-[#121A2D]/50">
+                        <td className="py-3 px-4 font-bold text-white font-mono">{r.user_email}</td>
+                        <td className="py-3 px-4">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#0070AD]/20 text-[#00C2FF] border border-[#0070AD]/30">
+                            {r.role.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-slate-400">{r.department || 'All Departments'}</td>
+                        <td className="py-3 px-4 text-slate-500 font-mono text-[10px]">{r.assigned_by}</td>
+                        <td className="py-3 px-4 text-slate-500 font-mono text-[10px]">{r.created_at.slice(0, 10)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================
+              TAB 8: 📋 AUDIT LOGS
+          ============================================================ */}
+          {activeTab === 'audit_logs' && (
+            <div className="space-y-6">
+              <div>
+                <h1 className="text-2xl font-black text-white">System Audit Trail</h1>
+                <p className="text-xs text-[#94A3B8]">Immutable record of administrative actions, policy adjustments, and role grants.</p>
+              </div>
+
+              <div className="rounded-3xl bg-[#0D1322] border border-[#1E293B] overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#121A2D] text-[#94A3B8] border-b border-[#1E293B] uppercase text-[10px] font-bold">
+                    <tr>
+                      <th className="py-3 px-4">Timestamp</th>
+                      <th className="py-3 px-4">Administrator</th>
+                      <th className="py-3 px-4">Action</th>
+                      <th className="py-3 px-4">Resource</th>
+                      <th className="py-3 px-4">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1E293B]">
+                    {auditLogs.map((log) => (
+                      <tr key={log.id} className="hover:bg-[#121A2D]/50 text-slate-300">
+                        <td className="py-3 px-4 font-mono text-[10px] text-slate-500">{log.timestamp.slice(0, 19).replace('T', ' ')}</td>
+                        <td className="py-3 px-4 font-mono text-white">{log.admin_email}</td>
+                        <td className="py-3 px-4">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#121A2D] text-[#00C2FF] border border-[#1E293B]">
+                            {log.action}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-slate-400">{log.resource_type} ({log.resource_id || '-'})</td>
+                        <td className="py-3 px-4 font-mono text-[10px] text-slate-400 truncate max-w-xs">{JSON.stringify(log.details)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ============================================================
+              TAB 9: ⚙️ SYSTEM SETTINGS
+          ============================================================ */}
+          {activeTab === 'settings' && (
+            <div className="space-y-6">
+              <div>
+                <h1 className="text-2xl font-black text-white">System Settings & Infrastructure</h1>
+                <p className="text-xs text-[#94A3B8]">Platform parameters, AI provider health, security isolation, and secret masking.</p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* AI Infrastructure Status */}
+                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-white">AI Engine Status & Providers</h2>
+                    <Sparkles className="w-4 h-4 text-[#00C2FF]" />
+                  </div>
+                  <div className="space-y-3 text-xs">
+                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-white block">Groq Cloud AI (High-Speed Llama-3.1)</span>
+                        <span className="text-[10px] text-slate-500">Model: {settingsData?.ai_engine.groq_model}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-emerald-400 text-[11px] font-bold block">● {settingsData?.ai_engine.groq_status}</span>
+                        <span className="text-[10px] font-mono text-slate-500">{settingsData?.ai_engine.groq_masked_key}</span>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-white block">Gemini Cloud Flash-Lite (Google)</span>
+                        <span className="text-[10px] text-slate-500">Model: {settingsData?.ai_engine.gemini_model}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-emerald-400 text-[11px] font-bold block">● {settingsData?.ai_engine.gemini_status}</span>
+                        <span className="text-[10px] font-mono text-slate-500">{settingsData?.ai_engine.gemini_masked_key}</span>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-white block">Local Ollama Assistant</span>
+                        <span className="text-[10px] text-slate-500">Model: {settingsData?.ai_engine.ollama_model}</span>
+                      </div>
+                      <span className="text-slate-400 text-[11px] font-bold">Fallback Engine</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Institutional Security Controls */}
+                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-white">Security & Secret Protection</h2>
+                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  </div>
+                  <div className="space-y-3 text-xs">
+                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-white block">Backend Secret Isolation</span>
+                        <span className="text-[10px] text-slate-500">API keys never exposed to frontend network or client state</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        Active &amp; Enforced
                       </span>
                     </div>
-                  </div>
-                </div>
 
-                {/* Diagnostic Scores Breakdown */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 p-3.5 rounded-2xl bg-[#0070AD]/5 dark:bg-[#0070AD]/10 border border-[#0070AD]/20">
-                  <div>
-                    <span className="text-[10px] text-slate-500 font-medium block">Overall Readiness</span>
-                    <span className="text-base font-extrabold text-[#0070AD] dark:text-[#00C2FF] font-mono">
-                      {candidateDetail.profile.scores?.readiness ?? 0}%
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 font-medium block">Aptitude Score</span>
-                    <span className="text-base font-extrabold text-indigo-600 dark:text-indigo-400 font-mono">
-                      {candidateDetail.profile.scores?.aptitudeScore ?? 0}%
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 font-medium block">Coding Score</span>
-                    <span className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
-                      {candidateDetail.profile.scores?.codingScore ?? 0}%
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 font-medium block">Interview Score</span>
-                    <span className="text-base font-extrabold text-purple-600 dark:text-purple-400 font-mono">
-                      {candidateDetail.profile.scores?.interviewScore ?? 0}%
-                    </span>
-                  </div>
-                </div>
-
-                {/* 2. AI Usage & Daily Limit Controller */}
-                <form onSubmit={handleSaveSettings} className="p-4 rounded-2xl bg-cyan-500/5 border border-cyan-500/20 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h4 className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
-                      <Sliders className="w-3.5 h-3.5 text-cyan-500" />
-                      Candidate AI Daily Quota
-                    </h4>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Leave empty to use global default (100 requests/day). Set to 0 to disable AI.
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min="0"
-                      max="1000"
-                      value={customAiLimit}
-                      onChange={(e) => setCustomAiLimit(e.target.value)}
-                      placeholder="Default"
-                      className="w-24 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD]"
-                    />
-                    <Button variant="primary" size="sm" type="submit" isLoading={savingSettings}>
-                      Save Limit
-                    </Button>
-                  </div>
-                </form>
-
-                {/* 3. Tests & Assessment History */}
-                <div className="space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Assessment Attempts History ({candidateDetail.attempts.length})
-                  </h4>
-
-                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-100 dark:bg-[#070D18] text-slate-500">
-                        <tr>
-                          <th className="p-2.5">Company / Round</th>
-                          <th className="p-2.5">Score</th>
-                          <th className="p-2.5">Outcome</th>
-                          <th className="p-2.5">Attempt #</th>
-                          <th className="p-2.5">Date</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-white/5">
-                        {candidateDetail.attempts.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="p-4 text-center text-slate-400">
-                              No assessment attempts logged yet.
-                            </td>
-                          </tr>
-                        ) : (
-                          candidateDetail.attempts.map((att) => (
-                            <tr key={att.id}>
-                              <td className="p-2.5 font-bold text-slate-900 dark:text-white">
-                                {att.company_id.toUpperCase()} · {att.round_id}
-                              </td>
-                              <td className="p-2.5 font-mono font-bold">{att.score}%</td>
-                              <td className="p-2.5">
-                                <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                    att.outcome.includes('PASS')
-                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                      : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                                  }`}
-                                >
-                                  {att.outcome}
-                                </span>
-                              </td>
-                              <td className="p-2.5 text-slate-400">Attempt {att.attempt_no}</td>
-                              <td className="p-2.5 text-slate-400 font-mono">
-                                {new Date(att.created_at).toLocaleString()}
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* 4. Coding Submissions */}
-                <div className="space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Code Practice Submissions ({candidateDetail.submissions.length})
-                  </h4>
-
-                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-100 dark:bg-[#070D18] text-slate-500">
-                        <tr>
-                          <th className="p-2.5">Problem</th>
-                          <th className="p-2.5">Language</th>
-                          <th className="p-2.5">Status</th>
-                          <th className="p-2.5">Exec Time</th>
-                          <th className="p-2.5">Submitted</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-white/5">
-                        {candidateDetail.submissions.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="p-4 text-center text-slate-400">
-                              No code practice submissions logged yet.
-                            </td>
-                          </tr>
-                        ) : (
-                          candidateDetail.submissions.map((sub) => (
-                            <tr key={sub.id}>
-                              <td className="p-2.5 font-bold text-slate-900 dark:text-white">
-                                {sub.problem_title || 'Coding Drill'}
-                              </td>
-                              <td className="p-2.5 font-mono uppercase">{sub.language}</td>
-                              <td className="p-2.5">
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                    sub.status === 'Accepted'
-                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                      : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                                  }`}
-                                >
-                                  {sub.status}
-                                </span>
-                              </td>
-                              <td className="p-2.5 font-mono">{sub.execution_time}ms</td>
-                              <td className="p-2.5 text-slate-400 font-mono">
-                                {new Date(sub.submitted_at).toLocaleString()}
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* 5. Direct Message / Email to Student */}
-                <form
-                  onSubmit={handleSendDm}
-                  className="p-5 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Mail className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
-                      <h4 className="font-bold text-slate-900 dark:text-white text-xs">
-                        Send In-App & Email Message to {candidateDetail.user.name}
-                      </h4>
+                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-white block">Student Password Privacy</span>
+                        <span className="text-[10px] text-slate-500">Argon2 / SHA-256 one-way hashing; passwords invisible to admins</span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        Verified
+                      </span>
                     </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#0070AD]/10 text-[#0070AD] dark:text-[#00C2FF] font-bold border border-[#0070AD]/25">
-                      From: s.j.ranjithan.07@gmail.com
-                    </span>
-                  </div>
 
+                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-white block">Active Database Engine</span>
+                        <span className="text-[10px] text-slate-500">{settingsData?.database_type}</span>
+                      </div>
+                      <span className="text-emerald-400 font-mono text-[11px] font-bold">Connected</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* ============================================================
+          MODAL: ADD COMPANY
+      ============================================================ */}
+      {showAddCompanyModal && (
+        <div className="fixed inset-0 bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="max-w-lg w-full bg-[#0D1322] border border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-white">Register Target Company</h2>
+              <button type="button" onClick={() => setShowAddCompanyModal(false)} className="text-slate-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleCreateCompany} className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-400 block mb-1">Company Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Cisco Systems"
+                  value={companyForm.name}
+                  onChange={(e) => setCompanyForm({ ...companyForm, name: e.target.value, id: e.target.value.toLowerCase().replace(/[^a-z0-9]/g, '_') })}
+                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none focus:border-[#0070AD]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-slate-400 block mb-1">Company ID (Slug)</label>
                   <input
                     type="text"
-                    value={dmSubject}
-                    onChange={(e) => setDmSubject(e.target.value)}
-                    placeholder="Subject (e.g. Assessment Feedback & Practice Guidance)"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD]"
                     required
+                    value={companyForm.id}
+                    onChange={(e) => setCompanyForm({ ...companyForm, id: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
                   />
-
-                  <textarea
-                    rows={3}
-                    value={dmBody}
-                    onChange={(e) => setDmBody(e.target.value)}
-                    placeholder="Write message… Delivered directly as an in-app message on the student's website and outbox email from s.j.ranjithan.07@gmail.com"
-                    className="w-full p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD]"
-                    required
-                  />
-
-                  <div className="flex justify-end">
-                    <Button variant="primary" size="sm" type="submit" isLoading={sendingDm} rightIcon={<Send className="w-3.5 h-3.5" />}>
-                      Deliver In-App & Email Message
-                    </Button>
-                  </div>
-                </form>
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Tier</label>
+                  <select
+                    value={companyForm.tier}
+                    onChange={(e) => setCompanyForm({ ...companyForm, tier: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  >
+                    <option value="TIER_1">Tier 1 (High Tech / Product)</option>
+                    <option value="TIER_2">Tier 2 (Enterprise Systems)</option>
+                    <option value="TIER_3">Tier 3 (Mass Recruitment)</option>
+                  </select>
+                </div>
               </div>
-            )}
+
+              <div>
+                <label className="text-slate-400 block mb-1">Description</label>
+                <textarea
+                  rows={2}
+                  placeholder="Hiring profile and engineering focus..."
+                  value={companyForm.description}
+                  onChange={(e) => setCompanyForm({ ...companyForm, description: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Official Career URL</label>
+                <input
+                  type="url"
+                  required
+                  placeholder="https://..."
+                  value={companyForm.official_career_url}
+                  onChange={(e) => setCompanyForm({ ...companyForm, official_career_url: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <Button variant="ghost" size="sm" type="button" onClick={() => setShowAddCompanyModal(false)}>Cancel</Button>
+                <Button variant="primary" size="sm" type="submit">Save Company</Button>
+              </div>
+            </form>
           </div>
         </div>
       )}
 
-      {/* ================= MODAL: SUGGESTION REVIEW ================= */}
-      {inspectSuggestion && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-2xl p-6 space-y-4 text-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
-              <div>
-                <h4 className="font-bold text-sm text-slate-900 dark:text-white">Reply & Deliver In-App Message</h4>
-                <p className="text-[11px] text-slate-500">Delivered directly into candidate's web notification feed</p>
+      {/* ============================================================
+          MODAL: ADD QUESTION WITH LIVE PREVIEW
+      ============================================================ */}
+      {showAddQuestionModal && (
+        <div className="fixed inset-0 bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="max-w-2xl w-full bg-[#0D1322] border border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4 my-8">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-white">Add Question with Live Preview</h2>
+              <button type="button" onClick={() => setShowAddQuestionModal(false)} className="text-slate-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+
+            <form onSubmit={handleCreateQuestion} className="space-y-4 text-xs">
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="text-slate-400 block mb-1">Company</label>
+                  <select
+                    value={questionForm.company_id}
+                    onChange={(e) => setQuestionForm({ ...questionForm, company_id: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  >
+                    {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Topic</label>
+                  <input
+                    type="text"
+                    required
+                    value={questionForm.topic}
+                    onChange={(e) => setQuestionForm({ ...questionForm, topic: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Difficulty</label>
+                  <select
+                    value={questionForm.difficulty}
+                    onChange={(e) => setQuestionForm({ ...questionForm, difficulty: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  >
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
+                  </select>
+                </div>
               </div>
-              <button onClick={() => setInspectSuggestion(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
 
-            {/* Candidate Progress Snapshot */}
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 flex items-center justify-between">
               <div>
-                <span className="font-bold text-slate-900 dark:text-white block text-xs">
-                  {inspectSuggestion.user_name}
-                </span>
-                <span className="text-[11px] text-slate-500 font-mono">
-                  {inspectSuggestion.user_email} {inspectSuggestion.college ? `· ${inspectSuggestion.college}` : ''}
-                </span>
-                <span className="text-[10px] text-[#0070AD] dark:text-[#00C2FF] font-semibold block mt-0.5">
-                  Target: {inspectSuggestion.target_role || 'Software Engineer'} ({inspectSuggestion.target_tier || 'Tier-1'})
-                </span>
+                <label className="text-slate-400 block mb-1">Question Prompt</label>
+                <textarea
+                  rows={3}
+                  required
+                  placeholder="Enter problem or question scenario..."
+                  value={questionForm.question}
+                  onChange={(e) => setQuestionForm({ ...questionForm, question: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                />
               </div>
-              <div className="text-right">
-                <span className="text-lg font-black text-[#0070AD] dark:text-[#00C2FF] block">
-                  {inspectSuggestion.readiness_score ?? 0}%
-                </span>
-                <span className="text-[10px] text-slate-400 font-mono">Readiness</span>
-              </div>
-            </div>
 
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase font-bold block">Suggestion Subject</span>
-              <p className="font-bold text-slate-900 dark:text-white text-sm mt-0.5">{inspectSuggestion.title}</p>
-            </div>
-
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase font-bold block">Candidate's Message</span>
-              <p className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap mt-0.5 max-h-32 overflow-y-auto">
-                {inspectSuggestion.message}
-              </p>
-            </div>
-
-            <form onSubmit={handleUpdateSuggestion} className="space-y-3 pt-1">
               <div>
-                <label className="block text-[10px] text-slate-400 uppercase font-bold mb-1">
-                  Resolution Status
-                </label>
+                <label className="text-slate-400 block mb-1">Answer Options (Multiple Choice)</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {questionForm.options.map((opt, i) => (
+                    <input
+                      key={i}
+                      type="text"
+                      placeholder={`Option ${String.fromCharCode(65 + i)}`}
+                      value={opt}
+                      onChange={(e) => {
+                        const newOpts = [...questionForm.options];
+                        newOpts[i] = e.target.value;
+                        setQuestionForm({ ...questionForm, options: newOpts });
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-slate-400 block mb-1">Correct Answer (Exact Match)</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter correct text option..."
+                    value={questionForm.correct_answer}
+                    onChange={(e) => setQuestionForm({ ...questionForm, correct_answer: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Explanation</label>
+                  <input
+                    type="text"
+                    placeholder="Step-by-step reason..."
+                    value={questionForm.explanation}
+                    onChange={(e) => setQuestionForm({ ...questionForm, explanation: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Live Preview Panel */}
+              {questionForm.question && (
+                <div className="p-4 rounded-2xl bg-[#090E1A] border border-[#0070AD]/40 space-y-2">
+                  <span className="text-[10px] text-[#00C2FF] font-bold uppercase tracking-wider block">Candidate Preview:</span>
+                  <p className="text-xs font-bold text-white">{questionForm.question}</p>
+                  <div className="grid grid-cols-2 gap-1.5 pt-1">
+                    {questionForm.options.filter(o => o.trim()).map((o, idx) => (
+                      <div key={idx} className={`p-2 rounded-lg text-[11px] border ${o === questionForm.correct_answer ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300' : 'border-[#1E293B] bg-[#121A2D]'}`}>
+                        <span className="font-mono text-slate-500 mr-1.5">{String.fromCharCode(65 + idx)}.</span>
+                        {o}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-2 flex justify-end gap-2">
+                <Button variant="ghost" size="sm" type="button" onClick={() => setShowAddQuestionModal(false)}>Cancel</Button>
+                <Button variant="primary" size="sm" type="submit">Publish to Question Bank</Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          MODAL: ADD ANNOUNCEMENT
+      ============================================================ */}
+      {showAddAnnouncementModal && (
+        <div className="fixed inset-0 bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-[#0D1322] border border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-white">Broadcast Placement Announcement</h2>
+              <button type="button" onClick={() => setShowAddAnnouncementModal(false)} className="text-slate-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleCreateAnnouncement} className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-400 block mb-1">Title</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. TCS NQT Registration Opens Next Week"
+                  value={announcementForm.title}
+                  onChange={(e) => setAnnouncementForm({ ...announcementForm, title: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-slate-400 block mb-1">Target Audience</label>
+                  <select
+                    value={announcementForm.target_type}
+                    onChange={(e) => setAnnouncementForm({ ...announcementForm, target_type: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  >
+                    <option value="ALL">All Enrolled Students</option>
+                    <option value="DEPARTMENT">Specific Department</option>
+                    <option value="YEAR">Final Year (2026 Batch)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">Priority</label>
+                  <select
+                    value={announcementForm.priority}
+                    onChange={(e) => setAnnouncementForm({ ...announcementForm, priority: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  >
+                    <option value="NORMAL">Normal</option>
+                    <option value="HIGH">High Priority</option>
+                    <option value="URGENT">Urgent Action</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Content</label>
+                <textarea
+                  rows={4}
+                  required
+                  placeholder="Details of the announcement, test schedule, links..."
+                  value={announcementForm.content}
+                  onChange={(e) => setAnnouncementForm({ ...announcementForm, content: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <Button variant="ghost" size="sm" type="button" onClick={() => setShowAddAnnouncementModal(false)}>Cancel</Button>
+                <Button variant="primary" size="sm" type="submit">Broadcast Now</Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          MODAL: GRANT ADMIN ROLE
+      ============================================================ */}
+      {showAssignRoleModal && (
+        <div className="fixed inset-0 bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-[#0D1322] border border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-white">Grant Administrator Role</h2>
+              <button type="button" onClick={() => setShowAssignRoleModal(false)} className="text-slate-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+            <form onSubmit={handleAssignRole} className="space-y-3 text-xs">
+              <div>
+                <label className="text-slate-400 block mb-1">Staff / Faculty Email</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="faculty@easwari.ac.in"
+                  value={roleForm.user_email}
+                  onChange={(e) => setRoleForm({ ...roleForm, user_email: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Role</label>
                 <select
-                  value={suggestionStatus}
-                  onChange={(e) => setSuggestionStatus(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD]"
+                  value={roleForm.role}
+                  onChange={(e) => setRoleForm({ ...roleForm, role: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
                 >
-                  <option value="PENDING">PENDING (Under Review)</option>
-                  <option value="REVIEWED">REVIEWED (Accepted by Administrator)</option>
-                  <option value="PLANNED">PLANNED (Scheduled for Implementation)</option>
-                  <option value="IMPLEMENTED">IMPLEMENTED (Feature Shipped!)</option>
-                  <option value="REJECTED">REJECTED / CLOSED</option>
+                  <option value="PLACEMENT_OFFICER">Placement Officer (Analytics, Companies, Assessments)</option>
+                  <option value="DEPT_COORDINATOR">Department Coordinator (Department Analytics & Student Review)</option>
+                  <option value="QUESTION_MANAGER">Question Manager (Curate Question Bank & Solutions)</option>
+                  <option value="SUPER_ADMIN">Super Admin (Full System Configuration)</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-400 uppercase font-bold mb-1">
-                  Your Response (Delivered to candidate as in-app message)
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="e.g., Thank you! I reviewed your DSA progress and added new company blueprints..."
-                  value={suggestionReply}
-                  onChange={(e) => setSuggestionReply(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A] text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0070AD]"
-                  required
+                <label className="text-slate-400 block mb-1">Department Scope</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Computer Science & Engineering"
+                  value={roleForm.department}
+                  onChange={(e) => setRoleForm({ ...roleForm, department: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" size="sm" type="button" onClick={() => setInspectSuggestion(null)}>
-                  Cancel
-                </Button>
-                <Button variant="primary" size="sm" type="submit" isLoading={savingSuggestion} rightIcon={<Send className="w-3.5 h-3.5" />}>
-                  Deliver In-App Message
-                </Button>
+              <div className="pt-2 flex justify-end gap-2">
+                <Button variant="ghost" size="sm" type="button" onClick={() => setShowAssignRoleModal(false)}>Cancel</Button>
+                <Button variant="primary" size="sm" type="submit">Assign Privilege</Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          MODAL: DEEP INSPECT STUDENT
+      ============================================================ */}
+      {inspectStudent && (
+        <div className="fixed inset-0 bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="max-w-2xl w-full bg-[#0D1322] border border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-6 my-8">
+            <div className="flex items-center justify-between border-b border-[#1E293B] pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-white">{inspectStudent.name}</h2>
+                <p className="text-xs text-[#94A3B8] font-mono">{inspectStudent.email} · Reg No: {inspectStudent.register_no}</p>
+              </div>
+              <button type="button" onClick={() => setInspectStudent(null)} className="text-slate-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center text-xs">
+              <div className="p-3 rounded-2xl bg-[#121A2D] border border-[#1E293B]">
+                <span className="text-[10px] text-slate-500 block">Department</span>
+                <span className="font-bold text-white">{inspectStudent.department}</span>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#121A2D] border border-[#1E293B]">
+                <span className="text-[10px] text-slate-500 block">CGPA</span>
+                <span className="font-bold text-white">{inspectStudent.cgpa}</span>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#121A2D] border border-[#1E293B]">
+                <span className="text-[10px] text-slate-500 block">Total Attempts</span>
+                <span className="font-bold text-[#00C2FF]">{inspectStudent.total_attempts}</span>
+              </div>
+              <div className="p-3 rounded-2xl bg-[#121A2D] border border-[#1E293B]">
+                <span className="text-[10px] text-slate-500 block">Best Score</span>
+                <span className="font-bold text-emerald-400">{inspectStudent.best_score ?? 'N/A'}%</span>
+              </div>
+            </div>
+
+            {/* Direct Message Form */}
+            <div className="p-4 rounded-2xl bg-[#121A2D] border border-[#1E293B] space-y-3">
+              <span className="text-xs font-bold text-white block">Send Faculty Mentorship Notice</span>
+              <form onSubmit={handleSendDm} className="space-y-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="Subject (e.g. Recommended practice for upcoming TCS drive)"
+                  value={dmSubject}
+                  onChange={(e) => setDmSubject(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-xl bg-[#0D1322] border border-[#1E293B] text-xs text-white focus:outline-none"
+                />
+                <textarea
+                  rows={2}
+                  required
+                  placeholder="Provide personalized guidance or test instructions..."
+                  value={dmBody}
+                  onChange={(e) => setDmBody(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-xl bg-[#0D1322] border border-[#1E293B] text-xs text-white focus:outline-none"
+                />
+                <div className="flex justify-end">
+                  <Button variant="primary" size="sm" type="submit" disabled={sendingDm}>
+                    <Send className="w-3.5 h-3.5 mr-1" /> {sendingDm ? 'Delivering...' : 'Send to Student'}
+                  </Button>
+                </div>
+              </form>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[#1E293B] pt-4">
+              <Button
+                variant={inspectStudent.is_suspended ? 'primary' : 'danger'}
+                size="sm"
+                onClick={() => handleToggleSuspendStudent(inspectStudent.id, inspectStudent.is_suspended)}
+              >
+                {inspectStudent.is_suspended ? 'Reactivate Student Account' : 'Suspend Account'}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setInspectStudent(null)}>Close</Button>
+            </div>
           </div>
         </div>
       )}

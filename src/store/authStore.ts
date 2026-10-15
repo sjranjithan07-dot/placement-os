@@ -22,12 +22,14 @@ export const isAdminUser = (user: AuthUser | null | undefined): boolean => {
 
 export const isCandidateOnboarded = (user?: AuthUser | null, profile?: any): boolean => {
   if (isAdminUser(user)) return true;
-  if (profile?.onboarding_completed) return true;
-  if (user?.onboarding_completed) return true;
-  if (user?.id && localStorage.getItem(`onboarding_completed_${user.id}`) === 'true') return true;
-  if (user?.email && localStorage.getItem(`onboarding_completed_${user.email.toLowerCase()}`) === 'true') return true;
-  if (profile?.college && profile?.targetCompanies && profile.targetCompanies.length > 0) return true;
-  if (localStorage.getItem('onboarding_completed') === 'true') return true;
+  if (!user || !user.id) return false;
+  // 1. Strict boolean check on backend authenticated user object
+  if (user.onboarding_completed === true) return true;
+  // 2. Strict boolean check on backend loaded profile object
+  if (profile?.onboarding_completed === true) return true;
+  // 3. User-specific localStorage fallback ONLY for this exact user ID / email
+  if (localStorage.getItem(`onboarding_completed_${user.id}`) === 'true') return true;
+  if (user.email && localStorage.getItem(`onboarding_completed_${user.email.toLowerCase()}`) === 'true') return true;
   return false;
 };
 
@@ -146,10 +148,13 @@ export const useAuthStore = create<AuthState>()(
         try {
           const result = (await api.post<{ user: AuthUser; token: string }>('/api/auth/register', { name, email, password })).data;
           localStorage.setItem('placement_os_token', result.token);
+          // New registered user starts un-onboarded
+          result.user.onboarding_completed = false;
           set({ isAuthenticated: true, isLoading: false, user: result.user });
           const userStore = (await import('./userStore')).useUserStore.getState();
+          userStore.resetProfile();
           userStore.syncFromAuth(result.user);
-          userStore.fetchProfileFromBackend();   // ← pull fresh profile from DB
+          await userStore.fetchProfileFromBackend();
           return { success: true };
         } catch (error) {
           set({ isLoading: false });
@@ -196,6 +201,7 @@ export const useAuthStore = create<AuthState>()(
         localStorage.removeItem('career_os_user');
         localStorage.removeItem('placementos_notifications');
         localStorage.removeItem('career_os_journey');
+        localStorage.removeItem('onboarding_completed');
         set({ isAuthenticated: false, user: null, isLoading: false });
         import('./userStore').then((m) => m.useUserStore.getState().resetProfile());
       },

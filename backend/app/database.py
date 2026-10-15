@@ -50,10 +50,14 @@ class PostgresConnection:
 @contextmanager
 def connection():
     if settings.database_url and settings.database_url.startswith('postgresql://'):
-        from psycopg import connect
-        from psycopg.rows import dict_row
+        try:
+            from psycopg import connect
+            from psycopg.rows import dict_row
 
-        db = PostgresConnection(connect(settings.database_url, row_factory=dict_row))
+            db = PostgresConnection(connect(settings.database_url, row_factory=dict_row, connect_timeout=2))
+        except Exception:
+            db = sqlite3.connect(settings.database_path)
+            db.row_factory = sqlite3.Row
     else:
         db = sqlite3.connect(settings.database_path)
         db.row_factory = sqlite3.Row
@@ -98,6 +102,33 @@ def init_db() -> None:
         CREATE TABLE IF NOT EXISTS suggestions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL, message TEXT NOT NULL, target_company TEXT, status TEXT NOT NULL DEFAULT 'PENDING', admin_reply TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY(user_id) REFERENCES users(id));
         CREATE INDEX IF NOT EXISTS idx_suggestions_user ON suggestions(user_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_suggestions_status ON suggestions(status, created_at DESC);
+        CREATE TABLE IF NOT EXISTS company_selections (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, company_id TEXT NOT NULL, target_role_id TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(user_id) REFERENCES users(id));
+        CREATE INDEX IF NOT EXISTS idx_company_selections_user ON company_selections(user_id);
+        CREATE TABLE IF NOT EXISTS recovery_roadmaps (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, status TEXT NOT NULL, selected_companies TEXT NOT NULL, target_role TEXT NOT NULL, previous_score REAL NOT NULL, new_score REAL, weak_topics TEXT NOT NULL, start_date TEXT NOT NULL, assessment_date TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY(user_id) REFERENCES users(id));
+        CREATE INDEX IF NOT EXISTS idx_recovery_roadmaps_user ON recovery_roadmaps(user_id, created_at DESC);
+        CREATE TABLE IF NOT EXISTS companies (id TEXT PRIMARY KEY, name TEXT NOT NULL, official_career_url TEXT NOT NULL, tier TEXT NOT NULL, description TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1, last_verified_at TEXT NOT NULL, source_url TEXT NOT NULL, data_notice TEXT NOT NULL, created_at TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_companies_tier ON companies(tier);
+        CREATE TABLE IF NOT EXISTS job_roles (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, role_name TEXT NOT NULL, hiring_program TEXT NOT NULL, difficulty_level TEXT NOT NULL, required_skills TEXT NOT NULL, eligibility TEXT NOT NULL, location TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(company_id) REFERENCES companies(id));
+        CREATE INDEX IF NOT EXISTS idx_job_roles_company ON job_roles(company_id);
+        CREATE TABLE IF NOT EXISTS hiring_processes (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, job_role_id TEXT NOT NULL, round_order INTEGER NOT NULL, round_name TEXT NOT NULL, round_type TEXT NOT NULL, round_description TEXT NOT NULL, topics TEXT NOT NULL, duration_minutes INTEGER NOT NULL, source_url TEXT NOT NULL, last_verified_at TEXT NOT NULL, applicable_hiring_program TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(company_id) REFERENCES companies(id), FOREIGN KEY(job_role_id) REFERENCES job_roles(id));
+        CREATE INDEX IF NOT EXISTS idx_hiring_processes_company ON hiring_processes(company_id, job_role_id);
+        CREATE TABLE IF NOT EXISTS interview_questions (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, job_role_id TEXT NOT NULL, topic TEXT NOT NULL, question TEXT NOT NULL, question_source TEXT NOT NULL, difficulty TEXT NOT NULL, options TEXT, correct_answer TEXT, explanation TEXT, created_at TEXT NOT NULL, FOREIGN KEY(company_id) REFERENCES companies(id));
+        CREATE INDEX IF NOT EXISTS idx_interview_questions_company ON interview_questions(company_id, job_role_id);
+        CREATE INDEX IF NOT EXISTS idx_interview_questions_source ON interview_questions(question_source);
+        CREATE TABLE IF NOT EXISTS interview_sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, company_id TEXT NOT NULL, job_role_id TEXT NOT NULL, assessment_id TEXT NOT NULL, assessment_type TEXT NOT NULL, assessment_title TEXT NOT NULL, attempt_number INTEGER NOT NULL, score REAL NOT NULL, max_score REAL NOT NULL DEFAULT 100.0, accuracy REAL NOT NULL, duration_seconds INTEGER NOT NULL, status TEXT NOT NULL, started_at TEXT NOT NULL, completed_at TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(company_id) REFERENCES companies(id));
+        CREATE INDEX IF NOT EXISTS idx_interview_sessions_user ON interview_sessions(user_id, company_id, assessment_type, attempt_number DESC);
+        CREATE TABLE IF NOT EXISTS interview_answers (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, question_id TEXT NOT NULL, topic TEXT NOT NULL, question_text TEXT NOT NULL, user_answer TEXT, correct_answer TEXT, is_correct INTEGER NOT NULL, score_awarded REAL NOT NULL, feedback TEXT, FOREIGN KEY(session_id) REFERENCES interview_sessions(id));
+        CREATE INDEX IF NOT EXISTS idx_interview_answers_session ON interview_answers(session_id);
+        CREATE TABLE IF NOT EXISTS evaluation_reports (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, technical_score REAL, aptitude_score REAL, communication_score REAL, weak_topics TEXT NOT NULL, strengths TEXT NOT NULL, ai_feedback TEXT NOT NULL, topic_breakdown TEXT NOT NULL, delta_from_previous REAL, FOREIGN KEY(session_id) REFERENCES interview_sessions(id));
+        CREATE INDEX IF NOT EXISTS idx_evaluation_reports_session ON evaluation_reports(session_id);
+        CREATE TABLE IF NOT EXISTS company_best_scores (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, company_id TEXT NOT NULL, assessment_type TEXT NOT NULL, best_session_id TEXT NOT NULL, best_score REAL NOT NULL, latest_score REAL NOT NULL, total_attempts INTEGER NOT NULL DEFAULT 1, first_score REAL NOT NULL, improvement_delta REAL NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(company_id) REFERENCES companies(id), FOREIGN KEY(best_session_id) REFERENCES interview_sessions(id), UNIQUE(user_id, company_id, assessment_type));
+        CREATE INDEX IF NOT EXISTS idx_company_best_scores_user ON company_best_scores(user_id, company_id);
+        CREATE TABLE IF NOT EXISTS announcements (id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL, target_type TEXT NOT NULL DEFAULT 'ALL', target_value TEXT, priority TEXT NOT NULL DEFAULT 'NORMAL', created_by TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT);
+        CREATE INDEX IF NOT EXISTS idx_announcements_target ON announcements(target_type, created_at DESC);
+        CREATE TABLE IF NOT EXISTS audit_logs (id TEXT PRIMARY KEY, admin_id TEXT NOT NULL, admin_email TEXT NOT NULL, action TEXT NOT NULL, resource_type TEXT NOT NULL, resource_id TEXT, details TEXT NOT NULL, ip_address TEXT, timestamp TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action, timestamp DESC);
+        CREATE TABLE IF NOT EXISTS admin_roles (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, user_email TEXT NOT NULL, role TEXT NOT NULL, department TEXT, assigned_by TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(user_id, role));
+        CREATE INDEX IF NOT EXISTS idx_admin_roles_user ON admin_roles(user_id);
         '''
         if isinstance(db, PostgresConnection):
             for statement in schema.split(';'):

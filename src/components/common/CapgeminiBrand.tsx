@@ -3,7 +3,7 @@ import { Sun, Moon } from 'lucide-react';
 
 export const PlacementOSAceIcon: React.FC<{ className?: string; color?: string }> = ({
   className = 'w-6 h-6',
-  color = '#0070AD',
+  color,
 }) => {
   return (
     <svg
@@ -12,16 +12,23 @@ export const PlacementOSAceIcon: React.FC<{ className?: string; color?: string }
       xmlns="http://www.w3.org/2000/svg"
       className={className}
     >
+      <defs>
+        <linearGradient id="aceSpadeGradient" x1="12" y1="4" x2="36" y2="40" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#0070AD" />
+          <stop offset="0.6" stopColor="#009BD6" />
+          <stop offset="1" stopColor="#00C2FF" />
+        </linearGradient>
+      </defs>
       {/* Precision Ace Spade & Circuit Geometry */}
       <path
         d="M24 4C19.2 4 14.8 7.6 13.1 12.2C10.7 18.8 15.6 25.4 20.8 29.5C21.8 30.3 22.3 31.6 22 32.8L20.5 39C20.3 39.7 20.9 40.4 21.6 40.3C23.1 40 24.9 40 26.4 40.3C27.1 40.4 27.7 39.7 27.5 39L26 32.8C25.7 31.6 26.2 30.3 27.2 29.5C32.4 25.4 37.3 18.8 34.9 12.2C33.2 7.6 28.8 4 24 4Z"
-        fill={color}
+        fill={color || "url(#aceSpadeGradient)"}
       />
       <circle cx="24" cy="18" r="5" fill="#00C2FF" opacity="0.9" />
       <path
         d="M24 14V22M20 18H28"
         stroke="#FFFFFF"
-        strokeWidth="1.5"
+        strokeWidth="1.6"
         strokeLinecap="round"
       />
     </svg>
@@ -34,25 +41,26 @@ export const PlacementOSBrandLogo: React.FC<{
   showSubtitle?: boolean;
 }> = ({ className = '', showSubtitle = true }) => {
   return (
-    <div className={`flex items-center gap-2.5 select-none shrink-0 whitespace-nowrap ${className}`}>
+    <div className={`flex items-center gap-2.5 select-none shrink-0 whitespace-nowrap group ${className}`}>
       {/* Sleek Ace Spade Emblem */}
       <div className="relative shrink-0 flex items-center justify-center">
-        <div className="w-9 h-9 rounded-xl bg-[#0070AD]/10 dark:bg-white/10 flex items-center justify-center shadow-sm">
-          <PlacementOSAceIcon className="w-6 h-6" color="#0070AD" />
+        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0070AD]/15 via-[#00C2FF]/10 to-transparent dark:from-[#0070AD]/30 dark:via-[#00C2FF]/20 dark:to-white/5 border border-[#0070AD]/25 dark:border-[#00C2FF]/40 flex items-center justify-center shadow-xs dark:shadow-[0_0_16px_rgba(0,194,255,0.2)] group-hover:shadow-[0_0_22px_rgba(0,194,255,0.35)] group-hover:scale-105 transition-all duration-300">
+          <PlacementOSAceIcon className="w-5.5 h-5.5" />
         </div>
       </div>
 
       <div className="flex flex-col">
-        <div className="flex items-center gap-1.5 whitespace-nowrap">
-          <span className="font-sans font-extrabold text-[20px] tracking-tight text-[#111827] dark:text-white leading-none">
-            Placement<span className="text-[#0070AD] dark:text-[#00C2FF]">OS</span>
+        <div className="flex items-center gap-2 whitespace-nowrap">
+          <span className="font-sans font-black text-[20px] tracking-tight text-[#0F172A] dark:text-white leading-none">
+            Placement<span className="bg-gradient-to-r from-[#0070AD] via-[#009BD6] to-[#00C2FF] bg-clip-text text-transparent">OS</span>
           </span>
-          <span className="text-[10px] font-bold text-[#0070AD] dark:text-[#00C2FF] px-1.5 py-0.5 rounded-full bg-[#0070AD]/10 dark:bg-[#00C2FF]/15 uppercase tracking-wider font-mono leading-none">
+          <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold text-[#0070AD] dark:text-[#00C2FF] px-2 py-0.5 rounded-full bg-gradient-to-r from-[#0070AD]/10 to-[#00C2FF]/15 dark:from-[#0070AD]/20 dark:to-[#00C2FF]/20 border border-[#0070AD]/20 dark:border-[#00C2FF]/30 tracking-wider font-mono shadow-xs">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#00C2FF] animate-pulse" />
             AI PREP
           </span>
         </div>
         {showSubtitle && (
-          <span className="text-[10px] text-[#6B7280] dark:text-[#9CA3AF] font-sans tracking-wide whitespace-nowrap">
+          <span className="text-[10px] text-[#64748B] dark:text-[#94A3B8] font-sans tracking-wide whitespace-nowrap mt-0.5">
             Placement Intelligence • Make It Real.
           </span>
         )}
@@ -108,27 +116,16 @@ export const CapgeminiThemeToggle: React.FC<{ className?: string }> = ({ classNa
     <button
       onClick={toggleTheme}
       type="button"
-      title={isDark ? "Switch to Bright Mode" : "Switch to Dark Mode"}
+      title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
       aria-label="Toggle Light / Dark Mode"
-      className={`flex items-center justify-between w-14 h-7 p-1 rounded-full bg-[#E5E7EB] dark:bg-[#1E293B] border border-[#D1D5DB] dark:border-white/20 transition-all cursor-pointer shadow-inner shrink-0 ${className}`}
+      className={`relative flex items-center justify-center w-9 h-9 rounded-xl bg-slate-100/90 hover:bg-slate-200/80 dark:bg-white/[0.07] dark:hover:bg-white/[0.12] border border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300 transition-all duration-200 active:scale-95 shrink-0 group ${className}`}
     >
-      <div
-        className={`w-5 h-5 rounded-full flex items-center justify-center transition-all ${
-          !isDark
-            ? 'bg-white text-[#F59E0B] shadow-sm transform translate-x-0'
-            : 'text-[#94A3B8] opacity-50'
-        }`}
-      >
-        <Sun className="w-3.5 h-3.5" />
-      </div>
-      <div
-        className={`w-5 h-5 rounded-full flex items-center justify-center transition-all ${
-          isDark
-            ? 'bg-[#0070AD] text-white shadow-sm transform translate-x-0'
-            : 'text-[#94A3B8] opacity-50'
-        }`}
-      >
-        <Moon className="w-3.5 h-3.5" />
+      <div className="relative w-4 h-4 flex items-center justify-center">
+        {isDark ? (
+          <Sun className="w-4 h-4 text-amber-400 group-hover:rotate-45 group-hover:scale-110 transition-all duration-300" />
+        ) : (
+          <Moon className="w-4 h-4 text-[#0070AD] group-hover:-rotate-12 group-hover:scale-110 transition-all duration-300" />
+        )}
       </div>
     </button>
   );

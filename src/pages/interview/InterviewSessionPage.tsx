@@ -126,10 +126,10 @@ export const InterviewSessionPage: React.FC = () => {
                 <div className="flex items-center justify-between mb-2 px-1">
                   <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider font-mono flex items-center gap-1.5">
                     <Shield className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-                    Facial & Eye Presence
+                    AI Presence Assistant
                   </span>
                   <Badge variant="outline" size="xs" className="text-[10px] text-emerald-600 dark:text-emerald-400 border-emerald-500/30 font-mono">
-                    Live Telemetry
+                    Face Mesh Active
                   </Badge>
                 </div>
                 <CameraPreview candidateName="Candidate Live Preview" className="aspect-[4/3]" />

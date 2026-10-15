@@ -11,18 +11,20 @@ export interface CopilotResponse {
 
 export type ApiKeyProvider = 'groq' | 'gemini' | 'openai' | 'custom' | 'none';
 
+export const DEFAULT_BOT_API_KEY = 'AQ.Ab8RN6LlAf2MUVGaczmAVK1WClGd2ulJ86t4ZacdZ3Zrt8_cSw';
+
 export const getKeyProvider = (key: string): ApiKeyProvider => {
   const trimmed = key.trim();
   if (!trimmed) return 'none';
   if (trimmed.startsWith('gsk_')) return 'groq';
-  if (trimmed.startsWith('AIza')) return 'gemini';
+  if (trimmed.startsWith('AIza') || trimmed.startsWith('AQ.')) return 'gemini';
   if (trimmed.startsWith('sk-')) return 'openai';
   return 'custom';
 };
 
 export const getCustomApiKey = (): string => {
-  if (typeof window === 'undefined') return '';
-  return localStorage.getItem('placementos_custom_ai_key') || '';
+  if (typeof window === 'undefined') return DEFAULT_BOT_API_KEY;
+  return localStorage.getItem('placementos_custom_ai_key') || DEFAULT_BOT_API_KEY;
 };
 
 export const setCustomApiKey = (key: string): void => {
@@ -56,18 +58,25 @@ export const testCustomApiKey = async (key: string): Promise<{ success: boolean;
 
   try {
     if (provider === 'gemini') {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${trimmed}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: 'Reply with "OK"' }] }],
-        }),
-      });
-      if (res.ok) {
-        return { success: true, message: 'Connected to Google Gemini 1.5 Flash!', provider: 'gemini' };
+      const models = ['gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest'];
+      for (const m of models) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${trimmed}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: 'Reply with "OK"' }] }],
+            }),
+          });
+          if (res.ok) {
+            return { success: true, message: `Connected to Google Gemini (${m})!`, provider: 'gemini' };
+          }
+        } catch {
+          continue;
+        }
       }
-      return { success: false, message: `Google Gemini error: HTTP ${res.status}`, provider: 'gemini' };
+      return { success: false, message: 'Google Gemini error: Could not connect to Gemini models with this key.', provider: 'gemini' };
     }
 
     if (provider === 'openai') {
@@ -139,27 +148,34 @@ export const queryPlacementCopilot = async (query: string): Promise<CopilotRespo
     const provider = getKeyProvider(customKey);
     try {
       if (provider === 'gemini') {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${customKey}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: `${SYSTEM_PROMPT}\n\nStudent question: ${trimmed}` }],
-              },
-            ],
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (content) {
-            return {
-              text: content,
-              suggestedAction: determineSuggestedAction(lower),
-            };
+        const models = ['gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest'];
+        for (const m of models) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${customKey}`;
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    role: 'user',
+                    parts: [{ text: `${SYSTEM_PROMPT}\n\nStudent question: ${trimmed}` }],
+                  },
+                ],
+              }),
+            });
+            if (res.ok) {
+              const data = await res.json();
+              const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (content) {
+                return {
+                  text: content,
+                  suggestedAction: determineSuggestedAction(lower),
+                };
+              }
+            }
+          } catch {
+            continue;
           }
         }
       } else {

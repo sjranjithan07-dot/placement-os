@@ -409,6 +409,250 @@ export const MOCK_BLUEPRINTS: Record<string, Blueprint> = {
         notes: 'Clean abstraction and running executable test cases are required to pass the Machine Coding round.'
       }
     ]
+  },
+  tcs: {
+    id: 'tcs',
+    name: 'TCS (Tata Consultancy Services)',
+    tier: 'Tier-3 Mass Recruiter & Digital Track',
+    tagline: 'TCS All India NQT evaluating Foundation Aptitude, Advanced Coding, and Technical/HR Interview for Ninja, Digital & Prime tracks.',
+    official_careers_url: 'https://www.tcs.com/careers/india',
+    roles: [
+      {
+        id: 'tcs_nqt',
+        name: 'Software Developer (Ninja 3.36 LPA / Digital 7 LPA / Prime 9-11.5 LPA)',
+        requirements: ['Numerical Ability', 'Logical Reasoning', 'Verbal Ability', 'Hands-on Coding in C/C++/Java/Python', 'DBMS & SQL', 'Academic Final Project']
+      }
+    ],
+    rounds: [
+      {
+        id: 'round-1',
+        name: 'Round 1: TCS NQT Foundation Section',
+        type: 'aptitude',
+        order: 1,
+        duration_minutes: 75,
+        topics: ['Quantitative Aptitude (Percentages, Work, Speed)', 'Logical Reasoning', 'Verbal Ability'],
+        thresholds: { excellent: 85, pass: 70, partial: 55 },
+        status: 'PASS',
+        latest_attempt: { score: 82, outcome: 'CLEARED_PASS', created_at: '1 day ago' }
+      },
+      {
+        id: 'round-2',
+        name: 'Round 2: Advanced Quant & Hands-on Coding',
+        type: 'coding',
+        order: 2,
+        duration_minutes: 90,
+        topics: ['Advanced Quantitative (Probability, P&C)', 'Array Operations', 'String Parsing', 'Dynamic Programming'],
+        thresholds: { excellent: 88, pass: 75, partial: 60 },
+        status: 'UNLOCKED',
+        latest_attempt: null
+      },
+      {
+        id: 'round-3',
+        name: 'Round 3: Technical, Managerial & HR AI Interview',
+        type: 'interview',
+        order: 3,
+        duration_minutes: 45,
+        topics: ['Core OOPs (Java/C++)', 'DBMS Normalization & SQL Joins', 'Project Architecture', 'Relocation & Shift Flexibility'],
+        thresholds: { excellent: 85, pass: 75, partial: 60 },
+        status: 'UNLOCKED',
+        latest_attempt: null
+      }
+    ],
+    evidence: [
+      {
+        topic: 'TCS NQT Tier Bands',
+        subtopic: 'Ninja vs Digital vs Prime cutoffs determined by Advanced Section coding score',
+        source: 'TCS All India NQT Official Playbook',
+        source_type: 'Campus Drive Guidelines',
+        year: 2025,
+        confidence: 'VERY_HIGH',
+        last_verified: 'January 2025',
+        notes: 'Candidates clearing the Advanced Coding section qualify directly for the 7–11.5 LPA Digital/Prime interview stream.'
+      }
+    ]
+  },
+  zoho: {
+    id: 'zoho',
+    name: 'Zoho',
+    tier: 'Tier-2 Product SaaS Leader',
+    tagline: 'Practical problem solving in C/Java with zero library helpers, followed by L2/L3 console application design.',
+    official_careers_url: 'https://www.zoho.com/careers/',
+    roles: [
+      {
+        id: 'zoho_sde',
+        name: 'Software Developer (Tenkasi / Chennai Track)',
+        requirements: ['C Programming', 'Pointers & Memory', 'Matrix Operations', 'Console Application Architecture (L2/L3)', 'Object Modeling']
+      }
+    ],
+    rounds: [
+      {
+        id: 'round-1',
+        name: 'Round 1: Aptitude & C/Java Output Tracing',
+        type: 'aptitude',
+        order: 1,
+        duration_minutes: 90,
+        topics: ['C Pointer Arithmetic', 'Precedence & Sequence Points', 'Logical Puzzles', 'Bitwise Operators'],
+        thresholds: { excellent: 85, pass: 72, partial: 58 },
+        status: 'PASS',
+        latest_attempt: { score: 86, outcome: 'CLEARED_PASS', created_at: '2 days ago' }
+      },
+      {
+        id: 'round-2',
+        name: 'Round 2: Basic Programming (L1) & App Design (L2)',
+        type: 'coding',
+        order: 2,
+        duration_minutes: 120,
+        topics: ['Spiral Matrix', 'Pattern Printing', 'Railway Ticket Reservation System', 'Taxi Booking Engine'],
+        thresholds: { excellent: 90, pass: 78, partial: 62 },
+        status: 'UNLOCKED',
+        latest_attempt: null
+      },
+      {
+        id: 'round-3',
+        name: 'Round 3: Technical Architecture & Culture Fit AI Interview',
+        type: 'interview',
+        order: 3,
+        duration_minutes: 45,
+        topics: ['Code Walkthrough of L2 App', 'Data Structure Justifications', 'Zero-Framework Mindset', 'Product Passion'],
+        thresholds: { excellent: 88, pass: 75, partial: 60 },
+        status: 'UNLOCKED',
+        latest_attempt: null
+      }
+    ],
+    evidence: [
+      {
+        topic: 'L2 Console Application Expectation',
+        subtopic: 'Zero built-in collections; clean modular separation of passenger/ticket queues',
+        source: 'Zoho Campus Recruitment Panel Debriefs',
+        source_type: 'Campus Drive Survey',
+        year: 2025,
+        confidence: 'VERY_HIGH',
+        last_verified: 'February 2025',
+        notes: 'Zoho interviewers review your code directly in the terminal; ensure state persistence and corner case validation.'
+      }
+    ]
+  },
+  infosys: {
+    id: 'infosys',
+    name: 'Infosys',
+    tier: 'Tier-3 Global IT Consulting',
+    tagline: 'Infosys Campus Drive & HackWithInfy evaluating mathematical thinking, pseudocode, and high-tier DSE/SP coding.',
+    official_careers_url: 'https://career.infosys.com/',
+    roles: [
+      {
+        id: 'infosys_se',
+        name: 'Systems Engineer (SE) / Specialist Programmer (SP)',
+        requirements: ['Mathematical Thinking', 'Reasoning Ability', 'Pseudocode Analysis', 'Hands-on Coding (Greedy, DP)', 'Core Java/Python']
+      }
+    ],
+    rounds: [
+      {
+        id: 'round-1',
+        name: 'Round 1: Online Assessment (5 Sections)',
+        type: 'aptitude',
+        order: 1,
+        duration_minutes: 100,
+        topics: ['Mathematical Thinking', 'Reasoning Ability', 'Verbal Ability', 'Pseudocode Tracing', 'Numerical Puzzles'],
+        thresholds: { excellent: 85, pass: 70, partial: 55 },
+        status: 'PASS',
+        latest_attempt: { score: 80, outcome: 'CLEARED_PASS', created_at: '3 days ago' }
+      },
+      {
+        id: 'round-2',
+        name: 'Round 2: Hands-on Coding (DSE & SP Upgrade)',
+        type: 'coding',
+        order: 2,
+        duration_minutes: 90,
+        topics: ['Dynamic Programming', 'Greedy Algorithms', 'String Permutations', 'Graph Traversals'],
+        thresholds: { excellent: 88, pass: 75, partial: 60 },
+        status: 'UNLOCKED',
+        latest_attempt: null
+      },
+      {
+        id: 'round-3',
+        name: 'Round 3: Technical & HR AI Interview',
+        type: 'interview',
+        order: 3,
+        duration_minutes: 40,
+        topics: ['Core Java / Python', 'OOP Principles', 'DBMS Normalization & SQL', 'Mysuru Training Readiness'],
+        thresholds: { excellent: 85, pass: 75, partial: 60 },
+        status: 'UNLOCKED',
+        latest_attempt: null
+      }
+    ],
+    evidence: [
+      {
+        topic: 'Pseudocode & Sectional Cutoffs',
+        subtopic: 'All 5 sections carry strict independent sectional cutoffs',
+        source: 'Infosys Campus Recruitment Guidelines',
+        source_type: 'Evaluator Rubric',
+        year: 2025,
+        confidence: 'HIGH',
+        last_verified: 'January 2025',
+        notes: 'Sectional time limits are strictly enforced; unused time in reasoning does not transfer to coding.'
+      }
+    ]
+  },
+  accenture: {
+    id: 'accenture',
+    name: 'Accenture',
+    tier: 'Tier-2 Global Technology Consulting',
+    tagline: 'Cognitive assessment, pseudocode analysis, and hands-on coding for Associate Software Engineer (ASE) and Full Stack Engineer (FSE).',
+    official_careers_url: 'https://www.accenture.com/in-en/careers',
+    roles: [
+      {
+        id: 'accenture_ase',
+        name: 'Associate Software Engineer (ASE 4.5 LPA / FSE 6.5 LPA)',
+        requirements: ['Critical Thinking', 'Abstract Reasoning', 'Pseudocode', 'Hands-on Coding in C/C++/Java/Python', 'Spoken English Fluency']
+      }
+    ],
+    rounds: [
+      {
+        id: 'round-1',
+        name: 'Round 1: Cognitive & Technical Assessment',
+        type: 'aptitude',
+        order: 1,
+        duration_minutes: 90,
+        topics: ['Critical Thinking', 'Abstract Reasoning', 'Pseudocode Tracing', 'Cloud & Security Basics'],
+        thresholds: { excellent: 85, pass: 70, partial: 55 },
+        status: 'PASS',
+        latest_attempt: { score: 84, outcome: 'CLEARED_PASS', created_at: 'Last week' }
+      },
+      {
+        id: 'round-2',
+        name: 'Round 2: Hands-on Coding Assessment',
+        type: 'coding',
+        order: 2,
+        duration_minutes: 45,
+        topics: ['Array Transformations', 'String Searching', 'Bitwise Logic', 'Recursion'],
+        thresholds: { excellent: 88, pass: 75, partial: 60 },
+        status: 'UNLOCKED',
+        latest_attempt: null
+      },
+      {
+        id: 'round-3',
+        name: 'Round 3: Communication & Technical AI Interview',
+        type: 'interview',
+        order: 3,
+        duration_minutes: 40,
+        topics: ['Spoken English Fluency', 'Academic Project Deep-Dive', 'STAR Situational Questions', 'Team Collaboration'],
+        thresholds: { excellent: 85, pass: 75, partial: 60 },
+        status: 'UNLOCKED',
+        latest_attempt: null
+      }
+    ],
+    evidence: [
+      {
+        topic: 'Cognitive Eliminatory Cutoff',
+        subtopic: 'Round 1 results are displayed within 5 minutes; passing unlocks Round 2 coding immediately',
+        source: 'Accenture Discovery Stage Framework',
+        source_type: 'Campus Drive Survey',
+        year: 2025,
+        confidence: 'HIGH',
+        last_verified: 'January 2025',
+        notes: 'Coding round requires passing both public and private test cases with zero runtime errors.'
+      }
+    ]
   }
 };
 
