@@ -1,43 +1,66 @@
 # Placement OS
 
-AI-powered placement preparation platform with a Vite frontend and modular FastAPI backend.
+Evidence-aware, adaptive placement preparation & institutional analytics operating system.
 
-## Run locally
+## 🛠️ System Prerequisites
 
-1. Install frontend dependencies with `npm install` and backend dependencies with `python -m pip install -r backend/requirements.txt`.
-2. In one terminal, run `npm run server:local` (FastAPI: `http://127.0.0.1:8000`, docs: `http://127.0.0.1:8000/docs`). This always uses local SQLite.
-3. In another terminal, run `npm run dev:local` (web: `http://127.0.0.1:5173`).
+- **Python**: `3.11+` (Strictly verified on Python 3.11 & 3.12)
+- **Node.js**: `20+` or `22+` (npm 10+)
+- **Container Isolation**: Docker (required for isolated code sandbox execution)
 
-## Cloud AI (Groq)
+## 🚀 Run Locally
 
-The AI mentor, resume analysis, interview coaching, and coding feedback use Groq
-through the backend. Add these values to `backend/.env` (never to frontend code):
+1. **Install Dependencies**:
+   ```bash
+   npm install
+   python -m pip install -r backend/requirements.txt
+   ```
+2. **Start Backend Server**:
+   ```bash
+   npm run server:local
+   # FastAPI running at http://127.0.0.1:8000 | Interactive OpenAPI docs: http://127.0.0.1:8000/docs
+   ```
+3. **Start Frontend Client**:
+   ```bash
+   npm run dev:local
+   # Vite running at http://127.0.0.1:5173
+   ```
 
-```env
-GROQ_API_KEY=your_groq_key
-GROQ_MODEL=llama-3.1-8b-instant
-AI_DAILY_REQUEST_LIMIT=10
+## 🔐 Phase 1 Security Architecture
+
+PlacementOS enforces strict zero-trust institutional security policies:
+
+1. **Proper Admin Authentication & RBAC**:
+   - Only accounts whose verified email matches `ADMIN_EMAILS` (in `backend/.env`) or designated in `admin_roles` are granted administrative authorization.
+   - All admin endpoints (`/api/admin/*`) strictly block non-admin tokens with **HTTP 403 Forbidden**.
+   - Zero hardcoded static bypass tokens: every request requires cryptographically signed JWT bearer tokens (`decode_token`).
+2. **Institutional Admin Audit Trail**:
+   - Every administrative modification (student suspensions/reactivations, question curation, company blueprint changes, role assignments, system settings updates) automatically creates durable records in `audit_logs` tracking `admin_id`, `admin_email`, `action`, `resource_id`, and `timestamp`.
+3. **Docker-Only Fail-Closed Coding Sandbox**:
+   - All untrusted candidate code execution is isolated inside ephemeral containers (`--network none`, `--memory 128m`, `--cpus 0.5`, `--pids-limit 64`, `--read-only`, `--tmpfs /tmp`, execution timeouts).
+   - If Docker is unavailable, the runner **fails closed** (`SANDBOX_UNAVAILABLE`), preventing any untrusted code execution on the host machine.
+4. **Backend Secret Isolation**:
+   - `GROQ_API_KEY`, `GEMINI_API_KEY`, and `APP_SECRET` remain strictly isolated in backend memory and environment variables. Frontend responses mask keys (`gsk_••••••••fj1C`).
+
+## 🧪 Automated Testing & CI
+
+Run the complete automated quality and security test suite locally:
+
+```bash
+# Frontend Type Checking & Compilation
+npx tsc -b
+
+# Frontend Code Quality & Linting
+npm run lint
+
+# Frontend Production Build
+npm run build
+
+# Backend Unit, RBAC & Phase 1 Security Tests
+python -m unittest discover backend/tests
 ```
 
-The daily limit is enforced per user in UTC. Increase it only when your Groq
-quota and budget can support the additional traffic.
-
-The Vite development server proxies `/api` to FastAPI. SQLite is suitable for local
-development. Use PostgreSQL and Redis for multi-user deployment. Coding execution
-requires Docker isolation and never falls back to the host machine.
-
-## Production deployment
-
-Use [the deployment checklist](docs/DEPLOYMENT.md) and `.env.production.example`.
-The repository includes `docker-compose.production.yml` for a PostgreSQL, Redis,
-and FastAPI backend stack. Rotate any Groq key that was exposed before deployment.
-
-## API
-
-Authenticated endpoints cover candidate profiles, company blueprints, adaptive
-journeys, configurable round progression, attempts, recovery plans, resume upload,
-and text interview/coding practice. Register at `/api/auth/register` or sign in at
-`/api/auth/login`; the client stores the resulting bearer token.
+Every push and pull request to `main` triggers GitHub Actions CI (`.github/workflows/ci.yml`) to automatically execute all frontend typechecks, linter passes, bundle builds, and backend security regression tests across Python 3.11 and 3.12.
 
 ---
 

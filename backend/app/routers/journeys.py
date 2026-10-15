@@ -13,6 +13,7 @@ def get_journey(company_id:str,role_id:str,user:dict=Depends(current_user)):
     try:return {'data':journey.current_journey(user['id'],company_id,role_id),'status':200}
     except ValueError as error:raise HTTPException(404,str(error))
 @router.post('/assessments/submit',status_code=201)
+@router.post('/submit',status_code=201)
 def submit_assessment(payload:AssessmentSubmitIn,user:dict=Depends(current_user)):
     try:return {'data':journey.submit(user['id'],payload.model_dump()),'status':201}
     except ValueError as error:raise HTTPException(422,str(error))

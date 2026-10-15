@@ -27,12 +27,11 @@ _DOCKER_AVAILABLE = None
 
 def is_docker_available() -> bool:
     """Check if Docker is installed AND daemon is running and responsive."""
+    if not shutil.which('docker'):
+        return False
     global _DOCKER_AVAILABLE
     if _DOCKER_AVAILABLE is not None:
         return _DOCKER_AVAILABLE
-    if not shutil.which('docker'):
-        _DOCKER_AVAILABLE = False
-        return False
     try:
         res = subprocess.run(['docker', 'info'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2)
         _DOCKER_AVAILABLE = (res.returncode == 0)
@@ -42,7 +41,7 @@ def is_docker_available() -> bool:
 
 
 def run(language: str, code: str, tests: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Execute code against test cases with Docker isolation or secure local fallback."""
+    """Execute code against test cases with Docker isolation or fail closed."""
     lang_key = language.lower().strip()
     if lang_key in ('js', 'node'):
         lang_key = 'javascript'
@@ -61,12 +60,26 @@ def run(language: str, code: str, tests: List[Dict[str, Any]]) -> Dict[str, Any]
             'tests': []
         }
 
-    # If Docker daemon is active, use container runner
-    if is_docker_available() and lang_key in DOCKER_IMAGES and DOCKER_IMAGES[lang_key][1]:
-        return _run_docker(lang_key, code, tests)
+    # Strict Docker Isolation: If Docker daemon is active, execute inside container
+    if is_docker_available():
+        if lang_key in DOCKER_IMAGES and DOCKER_IMAGES[lang_key][1]:
+            return _run_docker(lang_key, code, tests)
+        return {
+            'status': 'SANDBOX_IMAGE_UNAVAILABLE',
+            'message': f'Container image for runtime {lang_key} is not configured.',
+            'tests': []
+        }
 
-    # Local fallback runner
-    return _run_local_process(lang_key, code, tests)
+    # Fail closed: Host process execution is disabled for security unless explicitly permitted for offline local dev
+    allow_insecure_host = os.getenv('ALLOW_UNSAFE_HOST_SANDBOX', 'false').lower() in ('true', '1')
+    if allow_insecure_host:
+        return _run_local_process(lang_key, code, tests)
+
+    return {
+        'status': 'SANDBOX_UNAVAILABLE',
+        'message': 'Code execution sandbox is unavailable. An isolated Docker runtime is required for secure execution; host process fallback is disabled for security.',
+        'tests': []
+    }
 
 
 def _run_docker(lang_key: str, code: str, tests: List[Dict[str, Any]]) -> Dict[str, Any]:

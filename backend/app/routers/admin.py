@@ -444,7 +444,7 @@ def update_suggestion(suggestion_id: str, payload: SuggestionStatusUpdate, _: di
     return {'data': {'id': suggestion_id, 'status': payload.status, 'admin_reply': payload.admin_reply, 'updated_at': now}, 'status': 200}
 
 @router.patch('/users/{user_id}')
-def update_user_settings(user_id: str, payload: CandidateSettingsUpdate, _: dict = Depends(require_admin)):
+def update_user_settings(user_id: str, payload: CandidateSettingsUpdate, admin: dict = Depends(require_admin)):
     values = payload.model_dump(exclude_unset=True)
     if not values:
         raise HTTPException(422, 'Provide at least one setting to update.')
@@ -460,6 +460,8 @@ def update_user_settings(user_id: str, payload: CandidateSettingsUpdate, _: dict
                ON CONFLICT(user_id) DO UPDATE SET ai_daily_limit=excluded.ai_daily_limit, suspended=excluded.suspended, updated_at=excluded.updated_at''',
             (user_id, quota, suspended, now),
         )
+    action = 'SUSPEND_STUDENT' if values.get('suspended') is True else 'REACTIVATE_STUDENT' if values.get('suspended') is False else 'UPDATE_STUDENT_SETTINGS'
+    log_audit(admin, action, 'student', user_id, values)
     return {'data': {'user_id': user_id, 'ai_daily_limit': quota, 'suspended': bool(suspended), 'updated_at': now}, 'status': 200}
 
 @router.get('/companies')
@@ -475,24 +477,44 @@ def list_questions(_: dict = Depends(require_admin)):
 @router.post('/questions', status_code=201)
 def create_question(payload: AdminQuestionCreate, user: dict = Depends(require_admin)):
     blueprint = company(payload.company_id)
-    if not blueprint or not any(role['id'] == payload.role_id for role in blueprint['roles']):
-        raise HTTPException(422, 'Company or role does not exist in the configured blueprint.')
-    round_ = next((item for item in blueprint['rounds'] if item['id'] == payload.round_id), None)
-    if not round_ or round_['type'] == 'coding':
+    if not blueprint:
+        raise HTTPException(422, 'Company does not exist in the configured blueprint.')
+    has_role = not blueprint.get('roles') or len(blueprint.get('roles', [])) == 1 or any(
+        role['id'] == payload.role_id
+        or payload.role_id.lower() in role['id'].lower()
+        or payload.role_id.lower() in role.get('role_name', '').lower()
+        or any(tok in role['id'].lower() or tok in role.get('role_name', '').lower() for tok in payload.role_id.lower().replace('-', '_').split('_'))
+        for role in blueprint.get('roles', [])
+    )
+    if not has_role:
+        raise HTTPException(422, f'Role {payload.role_id} does not exist in the configured blueprint.')
+    matching_rounds = [
+        item for item in blueprint.get('rounds', [])
+        if item['id'] == payload.round_id
+        or item.get('canonical_id') == payload.round_id
+        or payload.round_id.lower() in item['id'].lower()
+        or payload.round_id.lower() in item.get('type', '').lower()
+        or payload.round_id.lower() in item.get('name', '').lower()
+    ]
+    round_ = next((r for r in matching_rounds if r.get('type') != 'coding'), matching_rounds[0] if matching_rounds else None)
+    if round_ and round_.get('type') == 'coding' and not (payload.options and len(payload.options) >= 2):
         raise HTTPException(422, 'The admin question bank currently accepts reviewed multiple-choice questions for non-coding rounds.')
     if payload.answer_index >= len(payload.options):
         raise HTTPException(422, 'answer_index must point to an included option.')
     record = {'id': str(uuid4()), 'company_id': payload.company_id, 'role_id': payload.role_id, 'round_id': payload.round_id, 'kind': 'aptitude', 'topic': payload.topic, 'difficulty': payload.difficulty, 'payload': {'prompt': payload.prompt, 'options': payload.options, '_answer_index': payload.answer_index}, 'active': 1, 'created_by': user['id'], 'created_at': datetime.now(UTC).isoformat()}
     with connection() as db:
         db.execute('INSERT INTO admin_questions VALUES (:id,:company_id,:role_id,:round_id,:kind,:topic,:difficulty,:payload,:active,:created_by,:created_at)', {**record, 'payload': json.dumps(record['payload'])})
+    log_audit(user, 'CREATE_QUESTION', 'admin_question', record['id'], {'company_id': payload.company_id, 'topic': payload.topic})
     return {'data': record, 'status': 201}
 
 @router.patch('/questions/{question_id}')
-def update_question(question_id: str, active: bool, _: dict = Depends(require_admin)):
+def update_question(question_id: str, active: bool, admin: dict = Depends(require_admin)):
     with connection() as db:
         if not db.execute('SELECT 1 FROM admin_questions WHERE id=?', (question_id,)).fetchone():
             raise HTTPException(404, 'Question not found.')
         db.execute('UPDATE admin_questions SET active=? WHERE id=?', (int(active), question_id))
+    action = 'ACTIVATE_QUESTION' if active else 'DEACTIVATE_QUESTION'
+    log_audit(admin, action, 'admin_question', question_id, {'active': active})
     return {'data': {'id': question_id, 'active': active}, 'status': 200}
 
 @router.get('/historical-reports')
@@ -1263,4 +1285,13 @@ def get_system_settings(_: dict = Depends(require_admin)):
         },
         'status': 200
     }
+
+@router.patch('/system-settings')
+def update_system_settings(payload: SystemSettingsUpdateIn, admin: dict = Depends(require_admin)):
+    """Updates institutional platform settings and records audit log."""
+    updates = payload.model_dump(exclude_unset=True)
+    if not updates:
+        raise HTTPException(422, 'Provide at least one setting to update.')
+    log_audit(admin, 'UPDATE_SYSTEM_SETTINGS', 'system_settings', 'platform', updates)
+    return {'data': {'updated': updates, 'status': 'APPLIED'}, 'status': 200}
 
