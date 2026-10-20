@@ -28,9 +28,9 @@ export const PublicLayout: React.FC = () => {
 
   const navLinks = [
     { label: 'Home', path: '/' },
-    { label: 'Features', path: '/#features' },
+    { label: 'Features', path: '/features' },
     { label: 'Companies', path: '/#companies' },
-    { label: 'FAQ', path: '/#faq' },
+    { label: 'FAQ', path: '/faq' },
     { label: 'Contact', path: '/contact' },
   ];
 
@@ -63,7 +63,7 @@ export const PublicLayout: React.FC = () => {
             </Link>
 
             {/* Center Navigation Links — Glass Dock */}
-            <nav className="hidden lg:flex items-center gap-1 p-1 rounded-xl bg-slate-100/70 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/[0.06] backdrop-blur-md">
+            <nav className="hidden lg:flex items-center gap-1 p-1 rounded-xl bg-slate-100/70 dark:bg-white/[0.04] border border-slate-200/60 dark:border-white/0.06 backdrop-blur-md">
               {navLinks.map((link) => {
                 const isActive = location.pathname === link.path;
                 return (
@@ -129,8 +129,8 @@ export const PublicLayout: React.FC = () => {
       {/* Spacer to prevent content jump under fixed navbar */}
       <div className="h-20 sm:h-24 shrink-0" aria-hidden="true" />
 
-      {/* Main Page Outlet */}
-      <main className="flex-1 w-full">
+      {/* Main Page Outlet with consistent container */}
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         <Outlet />
       </main>
 

@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from .core.config import settings
 from .database import init_db
-from .routers import admin, ai_interview, attempt_history, auth, coding_engine, companies, dashboard, journeys, local_ai, notifications, practice, questions, recovery_roadmap, resume, suggestions, vision
+from .routers import admin, ai_interview, attempt_history, auth, coding_engine, companies, dashboard, journeys, local_ai, notifications, practice, questions, recovery_roadmap, resume, suggestions, targets, vision
 from .services.rate_limit import enforce_request_limit
 
 @asynccontextmanager
@@ -62,6 +62,9 @@ app.include_router(coding_engine.router)
 app.include_router(vision.router)
 app.include_router(recovery_roadmap.router)
 app.include_router(attempt_history.router)
+app.include_router(targets.router)
 
-@app.get('/api/health',tags=['system'])
-def health(): return {'data':{'service':'placementai-fastapi','status':'ok'},'status':200}
+@app.get('/health', tags=['system'])
+@app.get('/api/health', tags=['system'])
+def health():
+    return {'data': {'service': 'placementai-fastapi', 'status': 'ok'}, 'status': 200}

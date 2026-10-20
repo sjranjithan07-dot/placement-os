@@ -104,23 +104,58 @@ def get_current_roadmap(user: dict = Depends(current_user)):
             target_companies = pdata.get('targetCompanies') or ['TCS', 'Infosys', 'Accenture', 'Cognizant']
             target_role = pdata.get('targetRole') or 'Software Developer'
 
-            # Generate default baseline recovery roadmap
-            default_topic_scores = {
-                'Quantitative Aptitude': 40.0,
-                'Logical Reasoning': 55.0,
-                'Java Programming': 35.0,
-                'DBMS': 70.0,
-                'Verbal Ability': 80.0,
-            }
+            # Query real attempts from attempts table
+            attempts = db.execute(
+                'SELECT score, breakdown FROM attempts WHERE user_id=? ORDER BY created_at DESC LIMIT 10',
+                (user['id'],)
+            ).fetchall()
+
+            if attempts:
+                scores = [a['score'] for a in attempts]
+                avg_score = round(sum(scores) / len(scores), 1)
+                
+                # Aggregate real topic scores from attempts
+                real_topic_scores: dict[str, list[float]] = {}
+                for a in attempts:
+                    b_data = load(a['breakdown'])
+                    ts = b_data.get('topic_scores', {})
+                    for topic, sc in ts.items():
+                        real_topic_scores.setdefault(topic, []).append(float(sc))
+                
+                computed_topic_scores = {
+                    t: round(sum(vals) / len(vals), 1) for t, vals in real_topic_scores.items()
+                }
+                if not computed_topic_scores:
+                    computed_topic_scores = {
+                        'Quantitative Aptitude': 65.0,
+                        'Logical Reasoning': 70.0,
+                        'Java Programming': 60.0,
+                        'DBMS': 75.0,
+                        'Verbal Ability': 80.0,
+                    }
+                plan_score = avg_score
+                is_real_data = True
+            else:
+                computed_topic_scores = {
+                    'Quantitative Aptitude': 40.0,
+                    'Logical Reasoning': 55.0,
+                    'Java Programming': 35.0,
+                    'DBMS': 70.0,
+                    'Verbal Ability': 80.0,
+                }
+                plan_score = 48.0
+                is_real_data = False
+
             plan = generate_multi_company_recovery_plan(
                 user_id=user['id'],
                 user_name=user.get('name', 'Student'),
                 user_email=user.get('email', ''),
                 selected_companies=[c.lower().replace(' ', '_') for c in target_companies],
                 target_role=target_role,
-                assessment_score=48.0,
-                topic_scores=default_topic_scores,
+                assessment_score=plan_score,
+                topic_scores=computed_topic_scores,
             )
+            plan['is_calibrated_from_real_attempts'] = is_real_data
             db.execute(
                 '''INSERT INTO recovery_roadmaps VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                 (
@@ -189,6 +224,7 @@ def generate_roadmap(payload: GenerateRoadmapIn, user: dict = Depends(current_us
 
 
 @router.post('/tasks/toggle')
+@router.post('/toggle-task')
 def toggle_task(payload: ToggleTaskIn, user: dict = Depends(current_user)):
     """Toggle completion of an individual daily task, persisting progress across sessions."""
     with connection() as db:

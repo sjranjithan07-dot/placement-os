@@ -15,9 +15,8 @@ export interface AuthUser {
 
 export const isAdminUser = (user: AuthUser | null | undefined): boolean => {
   if (!user) return false;
-  if (user.role === 'admin') return true;
-  const email = (user.email || '').toLowerCase().trim();
-  return email === 's.j.ranjithan.07@gmail.com' || email === 'admin@placementos.ai';
+  // Strictly enforce server-verified role; no client email bypasses
+  return user.role === 'admin';
 };
 
 export const isCandidateOnboarded = (user?: AuthUser | null, profile?: any): boolean => {
@@ -37,6 +36,7 @@ export interface AuthState {
   isAuthenticated: boolean;
   user: AuthUser | null;
   isLoading: boolean;
+  verifySession: () => Promise<boolean>;
   login: (email?: string, password?: string) => Promise<{ success: boolean; error?: string }>;
   loginWithGoogle: () => void;
   loginWithAdminKey: (adminKey: string) => Promise<{ success: boolean; error?: string }>;
@@ -47,6 +47,7 @@ export interface AuthState {
   setUser: (user: AuthUser | null) => void;
 }
 
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
@@ -54,7 +55,26 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       isLoading: false,
 
+      verifySession: async () => {
+        const token = localStorage.getItem('placement_os_token');
+        if (!token) {
+          set({ isAuthenticated: false, user: null, isLoading: false });
+          return false;
+        }
+        try {
+          const res = (await api.get<{ data: AuthUser }>('/api/auth/me')).data;
+          const verifiedUser = (res as any)?.data || res;
+          set({ isAuthenticated: true, user: verifiedUser, isLoading: false });
+          return true;
+        } catch (error) {
+          localStorage.removeItem('placement_os_token');
+          set({ isAuthenticated: false, user: null, isLoading: false });
+          return false;
+        }
+      },
+
       login: async (email?: string, password?: string) => {
+
         set({ isLoading: true });
         try {
           const result = (await api.post<{ user: AuthUser; token: string }>('/api/auth/login', { email, password })).data;
@@ -100,8 +120,10 @@ export const useAuthStore = create<AuthState>()(
         try {
           const result = (await api.post<{ user: AuthUser; token: string }>('/api/auth/register', { name, email, password })).data;
           localStorage.setItem('placement_os_token', result.token);
-          // New registered user starts un-onboarded
+          // New registered user starts with student role and un-onboarded
+          result.user.role = 'student';
           result.user.onboarding_completed = false;
+
           set({ isAuthenticated: true, isLoading: false, user: result.user });
           const userStore = (await import('./userStore')).useUserStore.getState();
           userStore.resetProfile();

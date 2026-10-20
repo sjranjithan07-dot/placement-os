@@ -21,6 +21,19 @@ class ApiService {
     this.baseUrl = baseUrl;
   }
 
+  private handleUnauthorized(endpoint: string): void {
+    const isAuthCall = endpoint.includes('/login') || endpoint.includes('/register');
+    if (isAuthCall) {
+      return;
+    }
+    localStorage.removeItem('placement_os_token');
+    try { localStorage.removeItem('placement_auth_storage'); } catch (_) {}
+    const currentPath = window.location.pathname;
+    if (!currentPath.startsWith('/login') && !currentPath.startsWith('/register')) {
+      window.location.href = '/login';
+    }
+  }
+
   private async request<T>(method: string, endpoint: string, body?: unknown, params?: Record<string, string | number>): Promise<ApiResponse<T>> {
     const url = new URL(`${this.baseUrl}${endpoint}`, window.location.origin);
     Object.entries(params ?? {}).forEach(([key, value]) => url.searchParams.set(key, String(value)));
@@ -32,6 +45,9 @@ class ApiService {
     });
     const payload = await response.json().catch(() => null) as ApiResponse<T> | { data?: { error?: ApiError }; message?: string } | null;
     if (!response.ok) {
+      if (response.status === 401) {
+        this.handleUnauthorized(endpoint);
+      }
       const error = (payload as { data?: { error?: ApiError } } | null)?.data?.error;
       throw Object.assign(new Error(error?.message || payload?.message || 'Request failed.'), { statusCode: response.status, details: error?.details });
     }
@@ -57,6 +73,9 @@ class ApiService {
     });
     const payload = await response.json().catch(() => null) as ApiResponse<T> | { data?: { error?: ApiError }; message?: string } | null;
     if (!response.ok) {
+      if (response.status === 401) {
+        this.handleUnauthorized(endpoint);
+      }
       const error = (payload as { data?: { error?: ApiError } } | null)?.data?.error;
       throw Object.assign(new Error(error?.message || payload?.message || 'Request failed.'), { statusCode: response.status, details: error?.details });
     }

@@ -70,6 +70,7 @@ export const JourneyPage: React.FC = () => {
     simulateSolveNextProblem,
     resetCodingProgress,
     simulateCompleteInterview,
+    syncWithUserScores,
   } = useJourneyStore();
 
   // Modal Dialog States
@@ -78,6 +79,13 @@ export const JourneyPage: React.FC = () => {
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'sections' | 'aiFeedback'>('overview');
   const [showCelebrationNotice, setShowCelebrationNotice] = useState(false);
+
+  // Sync journey milestones with verified assessment telemetry
+  useEffect(() => {
+    if (profile?.scores) {
+      syncWithUserScores(profile.scores);
+    }
+  }, [profile?.scores, syncWithUserScores]);
 
   // Generate list of companies based on user's interests from onboarding
   const availableCompanies = targetCompanies && targetCompanies.length > 0 

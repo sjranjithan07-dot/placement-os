@@ -30,6 +30,7 @@ import {
   X,
   HelpCircle,
   ExternalLink,
+  ShieldCheck,
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
@@ -187,10 +188,6 @@ export const RoadmapPage: React.FC = () => {
   const [mockAnswers, setMockAnswers] = useState<Record<number, number>>({});
   const [submittingMock, setSubmittingMock] = useState(false);
 
-  // Notifications Modal
-  const [showEmailModal, setShowEmailModal] = useState(false);
-  const [notifications, setNotifications] = useState<ScheduledEmail[]>([]);
-
   // Load Roadmap from backend
   const loadRoadmap = useCallback(async () => {
     try {
@@ -208,21 +205,9 @@ export const RoadmapPage: React.FC = () => {
     }
   }, []);
 
-  const loadNotifications = useCallback(async () => {
-    try {
-      const res = await api.get<ScheduledEmail[]>('/api/recovery-roadmap/notifications');
-      if (res.data) {
-        setNotifications(res.data);
-      }
-    } catch {
-      // Handled gracefully
-    }
-  }, []);
-
   useEffect(() => {
     void loadRoadmap();
-    void loadNotifications();
-  }, [loadRoadmap, loadNotifications]);
+  }, [loadRoadmap]);
 
   // Toggle Task Completion
   const handleToggleTask = async (dayNumber: number, taskId: string) => {
@@ -303,7 +288,6 @@ export const RoadmapPage: React.FC = () => {
       setShowDay7Modal(false);
       setMockStep(0);
       setMockAnswers({});
-      await loadNotifications();
     } catch {
       setShowDay7Modal(false);
     } finally {
@@ -411,14 +395,10 @@ export const RoadmapPage: React.FC = () => {
               Day 7 Assessment Day
             </Button>
 
-            <button
-              type="button"
-              onClick={() => setShowEmailModal(true)}
-              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-bold text-slate-700 dark:text-slate-300 transition-colors flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Mail className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-              <span>Email Reminders ({notifications.length})</span>
-            </button>
+            <div className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-center gap-2">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF] shrink-0" />
+              <span>Placement Cell Monitored</span>
+            </div>
           </div>
         </div>
       </motion.div>
@@ -805,8 +785,8 @@ export const RoadmapPage: React.FC = () => {
                   {activeDay.day6_result.guidance}
                 </p>
                 <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-500 font-mono">
-                  <Mail className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-                  <span>Automated Day 6 reminder has been queued for your registered email for tomorrow's test.</span>
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
+                  <span>Official test schedules and roadmap dispatches are sent directly by your Placement Officer.</span>
                 </div>
               </div>
             )}
@@ -893,15 +873,33 @@ export const RoadmapPage: React.FC = () => {
                       </span>
                     </div>
 
-                    <span
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold shrink-0 ${
-                        task.completed
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-slate-200/70 dark:bg-white/10 text-slate-500'
-                      }`}
-                    >
-                      {task.completed ? 'Done' : 'Pending'}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {!task.completed && (
+                        <Link
+                          to={
+                            task.title.toLowerCase().includes('assessment') || task.title.toLowerCase().includes('diagnostic')
+                              ? '/app/assessment'
+                              : task.title.toLowerCase().includes('quiz') || task.title.toLowerCase().includes('checkpoint')
+                              ? '/app/reassessment'
+                              : '/app/practice'
+                          }
+                          onClick={(e) => e.stopPropagation()}
+                          className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#0070AD]/10 dark:bg-[#00C2FF]/10 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/20 dark:border-[#00C2FF]/20 text-[10px] font-mono font-medium hover:bg-[#0070AD]/20 transition-colors"
+                        >
+                          <span>Open Activity</span>
+                          <ArrowRight className="w-2.5 h-2.5" />
+                        </Link>
+                      )}
+                      <span
+                        className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
+                          task.completed
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                            : 'bg-slate-200/70 dark:bg-white/10 text-slate-500'
+                        }`}
+                      >
+                        {task.completed ? 'Done' : 'Pending'}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1181,61 +1179,6 @@ export const RoadmapPage: React.FC = () => {
         </div>
       )}
 
-      {/* ================= MODAL: EMAIL REMINDERS DRAWER ================= */}
-      {showEmailModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-          <div className="w-full max-w-xl rounded-3xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-2xl p-6 sm:p-7 space-y-4 text-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
-              <div>
-                <h3 className="font-black text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
-                  <span>Scheduled Assessment Reminders</span>
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Automated email notifications scheduled for your recovery assessment.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowEmailModal(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {notifications.map((n) => (
-                <div
-                  key={n.id}
-                  className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900 dark:text-white text-xs">{n.subject}</span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF]">
-                      {n.status}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                    <span>Scheduled for: {new Date(n.scheduled_for).toLocaleDateString()}</span>
-                    <span>Type: {n.email_type}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 text-[11px] text-slate-500">
-              📬 Reminders are automatically triggered 24 hours prior to the Day 7 retest and on the morning of assessment day.
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <Button variant="outline" size="sm" onClick={() => setShowEmailModal(false)}>
-                Close
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

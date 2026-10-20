@@ -29,7 +29,7 @@ class Settings:
     groq_api_key: str | None = os.getenv('GROQ_API_KEY')
     groq_model: str = os.getenv('GROQ_MODEL', 'llama-3.1-8b-instant')
     gemini_api_key: str | None = os.getenv('GEMINI_API_KEY')
-    gemini_model: str = os.getenv('GEMINI_MODEL', 'gemini-3.1-flash-lite')
+    gemini_model: str = os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite')
     ollama_url: str = os.getenv('OLLAMA_URL', 'http://127.0.0.1:11434/api/chat')
     ollama_model: str = os.getenv('OLLAMA_MODEL', 'placementos-assistant')
     ai_daily_request_limit: int = int(os.getenv('AI_DAILY_REQUEST_LIMIT', '10'))
@@ -42,6 +42,10 @@ class Settings:
     smtp_username: str | None = os.getenv('SMTP_USERNAME')
     smtp_password: str | None = os.getenv('SMTP_PASSWORD')
     smtp_from: str = os.getenv('SMTP_FROM', 's.j.ranjithan.07@gmail.com')
+    resend_api_key: str | None = os.getenv('RESEND_API_KEY')
+    brevo_api_key: str | None = os.getenv('BREVO_API_KEY')
+    sendgrid_api_key: str | None = os.getenv('SENDGRID_API_KEY')
+    email_from: str = os.getenv('EMAIL_FROM') or os.getenv('SMTP_FROM') or 'noreply@placementos.dev'
     password_reset_ttl_minutes: int = int(os.getenv('PASSWORD_RESET_TTL_MINUTES', '30'))
     admin_emails: tuple[str, ...] = tuple(
         dict.fromkeys(

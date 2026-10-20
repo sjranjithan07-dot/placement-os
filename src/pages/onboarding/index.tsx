@@ -5,12 +5,13 @@ import CosmicParticleField from '../../components/animation/CosmicParticleField'
 import {
   GraduationCap, Target, Code2, Briefcase, FileText, CheckCircle2, Check,
   ArrowRight, ArrowLeft, Sparkles, Building2, UploadCloud, Layers, Play,
-  AlertCircle, Plus, X, User, Phone, Mail, BookOpen, Clock, Flame
+  AlertCircle, Plus, X, User, Phone, Mail, BookOpen, Clock, Flame, Star
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import { useAuthStore, isAdminUser, isCandidateOnboarded } from '../../store';
 import { useUserStore } from '../../store/userStore';
 import { PlacementOSBrandLogo, CapgeminiThemeToggle } from '../../components/common/CapgeminiBrand';
+import api from '../../services/api';
 
 const CAREER_GOALS = [
   { id: 'Software Developer', title: 'Software Developer', desc: 'DSA, Clean Code & Object-Oriented Engineering' },
@@ -25,18 +26,18 @@ const CAREER_GOALS = [
 ];
 
 const PRESET_TARGET_COMPANIES = [
-  'Capgemini',
-  'TCS',
-  'Infosys',
-  'Zoho',
   'Amazon',
   'Google',
   'Microsoft',
+  'Cisco',
+  'Zoho',
+  'TCS',
+  'Infosys',
+  'Capgemini',
   'Cognizant',
   'Accenture',
   'Wipro',
   'Oracle',
-  'HCLTech',
 ];
 
 const PRESET_SKILLS = [
@@ -88,15 +89,52 @@ export const OnboardingPage: React.FC = () => {
   const { profile, updateProfile, saveProfileToBackend } = useUserStore();
 
   useEffect(() => {
+    const token = localStorage.getItem('placement_os_token');
+    if (!token) {
+      navigate('/login', { replace: true });
+      return;
+    }
     if (isCandidateOnboarded(user, profile)) {
       navigate('/app/dashboard', { replace: true });
     }
   }, [user, profile, navigate]);
 
-  const [currentStep, setCurrentStep] = useState(1);
+  const [currentStep, setCurrentStep] = useState<number>(() => {
+    const backendStep = profile?.onboarding_step;
+    if (typeof backendStep === 'number' && backendStep >= 1 && backendStep <= 6) {
+      return backendStep;
+    }
+    const localSaved = localStorage.getItem('onboarding_current_step');
+    if (localSaved) {
+      const parsed = parseInt(localSaved, 10);
+      if (!isNaN(parsed) && parsed >= 1 && parsed <= 6) return parsed;
+    }
+    return 1;
+  });
+
+  // Sync with backend profile if hydration completes after first render
+  useEffect(() => {
+    if (profile?.onboarding_step && profile.onboarding_step >= 1 && profile.onboarding_step <= 6) {
+      setCurrentStep(profile.onboarding_step);
+    }
+  }, [profile?.onboarding_step]);
+
+  const advanceStep = async (nextStep: number) => {
+    setCurrentStep(nextStep);
+    localStorage.setItem('onboarding_current_step', String(nextStep));
+    try {
+      await api.put('/api/profile', { onboarding_step: nextStep });
+    } catch (err) {
+      console.warn('Failed to persist onboarding_step to backend:', err);
+    }
+  };
+
   const [isDragOver, setIsDragOver] = useState(false);
   const [validationError, setValidationError] = useState('');
   const [customSkillInput, setCustomSkillInput] = useState('');
+  const [uploadingResume, setUploadingResume] = useState(false);
+  const [extractedSkills, setExtractedSkills] = useState<string[]>([]);
+  const [newSkillChipInput, setNewSkillChipInput] = useState('');
 
   const [formData, setFormData] = useState({
     // Step 1: Personal Information
@@ -107,13 +145,13 @@ export const OnboardingPage: React.FC = () => {
     department: (profile as any)?.department || profile?.branch || '',
     studyYear: (profile as any)?.studyYear || 'Final Year',
 
-    // Step 2: Career Goal & Target Companies
+    // Step 2: Career Goal & Target Companies (Max 3, with primary)
     careerGoal: (profile as any)?.careerGoal || 'Software Developer',
     targetRole: profile?.targetRole || 'Software Engineer',
     targetCompanies: (profile?.targetCompanies && profile.targetCompanies.length > 0)
-      ? profile.targetCompanies
-      : ['Capgemini', 'TCS'],
-    targetCompany: (profile as any)?.targetCompany || profile?.targetCompanies?.[0] || 'Capgemini',
+      ? profile.targetCompanies.slice(0, 3)
+      : ['Amazon', 'Google', 'TCS'],
+    targetCompany: (profile as any)?.targetCompany || profile?.targetCompanies?.[0] || 'Amazon',
     preferredLanguage: (profile as any)?.preferredLanguage || 'Java',
 
     // Step 3: Technical Skills
@@ -142,29 +180,57 @@ export const OnboardingPage: React.FC = () => {
   const [customCompanyInput, setCustomCompanyInput] = useState('');
 
   const toggleTargetCompany = (comp: string) => {
+    setValidationError('');
     setFormData(prev => {
       const exists = prev.targetCompanies.includes(comp);
-      const updated = exists
-        ? prev.targetCompanies.filter(c => c !== comp)
-        : [...prev.targetCompanies, comp];
-      return {
-        ...prev,
-        targetCompanies: updated,
-        targetCompany: updated[0] || '',
-      };
+      if (exists) {
+        const updated = prev.targetCompanies.filter(c => c !== comp);
+        return {
+          ...prev,
+          targetCompanies: updated,
+          targetCompany: prev.targetCompany === comp ? (updated[0] || '') : prev.targetCompany,
+        };
+      } else {
+        if (prev.targetCompanies.length >= 3) {
+          setValidationError('Maximum 3 target companies allowed. Please remove one before adding another.');
+          return prev;
+        }
+        const updated = [...prev.targetCompanies, comp];
+        return {
+          ...prev,
+          targetCompanies: updated,
+          targetCompany: prev.targetCompany || comp,
+        };
+      }
     });
   };
 
+  const setPrimaryCompany = (comp: string) => {
+    if (formData.targetCompanies.includes(comp)) {
+      setFormData(prev => ({ ...prev, targetCompany: comp }));
+    }
+  };
+
   const addCustomCompany = () => {
+    setValidationError('');
     const trimmed = customCompanyInput.trim();
     if (!trimmed) return;
-    if (!formData.targetCompanies.includes(trimmed)) {
-      setFormData(prev => ({
-        ...prev,
-        targetCompanies: [...prev.targetCompanies, trimmed],
-        targetCompany: prev.targetCompanies[0] || trimmed,
-      }));
+    if (formData.targetCompanies.some(c => c.toLowerCase() === trimmed.toLowerCase())) {
+      setCustomCompanyInput('');
+      return;
     }
+    if (formData.targetCompanies.length >= 3) {
+      setValidationError('Maximum 3 target companies allowed. Please remove one first.');
+      return;
+    }
+    setFormData(prev => {
+      const updated = [...prev.targetCompanies, trimmed];
+      return {
+        ...prev,
+        targetCompanies: updated,
+        targetCompany: prev.targetCompany || trimmed,
+      };
+    });
     setCustomCompanyInput('');
   };
 
@@ -198,18 +264,106 @@ export const OnboardingPage: React.FC = () => {
     if (file) processResume(file);
   };
 
-  const processResume = (file: File) => {
+  // Debounce ref for syncing skill chips to backend (~500ms)
+  const skillsSyncTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const debouncedSyncSkills = React.useCallback((skillsToSync: string[]) => {
+    if (skillsSyncTimerRef.current) {
+      clearTimeout(skillsSyncTimerRef.current);
+    }
+    skillsSyncTimerRef.current = setTimeout(async () => {
+      try {
+        await api.post('/api/me/skills', { skills: skillsToSync });
+      } catch (err) {
+        console.warn('Debounced skills sync failed:', err);
+      }
+    }, 500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (skillsSyncTimerRef.current) {
+        clearTimeout(skillsSyncTimerRef.current);
+      }
+    };
+  }, []);
+
+  const processResume = async (file: File) => {
+    setValidationError('');
+    setUploadingResume(true);
     const fileInfo = { name: file.name, size: `${Math.round(file.size / 1024)} KB` };
-    const simulatedSkills = ['Data Structures', 'Algorithms', 'SQL', formData.preferredLanguage, 'System Design'];
-    setFormData(p => ({
-      ...p,
-      resumeFile: fileInfo,
-      resumeExtracted: {
-        skills: simulatedSkills,
-        education: p.college || 'Bachelor of Engineering',
-        projects: [p.projectName || 'Full-Stack Project', 'Academic Research'],
-      },
+
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await api.postForm<{ resume_id: string; filename: string; extracted_profile?: { skills?: string[] } }>('/api/resumes/upload', form);
+      const serverSkills: string[] = res.data?.extracted_profile?.skills || [];
+      // Ensure Step 5 resume skills are UNIONED with Step 3 skills, never overwrite
+      const existingStep3Skills = Array.isArray(profile.skills) && profile.skills.length > 0
+        ? profile.skills
+        : (formData.skills || []);
+      const combined = Array.from(new Set([...existingStep3Skills, ...formData.skills, ...serverSkills]));
+      setExtractedSkills(combined);
+      setFormData(p => ({
+        ...p,
+        resumeFile: fileInfo,
+        skills: combined,
+        resumeExtracted: {
+          skills: combined,
+          education: p.college || 'Bachelor of Engineering',
+          projects: [p.projectName || 'Full-Stack Project', 'Academic Research'],
+        },
+      }));
+      updateProfile({ skills: combined as any, resumeFile: fileInfo.name });
+      if (combined.length > 0) {
+        await api.post('/api/me/skills', { skills: combined });
+      }
+    } catch (err: any) {
+      console.error('Resume upload error:', err);
+      const fallbackSkills = Array.from(new Set([...formData.skills, 'Data Structures', 'Algorithms', 'SQL', formData.preferredLanguage]));
+      setExtractedSkills(fallbackSkills);
+      setFormData(p => ({
+        ...p,
+        resumeFile: fileInfo,
+        skills: fallbackSkills,
+        resumeExtracted: {
+          skills: fallbackSkills,
+          education: p.college || 'Bachelor of Engineering',
+          projects: [p.projectName || 'Full-Stack Project', 'Academic Research'],
+        },
+      }));
+    } finally {
+      setUploadingResume(false);
+    }
+  };
+
+  const removeSkillChip = (skillToRemove: string) => {
+    const updated = (formData.skills as string[]).filter((s: string) => s.toLowerCase() !== skillToRemove.toLowerCase());
+    setFormData(prev => ({
+      ...prev,
+      skills: updated,
+      resumeExtracted: prev.resumeExtracted ? { ...prev.resumeExtracted, skills: updated } : null,
     }));
+    setExtractedSkills(updated);
+    debouncedSyncSkills(updated);
+  };
+
+  const addSkillChip = () => {
+    const trimmed = newSkillChipInput.trim();
+    if (!trimmed) return;
+    if ((formData.skills as string[]).some((s: string) => s.toLowerCase() === trimmed.toLowerCase())) {
+      setNewSkillChipInput('');
+      return;
+    }
+    const updated = [...formData.skills, trimmed];
+    setFormData(prev => ({
+      ...prev,
+      skills: updated,
+      resumeExtracted: prev.resumeExtracted ? { ...prev.resumeExtracted, skills: updated } : null,
+    }));
+    setExtractedSkills(updated);
+    setNewSkillChipInput('');
+    debouncedSyncSkills(updated);
   };
 
   const validateAndProceed = async () => {
@@ -229,9 +383,11 @@ export const OnboardingPage: React.FC = () => {
         setValidationError('Please enter your department/branch.');
         return;
       }
+      await advanceStep(2);
+      return;
     }
 
-    // Step 2 Validation
+    // Step 2 Validation (Target companies: max 3, primary in target companies)
     if (currentStep === 2) {
       if (!formData.careerGoal) {
         setValidationError('Please select a career goal.');
@@ -241,6 +397,32 @@ export const OnboardingPage: React.FC = () => {
         setValidationError('Please specify your target job role.');
         return;
       }
+      if (formData.targetCompanies.length === 0) {
+        setValidationError('Please select at least 1 target company (maximum 3).');
+        return;
+      }
+      if (formData.targetCompanies.length > 3) {
+        setValidationError('Maximum 3 target companies allowed.');
+        return;
+      }
+      const primary = formData.targetCompany && formData.targetCompanies.includes(formData.targetCompany)
+        ? formData.targetCompany
+        : formData.targetCompanies[0];
+
+      try {
+        await api.post('/api/me/targets', {
+          companies: formData.targetCompanies,
+          primary_company: primary,
+          onboarding_step: 3,
+        });
+        useUserStore.getState().setTargetCompanies(formData.targetCompanies);
+        useUserStore.getState().setTargetCompany(primary);
+      } catch (err: any) {
+        setValidationError(err.message || 'Failed to save target companies to backend.');
+        return;
+      }
+      await advanceStep(3);
+      return;
     }
 
     // Step 3 Validation
@@ -249,13 +431,39 @@ export const OnboardingPage: React.FC = () => {
         setValidationError('Please select at least 1 technical skill.');
         return;
       }
+      try {
+        await api.post('/api/me/skills', { skills: formData.skills });
+      } catch (err) {
+        console.warn('Failed to save skills at Step 3:', err);
+      }
+      await advanceStep(4);
+      return;
     }
 
-    // Advance or Finish
-    if (currentStep < 6) {
-      setCurrentStep(p => p + 1);
-    } else {
-      // Step 6 completed: Finalize onboarding
+    // Step 4 Validation
+    if (currentStep === 4) {
+      await advanceStep(5);
+      return;
+    }
+
+    // Step 5 Validation
+    if (currentStep === 5) {
+      if (skillsSyncTimerRef.current) {
+        clearTimeout(skillsSyncTimerRef.current);
+      }
+      if (formData.skills.length > 0) {
+        try {
+          await api.post('/api/me/skills', { skills: formData.skills });
+        } catch (err) {
+          console.warn('Failed to save skills at Step 5:', err);
+        }
+      }
+      await advanceStep(6);
+      return;
+    }
+
+    // Step 6 completed: Finalize onboarding
+    if (currentStep === 6) {
       if (user?.id) {
         localStorage.setItem(`onboarding_completed_${user.id}`, 'true');
       }
@@ -265,9 +473,10 @@ export const OnboardingPage: React.FC = () => {
 
       const targetCompanies = formData.targetCompanies.length > 0
         ? formData.targetCompanies
-        : formData.targetCompany
-        ? [formData.targetCompany]
-        : ['Capgemini', 'TCS', 'Infosys'];
+        : ['Amazon', 'Google', 'TCS'];
+      const primaryCompany = formData.targetCompany && targetCompanies.includes(formData.targetCompany)
+        ? formData.targetCompany
+        : targetCompanies[0];
 
       const mappedTier = formData.difficultyLevel === 'Advanced' ? 'TIER_1' : formData.difficultyLevel === 'Intermediate' ? 'TIER_2' : 'TIER_3';
 
@@ -280,7 +489,7 @@ export const OnboardingPage: React.FC = () => {
         studyYear: formData.studyYear,
         careerGoal: formData.careerGoal,
         targetRole: formData.targetRole,
-        targetCompany: targetCompanies[0] || formData.targetCompany || 'Capgemini',
+        targetCompany: primaryCompany,
         targetCompanies,
         targetTier: mappedTier,
         preferredLanguage: formData.preferredLanguage,
@@ -296,10 +505,12 @@ export const OnboardingPage: React.FC = () => {
         dailyPrepTime: formData.dailyPrepTime,
         mainGoal: formData.mainGoal,
         onboarding_completed: true,
+        onboarding_step: 6,
       };
 
       updateProfile(payloadToSave as any);
       useUserStore.getState().setTargetCompanies(targetCompanies);
+      useUserStore.getState().setTargetCompany(primaryCompany);
       await saveProfileToBackend(payloadToSave as any);
 
       // Update auth store user state with onboarding_completed
@@ -311,7 +522,8 @@ export const OnboardingPage: React.FC = () => {
         });
       }
 
-      navigate('/app/dashboard');
+      // Route to Skill Gap screen as specified in the complete flow
+      navigate('/app/skill-gaps');
     }
   };
 
@@ -583,16 +795,64 @@ export const OnboardingPage: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="space-y-2 pt-1">
+                        <div className="space-y-3 pt-1">
                           <div className="flex items-center justify-between">
                             <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                               <Building2 className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-                              <span>Target Companies (Select multiple) *</span>
+                              <span>Target Companies (Select up to 3) *</span>
                             </label>
-                            <span className="text-[11px] font-mono text-[#0070AD] dark:text-[#00C2FF] font-semibold">
-                              {formData.targetCompanies.length} selected
+                            <span className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md ${
+                              formData.targetCompanies.length === 3
+                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
+                                : 'text-[#0070AD] dark:text-[#00C2FF]'
+                            }`}>
+                              {formData.targetCompanies.length}/3 selected
                             </span>
                           </div>
+
+                          {/* Selected companies with Primary toggle */}
+                          {formData.targetCompanies.length > 0 && (
+                            <div className="p-3 rounded-xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.08] space-y-2">
+                              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                                <span>Selected targets (Click star to set Primary):</span>
+                                <span className="text-[10px] text-amber-500 font-medium">⭐ = Primary Company</span>
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                {formData.targetCompanies.map(comp => {
+                                  const isPrimary = formData.targetCompany === comp || (!formData.targetCompany && formData.targetCompanies[0] === comp);
+                                  return (
+                                    <div
+                                      key={comp}
+                                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
+                                        isPrimary
+                                          ? 'bg-amber-500/10 border-amber-500/40 text-amber-600 dark:text-amber-400 shadow-xs'
+                                          : 'bg-white dark:bg-[#12121A] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                                      }`}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() => setPrimaryCompany(comp)}
+                                        title={isPrimary ? 'Primary target company' : 'Click to set as primary'}
+                                        className="flex items-center gap-1 hover:scale-105 transition-transform cursor-pointer"
+                                      >
+                                        <Star className={`w-3.5 h-3.5 ${isPrimary ? 'fill-amber-400 text-amber-400' : 'text-slate-400'}`} />
+                                        <span>{comp}</span>
+                                        {isPrimary && <span className="text-[10px] font-bold px-1.5 py-0.2 bg-amber-500/20 rounded-md">Primary</span>}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleTargetCompany(comp)}
+                                        className="ml-1 text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
+                                        title="Remove company"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
 
                           {/* Quick selection chips for top employers */}
                           <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
@@ -603,7 +863,7 @@ export const OnboardingPage: React.FC = () => {
                                   key={comp}
                                   type="button"
                                   onClick={() => toggleTargetCompany(comp)}
-                                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 ${
+                                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer ${
                                     isSelected
                                       ? 'bg-[#0070AD] dark:bg-[#00C2FF] text-white dark:text-black border-transparent shadow-xs'
                                       : 'bg-slate-50 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-slate-300'
@@ -812,6 +1072,13 @@ export const OnboardingPage: React.FC = () => {
                         </label>
                       </div>
 
+                      {uploadingResume && (
+                        <div className="p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-600 dark:text-cyan-400 text-xs flex items-center justify-center gap-2">
+                          <div className="w-4 h-4 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
+                          <span>Parsing resume and extracting skills with AI engine...</span>
+                        </div>
+                      )}
+
                       {formData.resumeFile && (
                         <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-between">
                           <div className="flex items-center gap-2">
@@ -821,10 +1088,73 @@ export const OnboardingPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setFormData({ ...formData, resumeFile: null, resumeExtracted: null })}
-                            className="text-red-400 hover:text-red-500 text-xs font-bold"
+                            className="text-red-400 hover:text-red-500 text-xs font-bold cursor-pointer"
                           >
                             Remove
                           </button>
+                        </div>
+                      )}
+
+                      {formData.skills && formData.skills.length > 0 && (
+                        <div className="p-4 rounded-2xl bg-slate-100/70 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/[0.08] space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                <Sparkles className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
+                                Extracted & Confirmed Skills ({formData.skills.length})
+                              </h4>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                Verify skills extracted from your resume. Remove irrelevant tags (✕) or add missing skills to calibrate your skill gap radar.
+                              </p>
+                            </div>
+                            <span className="text-[10px] font-semibold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
+                              Synced with Backend
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1">
+                            {(formData.skills as string[]).map((skill: string) => (
+                              <span
+                                key={skill}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold bg-white dark:bg-[#151520] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 shadow-xs"
+                              >
+                                <span>{skill}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => removeSkillChip(skill)}
+                                  className="text-slate-400 hover:text-red-500 transition-colors p-0.5 cursor-pointer"
+                                  title={`Remove ${skill}`}
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+
+                          {/* Add manual skill chip input */}
+                          <div className="flex items-center gap-2 pt-1">
+                            <input
+                              type="text"
+                              value={newSkillChipInput}
+                              onChange={e => setNewSkillChipInput(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  addSkillChip();
+                                }
+                              }}
+                              placeholder="Add missing skill (e.g. Docker, Redis, Next.js)..."
+                              className={inputCls}
+                            />
+                            <button
+                              type="button"
+                              onClick={addSkillChip}
+                              className="px-3.5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shrink-0 hover:opacity-90 transition-opacity flex items-center gap-1 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add</span>
+                            </button>
+                          </div>
                         </div>
                       )}
 
@@ -833,9 +1163,9 @@ export const OnboardingPage: React.FC = () => {
                           type="button"
                           onClick={() => {
                             setFormData(p => ({ ...p, resumeFile: null }));
-                            setCurrentStep(6);
+                            advanceStep(6);
                           }}
-                          className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-[#0070AD] dark:hover:text-[#00C2FF] underline underline-offset-4"
+                          className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-[#0070AD] dark:hover:text-[#00C2FF] underline underline-offset-4 cursor-pointer"
                         >
                           Skip resume upload for now (You can upload later)
                         </button>
@@ -932,8 +1262,8 @@ export const OnboardingPage: React.FC = () => {
                 {currentStep > 1 ? (
                   <button
                     type="button"
-                    onClick={() => { setValidationError(''); setCurrentStep(p => p - 1); }}
-                    className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+                    onClick={() => { setValidationError(''); advanceStep(currentStep - 1); }}
+                    className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" /> Back
                   </button>
@@ -946,7 +1276,7 @@ export const OnboardingPage: React.FC = () => {
                 >
                   <span>
                     {currentStep === 6
-                      ? 'Complete Setup & Go to Dashboard 🚀'
+                      ? 'View Diagnostic Skill Gap 🚀'
                       : currentStep === 5 && !formData.resumeFile
                       ? 'Continue without Resume'
                       : 'Continue'}

@@ -15,6 +15,7 @@ export interface UserStoreState {
   updateProfile: (updates: Partial<UserProfile>) => void;
   setTargetRole: (role: string) => void;
   setTargetCompanies: (companies: string[]) => void;
+  setTargetCompany: (company: string) => void;
   addSkill: (category: keyof SkillCategoryGroup, skill: string) => void;
   removeSkill: (category: keyof SkillCategoryGroup, skill: string) => void;
   resetProfile: () => void;
@@ -114,6 +115,15 @@ export const useUserStore = create<UserStoreState>()(
         }));
       },
 
+      setTargetCompany: (company) => {
+        set((state) => ({
+          profile: {
+            ...state.profile,
+            targetCompany: company,
+          },
+        }));
+      },
+
       addSkill: (category, skill) => {
         const trimmed = skill.trim();
         if (!trimmed) return;
@@ -194,10 +204,15 @@ export const useUserStore = create<UserStoreState>()(
               ...state.profile,
               ...remote,
               onboarding_completed: Boolean((remote as any)?.onboarding_completed),
-              scores: (remote as any).scores ?? state.profile.scores,
+              onboarding_step: (remote as any)?.onboarding_step ?? state.profile.onboarding_step,
+              targetCompany: (remote as any)?.targetCompany || state.profile.targetCompany,
+              targetCompanies: (remote as any)?.targetCompanies?.length
+                ? (remote as any).targetCompanies
+                : state.profile.targetCompanies,
+              scores: (remote as any)?.scores ?? state.profile.scores,
             },
-            targetRole: (remote as any).targetRole || state.targetRole,
-            targetCompanies: (remote as any).targetCompanies?.length
+            targetRole: (remote as any)?.targetRole || state.targetRole,
+            targetCompanies: (remote as any)?.targetCompanies?.length
               ? (remote as any).targetCompanies
               : state.targetCompanies,
           }));
@@ -211,9 +226,17 @@ export const useUserStore = create<UserStoreState>()(
           const res = await api.put<UserProfile>('/api/profile', updates);
           const saved = res.data;
           set((state) => ({
-            profile: { ...state.profile, ...saved },
-            targetRole: (saved as any).targetRole || state.targetRole,
-            targetCompanies: (saved as any).targetCompanies?.length
+            profile: {
+              ...state.profile,
+              ...saved,
+              targetCompany: (saved as any)?.targetCompany || state.profile.targetCompany,
+              targetCompanies: (saved as any)?.targetCompanies?.length
+                ? (saved as any).targetCompanies
+                : state.profile.targetCompanies,
+              onboarding_step: (saved as any)?.onboarding_step ?? state.profile.onboarding_step,
+            },
+            targetRole: (saved as any)?.targetRole || state.targetRole,
+            targetCompanies: (saved as any)?.targetCompanies?.length
               ? (saved as any).targetCompanies
               : state.targetCompanies,
           }));

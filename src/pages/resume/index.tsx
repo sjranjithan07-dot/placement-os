@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import {
   FileText,
   Upload,
@@ -17,6 +17,7 @@ import {
   Check,
   Layers,
   Briefcase,
+  Lock,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Badge from '../../components/ui/Badge';
@@ -52,6 +53,28 @@ export const ResumePage: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [previewMode, setPreviewMode] = useState<'annotated' | 'optimized'>('annotated');
   const [copiedNotification, setCopiedNotification] = useState(false);
+
+  useEffect(() => {
+    const fetchPersistedAnalysis = async () => {
+      try {
+        const res = await api.get<any>('/api/resume/analysis');
+        if (res.data && res.data.fileName && res.data.fileName !== 'No resume uploaded') {
+          setAnalysis(prev => ({
+            ...prev,
+            fileName: res.data.fileName,
+            overallScore: res.data.overallScore || prev.overallScore,
+            parserCompatibilityRate: res.data.parserCompatibilityRate || prev.parserCompatibilityRate,
+            readabilityScore: res.data.readabilityScore || prev.readabilityScore,
+          }));
+          setAtsScore(res.data.overallScore || 88);
+          localStorage.setItem('placement_os_resume_uploaded', 'true');
+        }
+      } catch {
+        // use default mock baseline
+      }
+    };
+    void fetchPersistedAnalysis();
+  }, []);
 
   const missingKeywords = analysis.keywords.missingKeywords.filter((k) => !addedKeywords.includes(k));
   const foundKeywords = [...analysis.keywords.foundKeywords, ...addedKeywords];
@@ -234,6 +257,19 @@ export const ResumePage: React.FC = () => {
             className="hidden"
             onChange={handleResumeUpload}
           />
+        </div>
+      </div>
+
+      {/* Transparent ATS Methodology & Security Notice */}
+      <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs shadow-xs">
+        <div className="flex items-start gap-2.5">
+          <ShieldCheck className="w-5 h-5 text-[#0070AD] dark:text-[#00C2FF] shrink-0 mt-0.5" />
+          <div className="space-y-0.5">
+            <span className="font-bold text-slate-900 dark:text-white">Deterministic ATS Rubric & Security Guarantee:</span>
+            <p className="text-slate-600 dark:text-[#94A3B8] leading-relaxed">
+              Scoring evaluates structural section completeness, keyword frequency matching for <strong className="text-slate-900 dark:text-white">{selectedRole.name}</strong>, and bullet quantifiability. Your document is processed with student-level database isolation. Scores provide diagnostic guidance and do not guarantee hiring selection by external applicant tracking systems.
+            </p>
+          </div>
         </div>
       </div>
 

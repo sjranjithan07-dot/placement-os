@@ -165,7 +165,8 @@ export const AptitudeResultPage: React.FC = () => {
     ],
   };
 
-  const currentMetrics = resultMode === 'passed' ? passedData : failedData;
+  const customActual = (location.state as any)?.actualResult;
+  const currentMetrics = customActual || (resultMode === 'passed' ? passedData : failedData);
 
   // Weak topics (Prompt: Probability, Percentages, Reading Comprehension)
   const weakTopics = [
@@ -205,14 +206,14 @@ export const AptitudeResultPage: React.FC = () => {
   ];
 
   // Recharts Data Transformation
-  const radarChartData = currentMetrics.sections.map((s) => ({
+  const radarChartData = currentMetrics.sections.map((s: any) => ({
     subject: s.name,
     score: s.score,
     cutoff: currentMetrics.requiredCutoff,
     fullMark: 100,
   }));
 
-  const barChartData = currentMetrics.sections.map((s) => ({
+  const barChartData = currentMetrics.sections.map((s: any) => ({
     name: s.name === 'Logical Reasoning' ? 'Logical' : s.name === 'Data Interpretation' ? 'DI' : s.name,
     candidateScore: s.score,
     cutoff: currentMetrics.requiredCutoff,
@@ -462,7 +463,7 @@ export const AptitudeResultPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {currentMetrics.sections.map((sec, idx) => {
+          {currentMetrics.sections.map((sec: any, idx: number) => {
             const Icon = sec.icon;
             const isPassing = sec.score >= currentMetrics.requiredCutoff;
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   LineChart,
   Line,
@@ -43,14 +43,31 @@ import { useUserStore } from '../../store/userStore';
 import { motion, Variants } from 'framer-motion';
 import AnimatedScore from '../../components/animation/AnimatedScore';
 import { Link } from 'react-router-dom';
+import api from '../../services/api';
 
 export const AnalyticsPage: React.FC = () => {
   const { profile } = useUserStore();
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d'>('30d');
   const [activeChartTab, setActiveChartTab] = useState<'all' | 'aptitude' | 'coding' | 'interview'>('all');
+  const [telemetry, setTelemetry] = useState<any | null>(null);
+
+  useEffect(() => {
+    const fetchTelemetry = async () => {
+      try {
+        const res = await api.get<any>('/api/analytics/telemetry');
+        if (res.data) {
+          setTelemetry(res.data);
+        }
+      } catch {
+        // fallback to default
+      }
+    };
+    void fetchTelemetry();
+  }, []);
 
   const rawReadiness = profile.scores?.readiness ?? 0;
   const hasData =
+    Boolean(telemetry?.hasAttempts) ||
     rawReadiness > 0 ||
     (profile.scores?.aptitudeScore ?? 0) > 0 ||
     (profile.scores?.codingScore ?? 0) > 0 ||
@@ -95,6 +112,15 @@ export const AnalyticsPage: React.FC = () => {
               <Badge variant="primary" size="sm">
                 Progress: Last {timeRange === '7d' ? '7' : timeRange === '30d' ? '30' : '90'} Days
               </Badge>
+              {telemetry?.hasAttempts ? (
+                <Badge variant="success" size="sm">
+                  Live Telemetry ({telemetry.kpis?.totalAttempts || 0} attempts)
+                </Badge>
+              ) : (
+                <Badge variant="outline" size="sm">
+                  Baseline Trajectory
+                </Badge>
+              )}
             </div>
             <p className="text-xs text-[#8E8EA0] mt-1 max-w-2xl leading-relaxed">
               Multi-dimensional evaluation across aptitude benchmarks, coding test velocity, and mock interview scores.

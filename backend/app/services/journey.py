@@ -103,22 +103,7 @@ def create_recovery_plan(user_id: str, payload: dict, round_: dict) -> dict:
     bp = company(payload.get('company_id', ''))
     c_name = bp['name'] if bp else payload.get('company_id', 'Company')
     weak_str = ', '.join(weak) if weak else 'Core Concepts'
-    subject = f"Test Result Notice: 7-Day Recovery Roadmap for {round_['name']}"
-    body = (
-        f"Hello,\n\n"
-        f"You scored below the qualifying benchmark for {c_name} · {round_['name']}.\n\n"
-        f"Your personalized 7-Day Recovery Roadmap has been activated targeting: {weak_str}.\n"
-        f"Follow the 7-day daily study roadmap in PlacementOS, complete your preparation drills, and return for your re-test.\n\n"
-        f"Your re-test is scheduled to unlock on: {plan['retake_due']}.\n\n"
-        f"Best regards,\nPlacementOS Mentorship Team"
-    )
-    queue_email(user_id, 'RECOVERY_PLAN', subject, body, datetime.now(UTC).isoformat())
-    queue_email(user_id, 'RETAKE_REMINDER', f"Reminder: {round_['name']} Retake Unlocks Tomorrow", f"Your PlacementOS retake for {c_name} · {round_['name']} is scheduled for {plan['retake_due']}. Ensure you have reviewed your 7-day recovery plan.", (due - timedelta(days=1)).isoformat())
-    try:
-        from .email_outbox import deliver_due
-        deliver_due()
-    except Exception:
-        pass
+    # Note: 7-day recovery roadmap emails are admin-triggered only via /api/admin/roadmap-email
     return plan
 
 def complete_plan_day(user_id: str, plan_id: str, day_number: int) -> dict:

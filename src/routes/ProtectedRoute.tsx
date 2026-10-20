@@ -18,7 +18,9 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const { profile } = useUserStore();
   const location = useLocation();
 
-  if (!isAuthenticated) {
+  const token = localStorage.getItem('placement_os_token');
+
+  if (!isAuthenticated || !token) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
 

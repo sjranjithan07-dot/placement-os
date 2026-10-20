@@ -83,6 +83,7 @@ export interface UserProfile {
   streakDays: number;
   lastActive: string;
   readiness?: number;
+  onboarding_step?: number;
   onboarding_completed?: boolean;
   phone?: string;
   department?: string;

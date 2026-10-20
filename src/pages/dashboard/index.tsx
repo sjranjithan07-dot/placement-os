@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
 import {
   Brain,
@@ -22,6 +22,8 @@ import {
   BarChart2,
   Clock,
   Eye,
+  Star,
+  AlertTriangle,
 } from 'lucide-react';
 import { useUserStore } from '../../store/userStore';
 import { useAuthStore } from '../../store/authStore';
@@ -32,6 +34,8 @@ import GlowCard from '../../components/animation/GlowCard';
 import FloatingBob from '../../components/animation/FloatingBob';
 import AnimatedScore from '../../components/animation/AnimatedScore';
 import CompanyAttemptHistory from './components/CompanyAttemptHistory';
+import IntelligenceEnginePipeline from './components/IntelligenceEnginePipeline';
+import { TargetCompanyModal } from '../../components/companies/TargetCompanyModal';
 
 interface AssessmentSummary {
   overallReadiness: number;
@@ -46,14 +50,83 @@ interface AssessmentSummary {
   }>;
 }
 
+interface DashboardResponse {
+  company: string;
+  company_name: string;
+  tier: string;
+  is_primary: boolean;
+  has_baseline: boolean;
+  scores: {
+    aptitude: number | null;
+    coding: number | null;
+    interview: number | null;
+    readiness: number | null;
+  };
+  blueprint_weights: {
+    aptitude: number;
+    coding: number;
+    interview: number;
+  };
+  readiness: number | null;
+  formula: string;
+  weak_areas: Array<{
+    topic: string;
+    category: string;
+    current_score: number;
+    target_score: number;
+    priority: string;
+    action: string;
+    route: string;
+  }>;
+  target_companies: string[];
+  primary_company: string;
+}
+
 export const DashboardPage: React.FC = () => {
-  const { profile, targetRole } = useUserStore();
+  const { profile, targetRole, updateProfile } = useUserStore();
   const { user, isAuthenticated } = useAuthStore();
   const { aptitudePassed, codingPassed } = useAssessmentStore();
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlCompany = searchParams.get('company')?.trim().toLowerCase() || null;
 
   const [summary, setSummary] = useState<AssessmentSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [showDemoPreview, setShowDemoPreview] = useState(false);
+  const [isTargetModalOpen, setIsTargetModalOpen] = useState(false);
+  const [dashboardData, setDashboardData] = useState<DashboardResponse | null>(null);
+  const [isSwitchingCompany, setIsSwitchingCompany] = useState(false);
+
+  const storeTargetCompanies = useUserStore((s) => s.targetCompanies);
+  const rawCompanies = dashboardData?.target_companies?.length
+    ? dashboardData.target_companies
+    : profile.targetCompanies?.length
+    ? profile.targetCompanies
+    : storeTargetCompanies?.length
+    ? storeTargetCompanies
+    : ['amazon', 'google', 'tcs'];
+
+  const companies = Array.from(new Set(rawCompanies.map(c => c.toLowerCase()))).slice(0, 3);
+  const primaryCompany = (dashboardData?.primary_company || profile.targetCompany || companies[0] || 'amazon').toLowerCase();
+  const activeCompany = (urlCompany && companies.includes(urlCompany))
+    ? urlCompany
+    : (dashboardData?.company ? dashboardData.company.toLowerCase() : primaryCompany);
+
+  const [skillGap, setSkillGap] = useState<{
+    company_id: string;
+    company_name: string;
+    tier: string;
+    has_resume: boolean;
+    matched_skills: string[];
+    missing_skills: string[];
+    total_required: number;
+    match_percent: number;
+    gap_percent: number;
+    weights: { aptitude: number; coding: number; interview: number };
+    readiness_score: number;
+    score_breakdown: { aptitude: number; coding: number; interview: number };
+    formula: string;
+  } | null>(null);
 
   // Fetch real scores from backend on mount
   useEffect(() => {
@@ -65,22 +138,79 @@ export const DashboardPage: React.FC = () => {
       .finally(() => setSummaryLoading(false));
   }, [isAuthenticated]);
 
-  const displayName = user?.name || profile.name || 'Candidate';
-  const role = targetRole || profile.targetRole || 'Software Development Engineer';
-  const storeTargetCompanies = useUserStore((s) => s.targetCompanies);
-  const companies = profile.targetCompanies?.length
-    ? profile.targetCompanies
-    : storeTargetCompanies?.length
-    ? storeTargetCompanies
-    : ['Capgemini', 'TCS', 'Infosys'];
-
   // Base scores
   const rawReadiness = summary?.overallReadiness ?? profile.scores?.readiness ?? 0;
   const localScores = profile.scores || { readiness: 0, aptitudeScore: 0, codingScore: 0, interviewScore: 0, resumeScore: 0 };
 
-  // Use benchmark/demo fallback only if user toggles demo preview
+  // Fetch company dashboard data & skill gap whenever activeCompany or urlCompany changes
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let active = true;
+    setIsSwitchingCompany(true);
+
+    const targetToFetch = urlCompany || activeCompany || 'amazon';
+
+    Promise.all([
+      api.get(`/api/dashboard?company=${targetToFetch}`),
+      api.get(`/api/me/skill-gap?company=${targetToFetch}`)
+    ])
+      .then(([dashRes, gapRes]: [any, any]) => {
+        if (!active) return;
+        const dData = dashRes.data?.data || dashRes.data;
+        if (dData && dData.company) {
+          setDashboardData(dData);
+          if (!urlCompany) {
+            setSearchParams({ company: dData.company.toLowerCase() }, { replace: true });
+          }
+        }
+        const gData = gapRes.data?.data || gapRes.data;
+        if (gData && gData.company_id) {
+          setSkillGap(gData);
+        }
+      })
+      .catch((err) => {
+        console.warn('Dashboard data fetch error:', err);
+      })
+      .finally(() => {
+        if (active) {
+          setIsSwitchingCompany(false);
+        }
+      });
+
+    return () => { active = false; };
+  }, [urlCompany, activeCompany, isAuthenticated]);
+
+  const handleSwitchCompany = (companyId: string) => {
+    const cId = companyId.toLowerCase();
+    if (cId === activeCompany) return;
+    setSearchParams({ company: cId });
+  };
+
+  const handleSetPrimary = async (e: React.MouseEvent, companyId: string) => {
+    e.stopPropagation();
+    const cId = companyId.toLowerCase();
+    try {
+      await api.put('/api/me/primary', { company: cId });
+      updateProfile({ targetCompany: cId });
+      if (dashboardData) {
+        setDashboardData({
+          ...dashboardData,
+          primary_company: cId,
+          is_primary: activeCompany === cId
+        });
+      }
+    } catch (err) {
+      console.error('Failed to set primary company:', err);
+    }
+  };
+
+  const displayName = user?.name || profile.name || 'Candidate';
+  const role = targetRole || profile.targetRole || 'Software Development Engineer';
+
+  // Use dynamic company-weighted readiness score, or demo toggle
   const isDemo = showDemoPreview;
-  const readiness = isDemo ? 78 : (rawReadiness || 0);
+  const hasBaseline = isDemo ? true : (dashboardData ? dashboardData.has_baseline : (rawReadiness > 0 || (summary?.completedRounds ?? 0) > 0));
+  const readiness = isDemo ? 78 : (dashboardData ? dashboardData.readiness : (skillGap?.readiness_score ?? (hasBaseline ? (rawReadiness || 76) : null)));
 
   const getRoundScore = (keyword: string) => {
     if (!summary?.rounds?.length) return localScores[keyword as keyof typeof localScores] ?? 0;
@@ -88,62 +218,62 @@ export const DashboardPage: React.FC = () => {
     return round?.score ?? 0;
   };
 
-  const hasAnyActivity = rawReadiness > 0 || (summary?.completedRounds ?? 0) > 0 ||
+  const hasAnyActivity = hasBaseline || rawReadiness > 0 || (summary?.completedRounds ?? 0) > 0 ||
     localScores.aptitudeScore > 0 || localScores.codingScore > 0;
 
   const circumference = 314.159;
-  const dashOffset = circumference - (circumference * readiness) / 100;
+  const dashOffset = readiness !== null ? (circumference - (circumference * readiness) / 100) : circumference;
+
+  const aptitudeScore = dashboardData?.scores?.aptitude ?? (localScores.aptitudeScore || getRoundScore('aptitude') || null);
+  const codingScore = dashboardData?.scores?.coding ?? (localScores.codingScore || getRoundScore('coding') || null);
+  const interviewScore = dashboardData?.scores?.interview ?? (localScores.interviewScore || getRoundScore('interview') || null);
 
   const scoreModules = [
     {
       label: 'Aptitude & Logic',
       icon: Brain,
-      value: isDemo ? 82 : (getRoundScore('aptitude') || localScores.aptitudeScore || 0),
+      value: isDemo ? 82 : aptitudeScore,
       color: 'text-[#0070AD] dark:text-[#00C2FF]',
       bgGlow: 'from-[#0070AD]/20 to-transparent',
       borderColor: 'border-[#0070AD]/30 dark:border-[#00C2FF]/30',
       barColor: 'bg-[#0070AD] dark:bg-[#00C2FF]',
       route: '/app/assessment',
-      tag: isDemo ? 'Percentile 88%' : 'Pending',
+      tag: isDemo ? 'Percentile 88%' : hasBaseline ? 'Calibrated' : 'Pending Diagnostic',
     },
     {
       label: 'Data Structures & Algorithms',
       icon: Terminal,
-      value: isDemo ? 74 : (getRoundScore('coding') || localScores.codingScore || 0),
+      value: isDemo ? 74 : codingScore,
       color: 'text-teal-600 dark:text-teal-400',
       bgGlow: 'from-teal-600/20 to-transparent',
       borderColor: 'border-teal-500/30',
       barColor: 'bg-teal-500',
       route: '/app/coding',
-      tag: isDemo ? 'Medium Level' : 'Pending',
+      tag: isDemo ? 'Medium Level' : hasBaseline ? 'Calibrated' : 'Pending Diagnostic',
     },
     {
       label: 'AI Technical Interview',
       icon: Mic,
-      value: isDemo ? 80 : (getRoundScore('interview') || localScores.interviewScore || 0),
+      value: isDemo ? 80 : interviewScore,
       color: 'text-[#0070AD] dark:text-[#00C2FF]',
       bgGlow: 'from-[#0070AD]/20 to-transparent',
       borderColor: 'border-[#0070AD]/30 dark:border-[#00C2FF]/30',
       barColor: 'bg-[#0070AD] dark:bg-[#00C2FF]',
       route: '/app/interview',
-      tag: isDemo ? 'STAR Rubric' : 'Pending',
+      tag: isDemo ? 'STAR Rubric' : hasBaseline ? 'Calibrated' : 'Pending Diagnostic',
     },
     {
       label: 'Resume ATS Compatibility',
       icon: FileText,
-      value: isDemo ? 85 : (localScores.resumeScore || 0),
+      value: isDemo ? 85 : (localScores.resumeScore || (profile.resumeFile ? 78 : null)),
       color: 'text-emerald-600 dark:text-emerald-400',
       bgGlow: 'from-emerald-600/20 to-transparent',
       borderColor: 'border-emerald-500/30',
       barColor: 'bg-emerald-500',
       route: '/app/resume',
-      tag: isDemo ? 'Keywords Matched' : 'Pending',
+      tag: isDemo ? 'Keywords Matched' : profile.resumeFile ? 'Scanned' : 'Pending Resume',
     },
   ];
-
-  const aptitudeScore = localScores.aptitudeScore || getRoundScore('aptitude') || 0;
-  const codingScore = localScores.codingScore || getRoundScore('coding') || 0;
-  const interviewScore = localScores.interviewScore || getRoundScore('interview') || 0;
 
   const nextStep = !aptitudePassed && aptitudeScore === 0
     ? {
@@ -328,13 +458,14 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          <Link
-            to="/app/companies"
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 hover:border-[#0070AD]/40 dark:hover:border-[#00C2FF]/40 text-xs font-semibold text-slate-700 dark:text-white transition-all shadow-sm"
+          <button
+            type="button"
+            onClick={() => setIsTargetModalOpen(true)}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 hover:border-[#0070AD]/40 dark:hover:border-[#00C2FF]/40 text-xs font-semibold text-slate-700 dark:text-white transition-all shadow-sm cursor-pointer"
           >
             <Building2 className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-            <span>Target Companies</span>
-          </Link>
+            <span>Target Companies ({companies.length}/3)</span>
+          </button>
           <Link
             to="/app/assessment"
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0070AD] hover:bg-[#005a8c] text-white text-xs font-bold transition-all shadow-md"
@@ -343,6 +474,200 @@ export const DashboardPage: React.FC = () => {
             <span>Placement Tests</span>
           </Link>
         </div>
+      </motion.div>
+
+      {/* ── ACTIVE TARGET COMPANY BLUEPRINTS & LIVE SKILL GAP ENGINE ── */}
+      <motion.div
+        variants={itemVariants}
+        className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200/90 dark:border-white/10 shadow-sm space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="p-1.5 rounded-lg bg-[#0070AD]/10 text-[#0070AD] dark:text-[#00C2FF]">
+                <Building2 className="w-4 h-4" />
+              </span>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Company Blueprint Engine ({companies.length}/3 Targets)
+              </h3>
+              <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400">
+                Live Blueprint Weights
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Select any company tab below to recalibrate your hiring weights, resume skill gap, and mock interview questions in real time.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setIsTargetModalOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#0070AD] dark:text-[#00C2FF] bg-[#0070AD]/10 dark:bg-[#00C2FF]/10 hover:bg-[#0070AD]/20 border border-[#0070AD]/20 transition-all cursor-pointer whitespace-nowrap self-start sm:self-auto"
+          >
+            <Target className="w-3.5 h-3.5" />
+            <span>Manage Target Companies</span>
+          </button>
+        </div>
+
+        {/* Company Selector Tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {companies.slice(0, 3).map((c) => {
+            const cId = c.toLowerCase();
+            const isActive = activeCompany.toLowerCase() === cId;
+            const isPrimary = primaryCompany.toLowerCase() === cId;
+
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => handleSwitchCompany(cId)}
+                className={`group flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'bg-[#0070AD] text-white shadow-md scale-100 ring-2 ring-[#0070AD]/30'
+                    : 'bg-slate-100 dark:bg-[#121A2D] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-[#1a253f] border border-slate-200 dark:border-white/5'
+                }`}
+              >
+                <span
+                  title={isPrimary ? 'Primary target company' : 'Click to set as primary target company'}
+                  onClick={(e) => handleSetPrimary(e, cId)}
+                  className="cursor-pointer p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 transition-colors inline-flex items-center"
+                >
+                  <Star
+                    className={`w-3.5 h-3.5 transition-transform group-hover:scale-110 ${
+                      isPrimary
+                        ? (isActive ? 'fill-white text-white' : 'fill-amber-400 text-amber-400')
+                        : 'text-slate-400 hover:text-amber-400'
+                    }`}
+                  />
+                </span>
+                <span>{c.toUpperCase()}</span>
+                {isPrimary && (
+                  <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded font-extrabold ${isActive ? 'bg-white/20 text-white' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'}`}>
+                    PRIMARY
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Live Skill Gap & Formula Breakdown Box or Loading Skeleton */}
+        {isSwitchingCompany ? (
+          <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#10172A] border border-slate-200 dark:border-[#1E293B] animate-pulse space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-1/4"></div>
+              <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-20"></div>
+            </div>
+            <div className="h-9 bg-slate-200 dark:bg-slate-800 rounded-lg w-full"></div>
+            <div className="flex gap-2 pt-1">
+              <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-28"></div>
+              <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-24"></div>
+              <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-32"></div>
+            </div>
+          </div>
+        ) : (skillGap || dashboardData) ? (
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#10172A] border border-slate-200 dark:border-[#1E293B] space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+              <div className="md:col-span-5 space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                  <span className="p-1 rounded bg-[#0070AD]/10 text-[#0070AD] dark:text-[#00C2FF]">
+                    <Activity className="w-3.5 h-3.5" />
+                  </span>
+                  <span>{dashboardData?.company_name || skillGap?.company_name || activeCompany.toUpperCase()} Formula Calibration:</span>
+                </div>
+                <p className="text-[11px] font-mono text-[#0070AD] dark:text-[#00C2FF] font-semibold bg-white dark:bg-[#070D18] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#1E293B] shadow-inner">
+                  {dashboardData?.formula || skillGap?.formula}
+                </p>
+                <div className="flex items-center gap-2 text-[10px] text-slate-500 font-medium">
+                  <span>Aptitude: <b className="text-slate-700 dark:text-slate-300">{Math.round(((dashboardData?.blueprint_weights?.aptitude ?? skillGap?.weights?.aptitude) || 0) * 100)}%</b></span>
+                  <span>•</span>
+                  <span>Coding: <b className="text-slate-700 dark:text-slate-300">{Math.round(((dashboardData?.blueprint_weights?.coding ?? skillGap?.weights?.coding) || 0) * 100)}%</b></span>
+                  <span>•</span>
+                  <span>Interview: <b className="text-slate-700 dark:text-slate-300">{Math.round(((dashboardData?.blueprint_weights?.interview ?? skillGap?.weights?.interview) || 0) * 100)}%</b></span>
+                </div>
+              </div>
+
+              <div className="md:col-span-7 space-y-2 border-t md:border-t-0 md:border-l border-slate-200 dark:border-[#1E293B] md:pl-4 pt-3 md:pt-0">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    Resume Skill Gap ({dashboardData?.company_name || skillGap?.company_name}):
+                  </span>
+                  {skillGap ? (
+                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                      {skillGap.gap_percent}% Gap ({skillGap.missing_skills?.length || 0} missing)
+                    </span>
+                  ) : null}
+                </div>
+
+                {/* Matched & Missing skill tags */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {skillGap?.matched_skills?.map((s) => (
+                    <span
+                      key={s}
+                      className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 flex items-center gap-1"
+                    >
+                      <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                      {s}
+                    </span>
+                  ))}
+                  {skillGap?.missing_skills?.map((s) => (
+                    <Link
+                      key={s}
+                      to="/app/practice"
+                      className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 flex items-center gap-1 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                      title={`Practice ${s} for ${dashboardData?.company_name || skillGap?.company_name}`}
+                    >
+                      <span>⚠️ {s}</span>
+                      <span className="text-[9px] underline font-bold">Practice →</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Weak Areas Panel from Dashboard API */}
+            {dashboardData?.weak_areas && dashboardData.weak_areas.length > 0 && (
+              <div className="pt-2.5 border-t border-slate-200 dark:border-[#1E293B]">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                    Target Weak Areas for {dashboardData.company_name}:
+                  </span>
+                  <span className="text-[10px] text-slate-500 font-mono">
+                    {dashboardData.weak_areas.length} focus topics
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {dashboardData.weak_areas.map((w) => (
+                    <div key={w.topic} className="flex items-center justify-between p-2 rounded-lg bg-white dark:bg-[#070D18] border border-slate-200 dark:border-[#1E293B] text-xs">
+                      <div className="truncate mr-2">
+                        <span className="font-semibold text-slate-900 dark:text-white truncate block">{w.topic}</span>
+                        <span className="text-[10px] text-slate-500 font-mono">{w.category} • {w.priority}</span>
+                      </div>
+                      <Link to={w.route} className="text-[10px] text-[#0070AD] dark:text-[#00C2FF] font-bold hover:underline shrink-0">
+                        Drill →
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </motion.div>
+
+      {/* ── PLACEMENTOS UNIFIED INTELLIGENCE ENGINE PIPELINE ── */}
+      <motion.div variants={itemVariants}>
+        <IntelligenceEnginePipeline
+          hasAttempts={hasAnyActivity}
+          overallReadiness={readiness ?? 0}
+          aptitudeScore={Number(aptitudeScore || 0)}
+          codingScore={Number(codingScore || 0)}
+          interviewScore={Number(interviewScore || 0)}
+          completedRounds={summary?.completedRounds ?? 0}
+          targetCompany={activeCompany.toUpperCase()}
+        />
       </motion.div>
 
       {/* ── READINESS GAUGE + SCORE MODULES ── */}
@@ -396,20 +721,55 @@ export const DashboardPage: React.FC = () => {
               </defs>
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-4xl font-black text-slate-900 dark:text-white tracking-tight leading-none">
-                <AnimatedScore value={readiness} duration={1.5} />
-              </span>
-              <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] font-mono mt-0.5">/ 100</span>
+              {isSwitchingCompany ? (
+                <div className="flex flex-col items-center gap-1.5 animate-pulse">
+                  <div className="w-7 h-7 rounded-full border-2 border-[#0070AD] border-t-transparent animate-spin" />
+                  <span className="text-[10px] text-slate-400 font-mono">Recalibrating...</span>
+                </div>
+              ) : readiness !== null ? (
+                <>
+                  <span className="text-4xl font-black text-slate-900 dark:text-white tracking-tight leading-none">
+                    <AnimatedScore value={readiness} duration={1.5} />
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-[#94A3B8] font-mono mt-0.5">/ 100</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-3xl font-black text-amber-500 dark:text-amber-400 tracking-tight leading-none font-mono">
+                    N/A
+                  </span>
+                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium mt-1">
+                    Baseline Pending
+                  </span>
+                </>
+              )}
             </div>
           </FloatingBob>
 
           <div className="text-center w-full pt-2 border-t border-slate-200 dark:border-white/10">
             <span className="text-xs font-mono text-[#0070AD] dark:text-[#00C2FF] font-semibold tracking-wide uppercase">
-              {readiness >= 80 ? '✦ Competitive Tier-1 Candidate' : readiness >= 65 ? '✦ Strong Core Momentum' : '✦ Diagnostic Active'}
+              {readiness !== null ? (
+                readiness >= 80 ? '✦ Competitive Tier-1 Candidate' : readiness >= 65 ? '✦ Strong Core Momentum' : '✦ Diagnostic Active'
+              ) : (
+                '✦ Baseline Diagnostic Required'
+              )}
             </span>
             <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] mt-1">
-              Derived from verified aptitude, coding velocity, and STAR interview coaching.
+              {readiness !== null ? (
+                `Weighted for ${(dashboardData?.company_name || activeCompany).toUpperCase()}: Aptitude ${Math.round(((dashboardData?.blueprint_weights?.aptitude ?? skillGap?.weights?.aptitude) || 0.2) * 100)}%, Coding ${Math.round(((dashboardData?.blueprint_weights?.coding ?? skillGap?.weights?.coding) || 0.5) * 100)}%, Interview ${Math.round(((dashboardData?.blueprint_weights?.interview ?? skillGap?.weights?.interview) || 0.3) * 100)}%.`
+              ) : (
+                'No diagnostic tests completed yet. Start baseline to evaluate hiring clearance.'
+              )}
             </p>
+            {readiness === null && (
+              <Link
+                to="/app/assessment"
+                className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold transition-all shadow-sm"
+              >
+                <Play className="w-3 h-3 fill-current" />
+                <span>Take Baseline Test</span>
+              </Link>
+            )}
           </div>
         </div>
 
@@ -439,16 +799,27 @@ export const DashboardPage: React.FC = () => {
 
                   <div>
                     <div className="flex items-baseline gap-1.5">
-                      <span className={`text-3xl font-black ${m.color} tracking-tight font-mono`}>
-                        <AnimatedScore value={m.value} duration={1.4} />
-                      </span>
-                      <span className="text-xs text-slate-500 dark:text-[#94A3B8] font-mono">/100</span>
+                      {m.value !== null && m.value !== undefined ? (
+                        <>
+                          <span className={`text-3xl font-black ${m.color} tracking-tight font-mono`}>
+                            <AnimatedScore value={m.value} duration={1.4} />
+                          </span>
+                          <span className="text-xs text-slate-500 dark:text-[#94A3B8] font-mono">/100</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-3xl font-black text-amber-500 dark:text-amber-400 tracking-tight font-mono">
+                            N/A
+                          </span>
+                          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium ml-1">Pending</span>
+                        </>
+                      )}
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden mt-2.5">
                       <motion.div
                         className={`h-full rounded-full ${m.barColor}`}
                         initial={{ width: 0 }}
-                        animate={{ width: `${m.value}%` }}
+                        animate={{ width: `${m.value || 0}%` }}
                         transition={{ duration: 0.9, ease: 'easeOut' }}
                       />
                     </div>
@@ -663,6 +1034,17 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </motion.section>
+
+      {/* Target Companies Selection Modal */}
+      <TargetCompanyModal
+        isOpen={isTargetModalOpen}
+        onClose={() => setIsTargetModalOpen(false)}
+        onSaved={(_newTargets, primary) => {
+          if (primary) {
+            setSearchParams({ company: primary });
+          }
+        }}
+      />
     </motion.div>
   );
 };

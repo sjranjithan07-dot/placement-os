@@ -35,7 +35,10 @@ services:
       REQUIRE_REDIS_RATE_LIMIT: "true"
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?set-your-frontend-url}
       FRONTEND_URL: ${FRONTEND_URL:?set-your-frontend-url}
-      GROQ_API_KEY: ${GROQ_API_KEY:?set-in-your-deployment-secret-store}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.1-8b-instant}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
     depends_on:
       postgres:
@@ -44,6 +47,23 @@ services:
         condition: service_healthy
     ports:
       - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+    restart: unless-stopped
 
 volumes:
   placementos_postgres:

@@ -73,8 +73,8 @@ export const AppRoutes: React.FC = () => {
 
       <Route element={<PublicLayout />}>
         <Route path="/pricing" element={<Navigate to="/" replace />} />
-        <Route path="/features" element={<Navigate to="/#features" replace />} />
-        <Route path="/faq" element={<Navigate to="/#faq" replace />} />
+        <Route path="/features" element={<FeaturesPage />} />
+        <Route path="/faq" element={<FAQPage />} />
         <Route path="/contact" element={<ContactPage />} />
       </Route>
 

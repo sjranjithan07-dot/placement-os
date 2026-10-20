@@ -303,7 +303,7 @@ export const CompanyJourneyPage: React.FC = () => {
                           <span>Duration: {round.duration_minutes} mins</span>
                         </span>
                         <span>•</span>
-                        <span>Pass Threshold: {round.thresholds.pass}/100</span>
+                        <span>Pass Threshold: {round.thresholds?.pass ?? 70}/100</span>
                         {round.latest_attempt && (
                           <>
                             <span>•</span>

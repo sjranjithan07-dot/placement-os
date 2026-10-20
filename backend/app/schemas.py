@@ -37,6 +37,7 @@ class ProfileUpdate(BaseModel):
     dailyPrepTime: str | None = Field(None, max_length=50)
     mainGoal: str | None = Field(None, max_length=150)
     plan: str | None = None
+    onboarding_step: int | None = Field(None, ge=1, le=10)
     onboarding_completed: bool | None = None
     onboardingCompleted: bool | None = None
     github: str | None = None

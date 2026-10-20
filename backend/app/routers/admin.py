@@ -1,13 +1,15 @@
 """Human-reviewed historical evidence administration; no AI writes company policy."""
 from datetime import UTC, datetime, timedelta
+import time
 from uuid import uuid4
 import json
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, HttpUrl
 
 from ..core.config import settings
 from ..database import connection
 from ..services.company_intelligence import all_companies, company
+from ..services.email_provider import send_roadmap_email_via_provider, get_active_provider_name
 from .deps import current_user
 
 router = APIRouter(prefix='/api/admin', tags=['admin evidence management'])
@@ -146,11 +148,12 @@ def require_admin(user: dict = Depends(current_user)) -> dict:
         return user
     with connection() as db:
         role_row = db.execute(
-            'SELECT role FROM admin_roles WHERE user_id = ? OR LOWER(user_email) = ?',
+            'SELECT role, department FROM admin_roles WHERE user_id = ? OR LOWER(user_email) = ?',
             (user['id'], user['email'].lower())
         ).fetchone()
         if role_row:
             user['admin_role'] = role_row['role']
+            user['department'] = role_row['department']
             return user
     raise HTTPException(403, 'Admin access is required. Add this email to ADMIN_EMAILS in backend/.env.')
 
@@ -1294,4 +1297,804 @@ def update_system_settings(payload: SystemSettingsUpdateIn, admin: dict = Depend
         raise HTTPException(422, 'Provide at least one setting to update.')
     log_audit(admin, 'UPDATE_SYSTEM_SETTINGS', 'system_settings', 'platform', updates)
     return {'data': {'updated': updates, 'status': 'APPLIED'}, 'status': 200}
+
+
+# =====================================================================
+# 8. 🗺️ ADMIN-TRIGGERED 7-DAY ROADMAP EMAIL DISPATCH ENGINE
+# =====================================================================
+
+MAX_ROADMAP_EMAIL_BATCH_SIZE = 50
+
+class RoadmapEmailBatchIn(BaseModel):
+    student_ids: list[str] = Field(min_length=1)
+    force: bool = False
+    async_mode: bool = False
+
+class RetryFailedBatchIn(BaseModel):
+    batch_id: str = Field(min_length=3, max_length=100)
+    force: bool = False
+    async_mode: bool = False
+
+
+def normalize_department(dept: str | None) -> str:
+    """Normalizes department names, aliases, and abbreviations to a canonical identifier.
+    
+    Examples:
+    - 'Computer Science & Engineering', 'CSE', 'CS' -> 'cse'
+    - 'Information Technology', 'IT' -> 'it'
+    - 'Electronics & Communication Engineering', 'ECE' -> 'ece'
+    - 'Electrical and Electronics Engineering', 'EEE' -> 'eee'
+    - 'Artificial Intelligence and Data Science', 'AI&DS', 'AIDS' -> 'aids'
+    - 'Mechanical Engineering', 'MECH' -> 'mech'
+    - 'Civil Engineering', 'CIVIL' -> 'civil'
+    """
+    if not dept:
+        return ''
+    import re
+    cleaned = re.sub(r'[^a-z0-9]', ' ', dept.lower()).strip()
+    words = cleaned.split()
+    joined = ' '.join(words)
+
+    if any(alias in joined for alias in ['computer science', 'cse', 'comp sci', 'cs e']) or ('cs' in words and 'engineering' in words):
+        return 'cse'
+    if any(alias in joined for alias in ['information tech', 'infotech']) or 'it' in words:
+        return 'it'
+    if any(alias in joined for alias in ['electronics and communication', 'electronics communication', 'ece']) or ('electronics' in words and 'communication' in words):
+        return 'ece'
+    if any(alias in joined for alias in ['electrical and electronics', 'eee', 'electrical electronics']) or ('electrical' in words and 'electronics' in words):
+        return 'eee'
+    if any(alias in joined for alias in ['artificial intelligence', 'data science', 'aids', 'ai ds', 'ai ml', 'aiml']):
+        return 'aids'
+    if any(alias in joined for alias in ['mechanical', 'mech']):
+        return 'mech'
+    if any(alias in joined for alias in ['civil']):
+        return 'civil'
+    if any(alias in joined for alias in ['biomedical', 'bme']):
+        return 'bme'
+    return joined
+
+
+def check_dept_coordinator_scope(admin: dict, student_dept: str) -> bool:
+    """Verifies that if the admin is a DEPT_COORDINATOR, the student's department matches.
+    Uses canonical department normalization so abbreviations and case variations never cause false-negative rejections.
+    """
+    if admin.get('admin_role') != 'DEPT_COORDINATOR':
+        return True
+    coord_raw = admin.get('department') or ''
+    if not coord_raw.strip():
+        return True
+    c_norm = normalize_department(coord_raw)
+    s_norm = normalize_department(student_dept)
+    if c_norm and s_norm:
+        if c_norm == s_norm:
+            return True
+        if c_norm in s_norm or s_norm in c_norm:
+            return True
+    c_sub = coord_raw.strip().lower()
+    s_sub = (student_dept or '').strip().lower()
+    return c_sub in s_sub or s_sub in c_sub
+
+
+def get_student_roadmap(db, student_id: str) -> tuple[dict | None, str, list[str]]:
+    """Fetches real roadmap from recovery_roadmaps or plans tables. Never generates synthetic data."""
+    row = db.execute(
+        'SELECT payload, target_role, selected_companies FROM recovery_roadmaps WHERE user_id=? ORDER BY created_at DESC LIMIT 1',
+        (student_id,)
+    ).fetchone()
+    if row and row['payload']:
+        try:
+            plan = json.loads(row['payload'])
+            role = row['target_role'] or plan.get('target_role', 'Software Developer')
+            comps = json.loads(row['selected_companies']) if row['selected_companies'] else plan.get('selected_companies', [])
+            return plan, role, comps
+        except Exception:
+            pass
+
+    prow = db.execute(
+        'SELECT payload, company_id FROM plans WHERE user_id=? ORDER BY created_at DESC LIMIT 1',
+        (student_id,)
+    ).fetchone()
+    if prow and prow['payload']:
+        try:
+            plan = json.loads(prow['payload'])
+            role = 'Software Developer'
+            comps = [prow['company_id']] if prow['company_id'] else ['Target Company']
+            return plan, role, comps
+        except Exception:
+            pass
+
+    return None, 'Software Developer', []
+
+
+def format_roadmap_email_content(
+    student_name: str,
+    roadmap: dict,
+    target_role: str,
+    companies: list[str],
+) -> tuple[str, str, str]:
+    """Generates subject, HTML body, and plaintext body using real DB roadmap data.
+    ZERO mock or placeholder text is allowed.
+    """
+    comp_str = ", ".join(companies) if companies else "Target Companies"
+    weak_topics = roadmap.get('weak_topics', [])
+    weak_str = ", ".join(weak_topics) if weak_topics else "Diagnostic Focus Areas"
+    subject = f"Official 7-Day Placement Preparation Roadmap — {comp_str} ({target_role})"
+
+    days = roadmap.get('days', [])
+    days_text_lines = []
+    days_html_cards = []
+
+    for d in days:
+        day_num = d.get('dayNumber') or d.get('day', 1)
+        day_title = d.get('title') or d.get('focus', f'Day {day_num} Focus')
+        day_goal = d.get('goal') or d.get('activity', '')
+        tasks = d.get('tasks', [])
+
+        task_text_items = []
+        task_html_items = []
+        if tasks:
+            for t in tasks:
+                t_title = t.get('title', 'Task')
+                t_done = "Completed" if t.get('completed') else "Pending"
+                task_text_items.append(f"    - [{t_done}] {t_title}")
+                status_color = "#10b981" if t.get('completed') else "#64748b"
+                task_html_items.append(
+                    f"<li style='margin-bottom: 5px; font-size: 13px; color: #334155;'>"
+                    f"<strong>{t_title}</strong> <span style='font-size: 11px; color: {status_color};'>({t_done})</span>"
+                    f"</li>"
+                )
+        else:
+            task_text_items.append(f"    - Activity: {day_goal}")
+            task_html_items.append(f"<li style='font-size: 13px; color: #334155;'>{day_goal}</li>")
+
+        days_text_lines.append(f"Day {day_num}: {day_title}\n  Goal: {day_goal}\n" + "\n".join(task_text_items))
+
+        days_html_cards.append(f"""
+        <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; background-color: #f8fafc;">
+          <div style="font-weight: 700; color: #0f172a; font-size: 14px;">Day {day_num}: {day_title}</div>
+          <div style="font-size: 12px; color: #475569; margin: 4px 0 8px 0;"><strong>Goal:</strong> {day_goal}</div>
+          <ul style="margin: 0; padding-left: 20px;">
+            {''.join(task_html_items)}
+          </ul>
+        </div>
+        """)
+
+    frontend_url = settings.frontend_url.rstrip('/')
+    roadmap_url = f"{frontend_url}/app/roadmap"
+
+    text_content = f"""Dear {student_name},
+
+Your official 7-Day Placement Preparation Roadmap has been approved and dispatched by your department placement coordinators.
+
+Target Companies: {comp_str}
+Target Role: {target_role}
+Primary Focus Areas: {weak_str}
+
+7-DAY SPRINT SCHEDULE:
+--------------------------------------------------
+{chr(10).join(days_text_lines)}
+--------------------------------------------------
+
+To access your interactive drills, company-specific test pattern practice, and diagnostic progress tracking, log in to PlacementOS:
+{roadmap_url}
+
+Best regards,
+Easwari Engineering College — Placement Cell & Mentorship Team
+PlacementOS Administration
+"""
+
+    html_content = f"""<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; background-color: #f1f5f9; padding: 24px; margin: 0;">
+  <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);">
+    <div style="background-color: #0070AD; padding: 20px 24px; color: #ffffff;">
+      <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; font-weight: 800; opacity: 0.9;">Easwari Engineering College · Placement Cell</div>
+      <h1 style="margin: 6px 0 0 0; font-size: 20px; font-weight: 800; color: #ffffff;">7-Day Placement Preparation Roadmap</h1>
+    </div>
+    <div style="padding: 24px;">
+      <p style="font-size: 14px; margin-top: 0;">Dear <strong>{student_name}</strong>,</p>
+      <p style="font-size: 13px; line-height: 1.6; color: #475569;">
+        Your personalized 7-Day Recovery & Preparation Roadmap for <strong>{comp_str}</strong> (<em>{target_role}</em>) has been curated and approved by your placement coordinators.
+      </p>
+      <div style="background-color: #eff6ff; border-left: 4px solid #0070AD; padding: 10px 14px; border-radius: 4px; margin-bottom: 20px; font-size: 12px;">
+        <strong>Target Focus Areas:</strong> {weak_str}
+      </div>
+      <h3 style="font-size: 14px; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 14px;">
+        7-Day Preparation Schedule
+      </h3>
+      {''.join(days_html_cards)}
+      <div style="text-align: center; margin: 28px 0 16px 0;">
+        <a href="{roadmap_url}" style="background-color: #0070AD; color: #ffffff; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 14px; display: inline-block;">
+          Launch Interactive Roadmap →
+        </a>
+      </div>
+      <p style="font-size: 11px; color: #94a3b8; text-align: center; margin-top: 24px;">
+        This email was dispatched via PlacementOS institutional placement administration.
+      </p>
+    </div>
+  </div>
+</body>
+</html>"""
+
+    return subject, html_content, text_content
+
+
+@router.post('/roadmap-email/preview')
+def preview_roadmap_email_batch(payload: RoadmapEmailBatchIn, admin: dict = Depends(require_admin)):
+    """Pre-flight check: validates role scoping, detects missing roadmaps, and checks 24h cooldown."""
+    if len(payload.student_ids) > MAX_ROADMAP_EMAIL_BATCH_SIZE:
+        raise HTTPException(
+            400,
+            f"Batch size limit exceeded. Maximum allowable batch size is {MAX_ROADMAP_EMAIL_BATCH_SIZE} students per request, "
+            f"but received {len(payload.student_ids)}. Please select up to {MAX_ROADMAP_EMAIL_BATCH_SIZE} students at a time."
+        )
+
+    results = []
+    ready_count = 0
+    skip_count = 0
+    now = datetime.now(UTC)
+    cutoff_24h = (now - timedelta(hours=24)).isoformat()
+
+    with connection() as db:
+        for sid in payload.student_ids:
+            s_row = db.execute('SELECT id, name, email FROM users WHERE id=?', (sid,)).fetchone()
+            if not s_row:
+                results.append({
+                    'student_id': sid,
+                    'name': 'Unknown User',
+                    'email': '',
+                    'department': 'Unknown',
+                    'target_company': 'None',
+                    'status': 'SKIPPED',
+                    'reason': 'Student record not found in database.',
+                })
+                skip_count += 1
+                continue
+
+            p_row = db.execute('SELECT payload FROM profiles WHERE user_id=?', (sid,)).fetchone()
+            pdata = json.loads(p_row['payload']) if p_row and p_row['payload'] else {}
+            s_dept = pdata.get('department') or pdata.get('branch') or ''
+
+            # Role scoping: Dept Coordinator can only target students in their own department
+            if not check_dept_coordinator_scope(admin, s_dept):
+                raise HTTPException(
+                    403,
+                    f"Access denied: Department Coordinators can only target students in their own department "
+                    f"({admin.get('department')}). Student {s_row['name']} belongs to '{s_dept}'."
+                )
+
+            roadmap, role, comps = get_student_roadmap(db, sid)
+            comp_display = ', '.join(comps) if comps else 'None'
+
+            if not roadmap:
+                results.append({
+                    'student_id': sid,
+                    'name': s_row['name'],
+                    'email': s_row['email'],
+                    'department': s_dept,
+                    'target_company': comp_display,
+                    'status': 'SKIPPED',
+                    'reason': 'No active 7-day recovery roadmap found.',
+                })
+                skip_count += 1
+                continue
+
+            recent_sent = db.execute(
+                "SELECT sent_at FROM roadmap_email_dispatches WHERE user_id=? AND status='SENT' AND sent_at>=? ORDER BY sent_at DESC LIMIT 1",
+                (sid, cutoff_24h)
+            ).fetchone()
+
+            can_force = payload.force and admin.get('admin_role') in ('SUPER_ADMIN', 'PLACEMENT_OFFICER')
+            if recent_sent and not can_force:
+                results.append({
+                    'student_id': sid,
+                    'name': s_row['name'],
+                    'email': s_row['email'],
+                    'department': s_dept,
+                    'target_company': comp_display,
+                    'status': 'SKIPPED',
+                    'reason': f"Emailed in the last 24h at {recent_sent['sent_at']}. (24h cooldown active; bypassable with force=true by Super Admin or Placement Officer).",
+                })
+                skip_count += 1
+                continue
+
+            results.append({
+                'student_id': sid,
+                'name': s_row['name'],
+                'email': s_row['email'],
+                'department': s_dept,
+                'target_company': comp_display,
+                'status': 'READY',
+                'reason': None,
+            })
+            ready_count += 1
+
+    return {
+        'data': {
+            'total': len(payload.student_ids),
+            'ready_to_send': ready_count,
+            'will_skip': skip_count,
+            'items': results,
+        },
+        'status': 200,
+    }
+
+
+def _send_single_roadmap_email_task(
+    dispatch_id: str,
+    batch_id: str,
+    sid: str,
+    student_name: str,
+    student_email: str,
+    comp_display: str,
+    subject: str,
+    html_content: str,
+    text_content: str,
+    admin_id: str,
+    admin_email: str,
+    now_iso: str,
+):
+    """Executes a single roadmap email delivery asynchronously in the background."""
+    try:
+        provider_res = send_roadmap_email_via_provider(
+            to_email=student_email,
+            to_name=student_name,
+            subject=subject,
+            html_content=html_content,
+            text_content=text_content,
+        )
+        sent_time = datetime.now(UTC).isoformat()
+        with connection() as db:
+            db.execute(
+                '''UPDATE roadmap_email_dispatches
+                   SET status='SENT', error_reason=NULL, provider=?, provider_response=?, sent_at=?
+                   WHERE id=?''',
+                (
+                    provider_res.get('provider', 'unknown'),
+                    provider_res.get('raw_response', ''),
+                    sent_time,
+                    dispatch_id,
+                )
+            )
+            db.execute(
+                '''INSERT INTO email_outbox (id, user_id, email_type, subject, body, scheduled_for, sent_at, status, created_at, read_at)
+                   VALUES (?, ?, 'ROADMAP_DISPATCH', ?, ?, ?, ?, 'SENT', ?, NULL)''',
+                (str(uuid4()), sid, subject, text_content, sent_time, sent_time, sent_time)
+            )
+    except Exception as exc:
+        err_str = str(exc)
+        with connection() as db:
+            db.execute(
+                '''UPDATE roadmap_email_dispatches
+                   SET status='FAILED', error_reason=?, provider_response=NULL
+                   WHERE id=?''',
+                (err_str, dispatch_id)
+            )
+
+
+@router.post('/roadmap-email')
+def dispatch_roadmap_email_batch(
+    payload: RoadmapEmailBatchIn,
+    background_tasks: BackgroundTasks,
+    admin: dict = Depends(require_admin)
+):
+    """Dispatches 7-day roadmap emails to eligible students via an API-based email provider.
+    
+    1. Validates admin role & enforces Dept Coordinator department scoping (403 otherwise).
+    2. Capped at 50 students per batch (400 if exceeded).
+    3. Skips students with no roadmap or emailed in the last 24h (unless force=true for Super Admin or Placement Officer).
+    4. For small immediate requests (<=5 students and async_mode=False), executes inline with immediate provider response.
+    5. For larger batches or async_mode=True, queues sending in FastAPI BackgroundTasks to never block the HTTP thread.
+    6. Persists each result (SENT/FAILED/SKIPPED/QUEUED, real error reason, timestamp) in roadmap_email_dispatches.
+    7. Writes an audit entry for the batch.
+    """
+    if len(payload.student_ids) > MAX_ROADMAP_EMAIL_BATCH_SIZE:
+        raise HTTPException(
+            400,
+            f"Batch size limit exceeded. Maximum allowable batch size is {MAX_ROADMAP_EMAIL_BATCH_SIZE} students per request, "
+            f"but received {len(payload.student_ids)}. Please select up to {MAX_ROADMAP_EMAIL_BATCH_SIZE} students at a time."
+        )
+
+    batch_id = f"batch_{uuid4().hex[:10]}"
+    now_dt = datetime.now(UTC)
+    now_iso = now_dt.isoformat()
+    cutoff_24h = (now_dt - timedelta(hours=24)).isoformat()
+
+    results = []
+    sent_count = 0
+    failed_count = 0
+    skipped_count = 0
+    queued_count = 0
+
+    use_background = payload.async_mode or len(payload.student_ids) > 5
+
+    with connection() as db:
+        for sid in payload.student_ids:
+            s_row = db.execute('SELECT id, name, email FROM users WHERE id=?', (sid,)).fetchone()
+            if not s_row:
+                dispatch_id = str(uuid4())
+                reason = 'Student record not found in database.'
+                db.execute(
+                    '''INSERT INTO roadmap_email_dispatches
+                       (id, batch_id, user_id, student_name, student_email, target_company, admin_id, admin_email, status, error_reason, provider, provider_response, sent_at, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'SKIPPED', ?, 'none', NULL, NULL, ?)''',
+                    (dispatch_id, batch_id, sid, 'Unknown', '', '', admin.get('id', 'admin'), admin.get('email', 'admin'), reason, now_iso)
+                )
+                results.append({
+                    'id': dispatch_id,
+                    'student_id': sid,
+                    'name': 'Unknown',
+                    'email': '',
+                    'status': 'SKIPPED',
+                    'reason': reason,
+                    'error': None,
+                    'sent_at': None,
+                })
+                skipped_count += 1
+                continue
+
+            p_row = db.execute('SELECT payload FROM profiles WHERE user_id=?', (sid,)).fetchone()
+            pdata = json.loads(p_row['payload']) if p_row and p_row['payload'] else {}
+            s_dept = pdata.get('department') or pdata.get('branch') or ''
+
+            # Role scoping enforcement: 403 if Department Coordinator targets another department
+            if not check_dept_coordinator_scope(admin, s_dept):
+                raise HTTPException(
+                    403,
+                    f"Access denied: Department Coordinators can only target students in their own department "
+                    f"({admin.get('department')}). Student {s_row['name']} belongs to '{s_dept}'."
+                )
+
+            roadmap, role, comps = get_student_roadmap(db, sid)
+            comp_display = ', '.join(comps) if comps else 'None'
+            dispatch_id = str(uuid4())
+
+            # Skip rule 1: No roadmap found
+            if not roadmap:
+                reason = 'No active 7-day recovery roadmap found for this student.'
+                db.execute(
+                    '''INSERT INTO roadmap_email_dispatches
+                       (id, batch_id, user_id, student_name, student_email, target_company, admin_id, admin_email, status, error_reason, provider, provider_response, sent_at, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'SKIPPED', ?, 'none', NULL, NULL, ?)''',
+                    (dispatch_id, batch_id, sid, s_row['name'], s_row['email'], comp_display, admin.get('id', 'admin'), admin.get('email', 'admin'), reason, now_iso)
+                )
+                results.append({
+                    'id': dispatch_id,
+                    'student_id': sid,
+                    'name': s_row['name'],
+                    'email': s_row['email'],
+                    'status': 'SKIPPED',
+                    'reason': reason,
+                    'error': None,
+                    'sent_at': None,
+                })
+                skipped_count += 1
+                continue
+
+            # Skip rule 2: Cooldown check (emailed within last 24h)
+            recent_sent = db.execute(
+                "SELECT sent_at FROM roadmap_email_dispatches WHERE user_id=? AND status='SENT' AND sent_at>=? ORDER BY sent_at DESC LIMIT 1",
+                (sid, cutoff_24h)
+            ).fetchone()
+
+            can_force = payload.force and admin.get('admin_role') in ('SUPER_ADMIN', 'PLACEMENT_OFFICER')
+            if recent_sent and not can_force:
+                reason = f"Emailed in the last 24h at {recent_sent['sent_at']}. Use force=true (Super Admin or Placement Officer) to bypass."
+                db.execute(
+                    '''INSERT INTO roadmap_email_dispatches
+                       (id, batch_id, user_id, student_name, student_email, target_company, admin_id, admin_email, status, error_reason, provider, provider_response, sent_at, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'SKIPPED', ?, 'none', NULL, NULL, ?)''',
+                    (dispatch_id, batch_id, sid, s_row['name'], s_row['email'], comp_display, admin.get('id', 'admin'), admin.get('email', 'admin'), reason, now_iso)
+                )
+                results.append({
+                    'id': dispatch_id,
+                    'student_id': sid,
+                    'name': s_row['name'],
+                    'email': s_row['email'],
+                    'status': 'SKIPPED',
+                    'reason': reason,
+                    'error': None,
+                    'sent_at': None,
+                })
+                skipped_count += 1
+                continue
+
+            # Student is eligible for dispatch: format real email from DB
+            subject, html_content, text_content = format_roadmap_email_content(
+                student_name=s_row['name'],
+                roadmap=roadmap,
+                target_role=role,
+                companies=comps,
+            )
+
+            if use_background:
+                # Asynchronous queue mode: insert QUEUED row and schedule background task
+                db.execute(
+                    '''INSERT INTO roadmap_email_dispatches
+                       (id, batch_id, user_id, student_name, student_email, target_company, admin_id, admin_email, status, error_reason, provider, provider_response, sent_at, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'QUEUED', NULL, 'pending', NULL, NULL, ?)''',
+                    (dispatch_id, batch_id, sid, s_row['name'], s_row['email'], comp_display, admin.get('id', 'admin'), admin.get('email', 'admin'), now_iso)
+                )
+                background_tasks.add_task(
+                    _send_single_roadmap_email_task,
+                    dispatch_id=dispatch_id,
+                    batch_id=batch_id,
+                    sid=sid,
+                    student_name=s_row['name'],
+                    student_email=s_row['email'],
+                    comp_display=comp_display,
+                    subject=subject,
+                    html_content=html_content,
+                    text_content=text_content,
+                    admin_id=admin.get('id', 'admin'),
+                    admin_email=admin.get('email', 'admin'),
+                    now_iso=now_iso,
+                )
+                results.append({
+                    'id': dispatch_id,
+                    'student_id': sid,
+                    'name': s_row['name'],
+                    'email': s_row['email'],
+                    'status': 'QUEUED',
+                    'reason': None,
+                    'error': None,
+                    'sent_at': None,
+                })
+                queued_count += 1
+                continue
+
+            # Small delay between sends to honor queue rate limits
+            time.sleep(0.25)
+
+            try:
+                provider_res = send_roadmap_email_via_provider(
+                    to_email=s_row['email'],
+                    to_name=s_row['name'],
+                    subject=subject,
+                    html_content=html_content,
+                    text_content=text_content,
+                )
+                sent_time = datetime.now(UTC).isoformat()
+                db.execute(
+                    '''INSERT INTO roadmap_email_dispatches
+                       (id, batch_id, user_id, student_name, student_email, target_company, admin_id, admin_email, status, error_reason, provider, provider_response, sent_at, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'SENT', NULL, ?, ?, ?, ?)''',
+                    (
+                        dispatch_id,
+                        batch_id,
+                        sid,
+                        s_row['name'],
+                        s_row['email'],
+                        comp_display,
+                        admin.get('id', 'admin'),
+                        admin.get('email', 'admin'),
+                        provider_res.get('provider', 'unknown'),
+                        provider_res.get('raw_response', ''),
+                        sent_time,
+                        now_iso,
+                    )
+                )
+                # Also log in email_outbox for student in-app inbox
+                db.execute(
+                    '''INSERT INTO email_outbox (id, user_id, email_type, subject, body, scheduled_for, sent_at, status, created_at, read_at)
+                       VALUES (?, ?, 'ROADMAP_DISPATCH', ?, ?, ?, ?, 'SENT', ?, NULL)''',
+                    (str(uuid4()), sid, subject, text_content, sent_time, sent_time, sent_time)
+                )
+
+                results.append({
+                    'id': dispatch_id,
+                    'student_id': sid,
+                    'name': s_row['name'],
+                    'email': s_row['email'],
+                    'status': 'SENT',
+                    'reason': None,
+                    'error': None,
+                    'sent_at': sent_time,
+                    'provider': provider_res.get('provider'),
+                })
+                sent_count += 1
+
+            except Exception as exc:
+                err_str = str(exc)
+                db.execute(
+                    '''INSERT INTO roadmap_email_dispatches
+                       (id, batch_id, user_id, student_name, student_email, target_company, admin_id, admin_email, status, error_reason, provider, provider_response, sent_at, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'FAILED', ?, ?, NULL, NULL, ?)''',
+                    (
+                        dispatch_id,
+                        batch_id,
+                        sid,
+                        s_row['name'],
+                        s_row['email'],
+                        comp_display,
+                        admin.get('id', 'admin'),
+                        admin.get('email', 'admin'),
+                        err_str,
+                        get_active_provider_name(),
+                        now_iso,
+                    )
+                )
+                results.append({
+                    'id': dispatch_id,
+                    'student_id': sid,
+                    'name': s_row['name'],
+                    'email': s_row['email'],
+                    'status': 'FAILED',
+                    'reason': None,
+                    'error': err_str,
+                    'sent_at': None,
+                })
+                failed_count += 1
+
+    # Log audit record per batch
+    log_audit(
+        admin=admin,
+        action='DISPATCH_ROADMAP_EMAILS',
+        resource_type='roadmap_batch',
+        resource_id=batch_id,
+        details={
+            'total_targeted': len(payload.student_ids),
+            'sent': sent_count,
+            'queued': queued_count,
+            'failed': failed_count,
+            'skipped': skipped_count,
+            'force': payload.force,
+            'async_mode': use_background,
+            'student_ids': payload.student_ids,
+        }
+    )
+
+    return {
+        'data': {
+            'batch_id': batch_id,
+            'summary': {
+                'total': len(payload.student_ids),
+                'sent': sent_count,
+                'queued': queued_count,
+                'failed': failed_count,
+                'skipped': skipped_count,
+            },
+            'results': results,
+        },
+        'status': 200,
+    }
+
+
+@router.post('/roadmap-email/retry-failed')
+def retry_failed_roadmap_emails(payload: RetryFailedBatchIn, admin: dict = Depends(require_admin)):
+    """Retries sending roadmap emails for failed entries in a given batch."""
+    with connection() as db:
+        failed_rows = db.execute(
+            "SELECT * FROM roadmap_email_dispatches WHERE batch_id=? AND status='FAILED'",
+            (payload.batch_id,)
+        ).fetchall()
+
+        if not failed_rows:
+            return {
+                'data': {
+                    'message': 'No failed dispatches found for this batch.',
+                    'retried': 0,
+                    'results': [],
+                },
+                'status': 200,
+            }
+
+        retried_results = []
+        sent_again = 0
+        failed_again = 0
+
+        for row in failed_rows:
+            sid = row['user_id']
+            s_row = db.execute('SELECT id, name, email FROM users WHERE id=?', (sid,)).fetchone()
+            roadmap, role, comps = get_student_roadmap(db, sid)
+
+            if not s_row or not roadmap:
+                continue
+
+            # Role scoping check
+            p_row = db.execute('SELECT payload FROM profiles WHERE user_id=?', (sid,)).fetchone()
+            pdata = json.loads(p_row['payload']) if p_row and p_row['payload'] else {}
+            s_dept = pdata.get('department') or pdata.get('branch') or ''
+
+            if not check_dept_coordinator_scope(admin, s_dept):
+                continue
+
+            subject, html_content, text_content = format_roadmap_email_content(
+                student_name=s_row['name'],
+                roadmap=roadmap,
+                target_role=role,
+                companies=comps,
+            )
+
+            time.sleep(0.25)
+            try:
+                provider_res = send_roadmap_email_via_provider(
+                    to_email=s_row['email'],
+                    to_name=s_row['name'],
+                    subject=subject,
+                    html_content=html_content,
+                    text_content=text_content,
+                )
+                sent_time = datetime.now(UTC).isoformat()
+                db.execute(
+                    '''UPDATE roadmap_email_dispatches
+                       SET status='SENT', error_reason=NULL, provider=?, provider_response=?, sent_at=?
+                       WHERE id=?''',
+                    (provider_res.get('provider', 'unknown'), provider_res.get('raw_response', ''), sent_time, row['id'])
+                )
+                retried_results.append({
+                    'id': row['id'],
+                    'student_id': sid,
+                    'name': s_row['name'],
+                    'email': s_row['email'],
+                    'status': 'SENT',
+                    'error': None,
+                    'sent_at': sent_time,
+                })
+                sent_again += 1
+            except Exception as exc:
+                err_str = str(exc)
+                db.execute(
+                    'UPDATE roadmap_email_dispatches SET error_reason=? WHERE id=?',
+                    (err_str, row['id'])
+                )
+                retried_results.append({
+                    'id': row['id'],
+                    'student_id': sid,
+                    'name': s_row['name'],
+                    'email': s_row['email'],
+                    'status': 'FAILED',
+                    'error': err_str,
+                    'sent_at': None,
+                })
+                failed_again += 1
+
+    log_audit(
+        admin=admin,
+        action='RETRY_FAILED_ROADMAP_EMAILS',
+        resource_type='roadmap_batch',
+        resource_id=payload.batch_id,
+        details={
+            'batch_id': payload.batch_id,
+            'retried_total': len(failed_rows),
+            'sent_again': sent_again,
+            'failed_again': failed_again,
+        }
+    )
+
+    return {
+        'data': {
+            'batch_id': payload.batch_id,
+            'summary': {
+                'retried_total': len(failed_rows),
+                'sent_again': sent_again,
+                'failed_again': failed_again,
+            },
+            'results': retried_results,
+        },
+        'status': 200,
+    }
+
+
+@router.get('/roadmap-email/history')
+def get_roadmap_email_history(
+    batch_id: str = Query(default='', max_length=100),
+    admin: dict = Depends(require_admin)
+):
+    """Returns recent roadmap email dispatches, optionally filtered by batch_id."""
+    with connection() as db:
+        if batch_id:
+            rows = db.execute(
+                '''SELECT id, batch_id, student_name, student_email, target_company, admin_email, status, error_reason, provider, sent_at, created_at
+                   FROM roadmap_email_dispatches WHERE batch_id=? ORDER BY created_at ASC''',
+                (batch_id,)
+            ).fetchall()
+        else:
+            rows = db.execute(
+                '''SELECT id, batch_id, student_name, student_email, target_company, admin_email, status, error_reason, provider, sent_at, created_at
+                   FROM roadmap_email_dispatches ORDER BY created_at DESC LIMIT 100'''
+            ).fetchall()
+    return {'data': [dict(r) for r in rows], 'status': 200}
+
 

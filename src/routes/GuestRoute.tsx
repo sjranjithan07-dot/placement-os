@@ -9,8 +9,9 @@ import { useAuthStore } from '../store/authStore';
  */
 export const GuestRoute: React.FC = () => {
   const { isAuthenticated } = useAuthStore();
+  const token = localStorage.getItem('placement_os_token');
 
-  if (isAuthenticated) {
+  if (isAuthenticated && token) {
     return <Navigate to="/app/dashboard" replace />;
   }
 

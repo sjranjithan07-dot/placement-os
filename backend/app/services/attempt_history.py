@@ -150,6 +150,34 @@ def record_assessment_attempt(
                 )
             )
 
+        # Cross-table synchronization for unified platform intelligence (Skill Gaps, Roadmap, Analytics)
+        # Avoid duplicate insert if journey.py or caller already recorded an attempt within the last 5 seconds
+        already_in_attempts = db.execute(
+            'SELECT 1 FROM attempts WHERE user_id=? AND company_id=? AND score=? AND created_at >= ?',
+            (user_id, company_id, float(score), (datetime.utcnow() - timedelta(seconds=5)).isoformat())
+        ).fetchone()
+        if not already_in_attempts:
+            cnt_row = db.execute(
+                'SELECT COUNT(*) FROM attempts WHERE user_id=? AND company_id=?',
+                (user_id, company_id)
+            ).fetchone()
+            att_no = (cnt_row[0] if cnt_row else 0) + 1
+            db.execute(
+                'INSERT INTO attempts (id, user_id, company_id, role_id, round_id, attempt_no, score, outcome, breakdown, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                (
+                    f"att_{uuid.uuid4().hex[:12]}",
+                    user_id,
+                    company_id,
+                    job_role_id,
+                    'round-1',
+                    att_no,
+                    float(score),
+                    'RECORDED',
+                    dump({'topic_scores': topic_breakdown or {}, 'weak_topics': weak_topics or []}),
+                    now
+                )
+            )
+
     return {
         "session_id": session_id,
         "company_id": company_id,

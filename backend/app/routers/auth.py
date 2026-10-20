@@ -16,17 +16,46 @@ from .deps import current_user
 router = APIRouter(prefix='/api/auth', tags=['authentication'])
 onboarding_router = APIRouter(prefix='/api/onboarding', tags=['onboarding'])
 
-def safe_user(row: dict, profile_payload: dict | None = None) -> dict:
+def safe_user(row: dict, profile_payload: dict | None = None, force_student: bool = False) -> dict:
     data = {key: row[key] for key in ('id','name','email','created_at','last_login_at') if key in row}
-    email = str(row.get('email', '')).lower()
-    data['role'] = 'admin' if email in settings.admin_emails else 'student'
-    if data['role'] == 'admin':
+    email = str(row.get('email', '')).lower().strip()
+    user_id = str(row.get('id', ''))
+
+    if force_student:
+        data['role'] = 'student'
+        data['admin_role'] = None
+        data['onboarding_completed'] = False
+        return data
+
+    if settings.admin_emails and email in settings.admin_emails:
+        data['role'] = 'admin'
+        data['admin_role'] = 'SUPER_ADMIN'
         data['onboarding_completed'] = True
-    elif profile_payload is not None:
+        return data
+
+    try:
+        with connection() as db:
+            role_row = db.execute(
+                'SELECT role, department FROM admin_roles WHERE user_id = ? OR LOWER(user_email) = ?',
+                (user_id, email)
+            ).fetchone()
+            if role_row:
+                data['role'] = 'admin'
+                data['admin_role'] = role_row['role']
+                data['department'] = role_row['department']
+                data['onboarding_completed'] = True
+                return data
+    except Exception:
+        pass
+
+    data['role'] = 'student'
+    data['admin_role'] = None
+    if profile_payload is not None:
         data['onboarding_completed'] = bool(profile_payload.get('onboarding_completed', False))
     else:
         data['onboarding_completed'] = False
     return data
+
 
 @router.get('/onboarding/status')
 @onboarding_router.get('/status')
@@ -124,7 +153,8 @@ def register(payload: RegisterIn):
             'onboarding_completed': False,
         }
         db.execute('INSERT INTO profiles VALUES (?,?)',(user['id'],dump(profile)))
-    return {'data':{'user':safe_user(user, profile),'token':issue_token(user['id'])},'status':201}
+    return {'data':{'user':safe_user(user, profile, force_student=True),'token':issue_token(user['id'])},'status':201}
+
 
 @router.post('/login')
 def login(payload: LoginIn):

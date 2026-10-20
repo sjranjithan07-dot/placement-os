@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
 import {
@@ -22,20 +22,47 @@ import SkillGapCard from '../../components/ui/SkillGapCard';
 import SkillProfile from '../../components/skills/SkillProfile';
 import { MOCK_TOP_SKILL_GAPS } from '../../data/skillData';
 import { useUserStore } from '../../store/userStore';
+import api from '../../services/api';
 
 export const SkillGapAnalysisPage: React.FC = () => {
   const { targetRole, profile } = useUserStore();
   const [activeTab, setActiveTab] = useState<'gaps' | 'profile'>('gaps');
   const [selectedPriority, setSelectedPriority] = useState<string>('All');
+  const [gapsList, setGapsList] = useState<any[]>(MOCK_TOP_SKILL_GAPS);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [isFromRealAttempts, setIsFromRealAttempts] = useState<boolean>(false);
 
   const rawReadiness = profile.scores?.readiness ?? 0;
   const hasData =
     rawReadiness > 0 ||
     (profile.scores?.aptitudeScore ?? 0) > 0 ||
     (profile.scores?.codingScore ?? 0) > 0 ||
-    (profile.scores?.interviewScore ?? 0) > 0;
+    (profile.scores?.interviewScore ?? 0) > 0 ||
+    isFromRealAttempts;
 
-  const gapsList = MOCK_TOP_SKILL_GAPS;
+  const fetchSkillGaps = async () => {
+    setLoading(true);
+    try {
+      const res = await api.get<any[]>('/api/skills/gaps');
+      if (res.data && res.data.length > 0) {
+        setGapsList(res.data);
+        setIsFromRealAttempts(true);
+      } else {
+        setGapsList(MOCK_TOP_SKILL_GAPS);
+        setIsFromRealAttempts(false);
+      }
+    } catch {
+      setGapsList(MOCK_TOP_SKILL_GAPS);
+      setIsFromRealAttempts(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchSkillGaps();
+  }, []);
+
   const filteredGaps = gapsList.filter(
     (g) => selectedPriority === 'All' || g.priority === selectedPriority
   );
@@ -79,6 +106,15 @@ export const SkillGapAnalysisPage: React.FC = () => {
               <Badge variant="warning" size="sm" dot>
                 {filteredGaps.length} Actionable Gaps
               </Badge>
+              {isFromRealAttempts ? (
+                <Badge variant="success" size="sm">
+                  Verified from Live Attempts
+                </Badge>
+              ) : (
+                <Badge variant="outline" size="sm">
+                  Baseline Benchmark
+                </Badge>
+              )}
             </div>
             <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-1 max-w-2xl leading-relaxed">
               Objective comparison between your diagnostic performance and Tier-1 {targetRole || 'Software Development Engineer'} hiring cutoffs.
@@ -86,11 +122,19 @@ export const SkillGapAnalysisPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 relative z-10">
-          <div className="px-4 py-2 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs text-slate-600 dark:text-[#94A3B8] flex items-center gap-2">
+        <div className="flex items-center gap-3 relative z-10 flex-wrap">
+          <div className="px-4 py-2 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs text-slate-600 dark:text-[#94A3B8] hidden sm:flex items-center gap-2">
             <Target className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>Target Bar: <strong className="text-slate-900 dark:text-white font-mono font-bold">80% Passing Score</strong></span>
           </div>
+
+          <Link
+            to="/app/roadmap"
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#0070AD] to-[#00C2FF] hover:shadow-lg hover:shadow-cyan-500/20 text-white text-xs font-bold transition-all flex items-center gap-2 shrink-0 active:scale-95"
+          >
+            <span>Continue to Roadmap</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       </motion.div>
 

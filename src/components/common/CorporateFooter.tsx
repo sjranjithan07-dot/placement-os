@@ -7,8 +7,8 @@ export const CorporateFooter: React.FC = () => {
   return (
     <footer className="w-full bg-[#F4F5F7] dark:bg-[#060D1A] text-[#1A1A1A] dark:text-[#F3F4F6] border-t border-[#E5E7EB] dark:border-white/[0.08] transition-colors duration-200">
       {/* ── TOP PREPARATION LAUNCH STRIP ── */}
-      <div className="border-b border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#081224]/80 py-8 px-6 lg:px-12">
-        <div className="w-full max-w-[1680px] mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+      <div className="border-b border-[#E5E7EB] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#081224]/80 py-8 px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-1.5 text-center md:text-left">
             <div className="flex items-center justify-center md:justify-start gap-2">
               <span className="w-2 h-2 rounded-full bg-[#0070AD] dark:bg-[#00C2FF] animate-pulse" />
@@ -44,7 +44,7 @@ export const CorporateFooter: React.FC = () => {
       </div>
 
       {/* ── MAIN 5-COLUMN DIRECTORY (100% REAL APPLICATION MODULES) ── */}
-      <div className="w-full max-w-[1680px] mx-auto px-6 sm:px-8 lg:px-12 py-16">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 pb-12 border-b border-[#E5E7EB] dark:border-white/[0.08]">
           {/* Column 1: PlacementOS Brand & Summary (4 Cols) */}
           <div className="lg:col-span-4 space-y-5">

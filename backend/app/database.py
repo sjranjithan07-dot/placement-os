@@ -208,6 +208,9 @@ def init_db() -> None:
         CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action, timestamp DESC);
         CREATE TABLE IF NOT EXISTS admin_roles (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, user_email TEXT NOT NULL, role TEXT NOT NULL, department TEXT, assigned_by TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(user_id, role));
         CREATE INDEX IF NOT EXISTS idx_admin_roles_user ON admin_roles(user_id);
+        CREATE TABLE IF NOT EXISTS roadmap_email_dispatches (id TEXT PRIMARY KEY, batch_id TEXT NOT NULL, user_id TEXT NOT NULL, student_name TEXT NOT NULL, student_email TEXT NOT NULL, target_company TEXT, admin_id TEXT NOT NULL, admin_email TEXT NOT NULL, status TEXT NOT NULL, error_reason TEXT, provider TEXT, provider_response TEXT, sent_at TEXT, created_at TEXT NOT NULL, FOREIGN KEY(user_id) REFERENCES users(id));
+        CREATE INDEX IF NOT EXISTS idx_roadmap_email_batch ON roadmap_email_dispatches(batch_id);
+        CREATE INDEX IF NOT EXISTS idx_roadmap_email_user ON roadmap_email_dispatches(user_id, sent_at DESC);
         '''
         if isinstance(db, PostgresConnection):
             for statement in schema.split(';'):

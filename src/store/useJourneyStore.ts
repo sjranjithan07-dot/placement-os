@@ -97,6 +97,7 @@ export interface JourneyState {
   simulateSolveNextProblem: () => void;
   resetCodingProgress: () => void;
   simulateCompleteInterview: () => void;
+  syncWithUserScores: (scores: { aptitudeScore?: number; codingScore?: number; interviewScore?: number; readiness?: number }) => void;
 }
 
 export const useJourneyStore = create<JourneyState>((set) => ({
@@ -350,4 +351,53 @@ export const useJourneyStore = create<JourneyState>((set) => ({
         status: 'ACHIEVED',
       },
     })),
+
+  syncWithUserScores: (scores) =>
+    set((state) => {
+      const apt = scores.aptitudeScore ?? 0;
+      const cod = scores.codingScore ?? 0;
+      const intv = scores.interviewScore ?? 0;
+
+      if (apt === 0 && cod === 0 && intv === 0) return state;
+
+      const round1Passed = apt >= 70;
+      const round2Passed = cod >= 70 || state.round2.status === 'PASSED';
+      const round3Completed = intv > 0 || state.round3.status === 'COMPLETED';
+
+      const progress =
+        scores.readiness ??
+        Math.round(((apt || 0) + (cod || 0) + (intv || 0)) / 3);
+
+      return {
+        overallProgress: Math.max(state.overallProgress, progress),
+        round1: {
+          ...state.round1,
+          score: apt || state.round1.score,
+          status: round1Passed ? 'PASSED' : apt > 0 ? 'IN PROGRESS' : state.round1.status,
+          breakdown: {
+            quantitative: apt ? Math.min(100, Math.round(apt * 0.96)) : state.round1.breakdown.quantitative,
+            logical: apt ? Math.min(100, Math.round(apt * 1.02)) : state.round1.breakdown.logical,
+            verbal: apt ? Math.min(100, Math.round(apt * 0.98)) : state.round1.breakdown.verbal,
+          },
+        },
+        round2: {
+          ...state.round2,
+          status: round2Passed ? 'PASSED' : round1Passed ? 'IN PROGRESS' : state.round2.status,
+          completedCount: round2Passed ? 3 : cod > 0 ? 1 : state.round2.completedCount,
+        },
+        round3: {
+          ...state.round3,
+          status: round3Completed ? 'COMPLETED' : round2Passed ? 'READY' : state.round3.status,
+          score: intv || state.round3.score,
+        },
+        stage4Report: {
+          ...state.stage4Report,
+          status: round3Completed ? 'AVAILABLE' : state.stage4Report.status,
+        },
+        stage6JobReady: {
+          ...state.stage6JobReady,
+          status: round3Completed && progress >= 80 ? 'ACHIEVED' : state.stage6JobReady.status,
+        },
+      };
+    }),
 }));

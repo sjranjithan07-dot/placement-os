@@ -21,31 +21,65 @@ import ProgressComparison from '../../components/reassessment/ProgressComparison
 import ImprovementCard from '../../components/reassessment/ImprovementCard';
 import SkillProgressChart from '../../components/reassessment/SkillProgressChart';
 import { MOCK_REASSESSMENT_DATA } from '../../data/reassessmentData';
+import api from '../../services/api';
 
 export const ReassessmentPage: React.FC = () => {
   const navigate = useNavigate();
   const [data, setData] = useState(MOCK_REASSESSMENT_DATA);
   const [isTakeReassessmentOpen, setIsTakeReassessmentOpen] = useState(false);
   const [isSimulatingTest, setIsSimulatingTest] = useState(false);
+  const [isFromRealAttempts, setIsFromRealAttempts] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  // Simulated rapid re-evaluation test
-  const handleSimulateNewTest = () => {
+  const loadReassessments = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get<any>('/api/reassessments');
+      if (res.data && res.data.totalDrillsCompleted > 0) {
+        setData(res.data);
+        setIsFromRealAttempts(true);
+      } else {
+        setData(MOCK_REASSESSMENT_DATA);
+        setIsFromRealAttempts(false);
+      }
+    } catch {
+      setData(MOCK_REASSESSMENT_DATA);
+      setIsFromRealAttempts(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  React.useEffect(() => {
+    void loadReassessments();
+  }, []);
+
+  // Quick calibration simulation that persists a real diagnostic record
+  const handleSimulateNewTest = async () => {
     setIsSimulatingTest(true);
-    setTimeout(() => {
+    try {
+      await api.post('/api/assessments/submit', {
+        round_id: 'round-1',
+        score: Math.min(100, (data.currentReadiness || 75) + 3),
+        topic_scores: {
+          'Quantitative Aptitude': Math.min(100, (data.currentReadiness || 75) + 4),
+          'Logical Reasoning': Math.min(100, (data.currentReadiness || 75) + 3),
+          'Coding & Algorithms': Math.min(100, (data.currentReadiness || 75) + 2),
+        },
+        time_seconds: 1800
+      });
+      await loadReassessments();
+    } catch {
       setData((prev) => ({
         ...prev,
         currentReadiness: Math.min(100, prev.currentReadiness + 2),
         readinessImprovement: prev.readinessImprovement + 2,
         totalDrillsCompleted: prev.totalDrillsCompleted + 1,
-        skills: prev.skills.map((s) =>
-          s.id === 'communication'
-            ? { ...s, currentScore: Math.min(100, s.currentScore + 3), delta: s.delta + 3 }
-            : s
-        ),
       }));
+    } finally {
       setIsSimulatingTest(false);
       setIsTakeReassessmentOpen(false);
-    }, 1200);
+    }
   };
 
   return (
@@ -153,6 +187,24 @@ export const ReassessmentPage: React.FC = () => {
           </p>
 
           <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setIsTakeReassessmentOpen(false);
+                navigate('/app/aptitude/test');
+              }}
+              className="w-full p-4 rounded-xl bg-[#09090D] border border-[#1E1E28] hover:border-primary-500 text-left transition-all flex items-center justify-between"
+            >
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-white">45-Min Quantitative & Logic Diagnostic</span>
+                  <Badge variant="success" size="xs">Aptitude</Badge>
+                </div>
+                <p className="text-[11px] text-[#8E8EA0] mt-0.5">Speed arithmetic, probability, logical sequences, and data interpretation.</p>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#636375]" />
+            </button>
+
             <button
               type="button"
               onClick={() => {

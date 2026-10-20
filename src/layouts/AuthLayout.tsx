@@ -28,17 +28,12 @@ export const AuthLayout: React.FC = () => {
         <div className="flex items-center gap-3">
           <Link
             to="/"
-            onClick={(e) => {
-              if (window.location.pathname.includes('/login')) {
-                e.preventDefault();
-                window.dispatchEvent(new CustomEvent('open-admin-key-modal'));
-              }
-            }}
             className="flex items-center group cursor-pointer"
-            title="PlacementOS (Click to access Admin Portal)"
+            title="PlacementOS"
           >
             <PlacementOSBrandLogo showSubtitle={true} />
           </Link>
+
         </div>
         <div className="flex items-center gap-3">
           {/* Light / Dark Mode Toggle */}

@@ -17,7 +17,7 @@ from backend.app.database import connection, init_db
 from backend.app.main import app
 from backend.app.services.ai_quota import reserve_ai_request
 from backend.app.services.coding_sandbox import run
-from backend.app.services.rate_limit import enforce_request_limit
+from backend.app.services.rate_limit import _local_windows, enforce_request_limit
 
 
 class SecurityFlowTests(unittest.TestCase):
@@ -34,6 +34,9 @@ class SecurityFlowTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.client.close()
         os.unlink(cls.database.name)
+
+    def setUp(self):
+        _local_windows.clear()
 
     def test_cors_rejects_unknown_origins_and_allows_configured_origin(self):
         allowed = self.client.options('/api/auth/login', headers={

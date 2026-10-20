@@ -1,5 +1,5 @@
 import React, { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
@@ -31,7 +31,8 @@ import {
   Calendar,
   Layers,
   Award,
-  BookOpen
+  BookOpen,
+  RotateCcw
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
@@ -216,13 +217,75 @@ interface SystemSettingsData {
   };
 }
 
+interface RoadmapEmailPreviewItem {
+  student_id: string;
+  name: string;
+  email: string;
+  department: string;
+  target_company: string;
+  status: 'READY' | 'SKIPPED';
+  reason: string | null;
+}
+
+interface RoadmapEmailPreviewData {
+  total: number;
+  ready_to_send: number;
+  will_skip: number;
+  items: RoadmapEmailPreviewItem[];
+}
+
+interface RoadmapEmailDispatchItem {
+  id: string;
+  student_id: string;
+  name: string;
+  email: string;
+  status: 'SENT' | 'FAILED' | 'SKIPPED';
+  reason: string | null;
+  error: string | null;
+  sent_at: string | null;
+  provider?: string;
+}
+
+interface RoadmapEmailDispatchResult {
+  batch_id: string;
+  summary: {
+    total: number;
+    sent: number;
+    failed: number;
+    skipped: number;
+  };
+  results: RoadmapEmailDispatchItem[];
+}
+
 export default function AdminPage() {
   const navigate = useNavigate();
   const { user: authUser } = useAuthStore();
   const isAdmin = isAdminUser(authUser);
 
-  // Active Tab
-  const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
+  // Active Tab synchronized with URL search params
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab: AdminTab = useMemo(() => {
+    const t = searchParams.get('tab') as AdminTab;
+    const validTabs: AdminTab[] = [
+      'dashboard',
+      'students',
+      'companies',
+      'questions',
+      'analytics',
+      'announcements',
+      'roles',
+      'audit_logs',
+      'settings'
+    ];
+    if (t && validTabs.includes(t)) {
+      return t;
+    }
+    return 'dashboard';
+  }, [searchParams]);
+
+  const setActiveTab = (tab: AdminTab) => {
+    setSearchParams({ tab });
+  };
 
   // Loading & Feedback
   const [loading, setLoading] = useState(true);
@@ -250,6 +313,17 @@ export default function AdminPage() {
   const [showAddAnnouncementModal, setShowAddAnnouncementModal] = useState(false);
   const [showAssignRoleModal, setShowAssignRoleModal] = useState(false);
   const [inspectStudent, setInspectStudent] = useState<StudentItem | null>(null);
+
+  // Roadmap Email Multi-Select & Modal States
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [showRoadmapEmailModal, setShowRoadmapEmailModal] = useState(false);
+  const [emailPreviewLoading, setEmailPreviewLoading] = useState(false);
+  const [emailPreviewData, setEmailPreviewData] = useState<RoadmapEmailPreviewData | null>(null);
+  const [forceEmailCooldown, setForceEmailCooldown] = useState(false);
+  const [emailDispatching, setEmailDispatching] = useState(false);
+  const [emailDispatchResult, setEmailDispatchResult] = useState<RoadmapEmailDispatchResult | null>(null);
+  const [retryingFailed, setRetryingFailed] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
 
   // Form states
   const [companyForm, setCompanyForm] = useState({
@@ -441,6 +515,91 @@ export default function AdminPage() {
     }
   };
 
+  // Roadmap Email Action Handlers
+  const canForceCooldown = authUser?.role === 'SUPER_ADMIN' || authUser?.role === 'PLACEMENT_OFFICER';
+
+  const handleOpenRoadmapEmailModal = async () => {
+    if (selectedStudentIds.length === 0) return;
+    setShowRoadmapEmailModal(true);
+    setEmailPreviewLoading(true);
+    setEmailDispatchResult(null);
+    setEmailError(null);
+    try {
+      const res = await api.post<RoadmapEmailPreviewData>('/api/admin/roadmap-email/preview', {
+        student_ids: selectedStudentIds,
+        force: forceEmailCooldown,
+      });
+      setEmailPreviewData(res.data);
+    } catch (err: any) {
+      setEmailError(err?.response?.data?.detail || 'Failed to load email preview.');
+    } finally {
+      setEmailPreviewLoading(false);
+    }
+  };
+
+  const handleToggleForceCooldown = async (checked: boolean) => {
+    setForceEmailCooldown(checked);
+    setEmailPreviewLoading(true);
+    try {
+      const res = await api.post<RoadmapEmailPreviewData>('/api/admin/roadmap-email/preview', {
+        student_ids: selectedStudentIds,
+        force: checked,
+      });
+      setEmailPreviewData(res.data);
+    } catch (err: any) {
+      setEmailError(err?.response?.data?.detail || 'Failed to recalculate preview.');
+    } finally {
+      setEmailPreviewLoading(false);
+    }
+  };
+
+  const handleDispatchRoadmapEmails = async () => {
+    if (selectedStudentIds.length === 0) return;
+    setEmailDispatching(true);
+    setEmailError(null);
+    try {
+      const res = await api.post<RoadmapEmailDispatchResult>('/api/admin/roadmap-email', {
+        student_ids: selectedStudentIds,
+        force: forceEmailCooldown,
+      });
+      setEmailDispatchResult(res.data);
+      setSelectedStudentIds([]);
+    } catch (err: any) {
+      setEmailError(err?.response?.data?.detail || 'Failed to dispatch roadmap emails.');
+    } finally {
+      setEmailDispatching(false);
+    }
+  };
+
+  const handleRetryFailedEmails = async () => {
+    if (!emailDispatchResult?.batch_id) return;
+    setRetryingFailed(true);
+    setEmailError(null);
+    try {
+      const res = await api.post<{ batch_id: string; summary: any; results: RoadmapEmailDispatchItem[] }>(
+        '/api/admin/roadmap-email/retry-failed',
+        { batch_id: emailDispatchResult.batch_id }
+      );
+      setEmailDispatchResult((prev) => {
+        if (!prev) return prev;
+        const newResultsMap = new Map(res.data.results.map((r) => [r.id, r]));
+        const merged = prev.results.map((item) => newResultsMap.get(item.id) || item);
+        const sent = merged.filter((i) => i.status === 'SENT').length;
+        const failed = merged.filter((i) => i.status === 'FAILED').length;
+        const skipped = merged.filter((i) => i.status === 'SKIPPED').length;
+        return {
+          ...prev,
+          summary: { total: merged.length, sent, failed, skipped },
+          results: merged,
+        };
+      });
+    } catch (err: any) {
+      setEmailError(err?.response?.data?.detail || 'Failed to retry failed emails.');
+    } finally {
+      setRetryingFailed(false);
+    }
+  };
+
   // Filtered Students List
   const visibleStudents = useMemo(() => {
     const q = studentQuery.trim().toLowerCase();
@@ -470,312 +629,169 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#070B14] text-[#E2E8F0] flex flex-col font-sans selection:bg-[#0070AD]/30">
-      {/* ── Top Bar ── */}
-      <header className="border-b border-[#1E293B] bg-[#0B1120]/80 backdrop-blur-md sticky top-0 z-30 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0070AD] to-[#00C2FF] flex items-center justify-center text-white shadow-lg shadow-[#0070AD]/20 font-black">
+    <div className="space-y-6 max-w-7xl mx-auto pb-12 font-sans">
+      {/* ── Institutional Header Banner ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 md:p-5 rounded-2xl bg-white dark:bg-[#070D18] border border-slate-200 dark:border-white/10 shadow-sm transition-colors">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#0070AD] to-[#00C2FF] flex items-center justify-center text-white shadow-md shadow-[#0070AD]/25 font-black text-lg shrink-0">
             P
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-white tracking-tight">PlacementOS Institutional Console</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#0070AD]/20 text-[#00C2FF] border border-[#0070AD]/40">
+              <h1 className="text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                PlacementOS Institutional Console
+              </h1>
+              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#0070AD]/10 text-[#0070AD] dark:bg-[#0070AD]/25 dark:text-[#00C2FF] border border-[#0070AD]/20 dark:border-[#00C2FF]/30">
                 ADMIN
               </span>
             </div>
-            <p className="text-[11px] text-[#94A3B8]">Easwari Engineering College · Placement & Training Cell</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Easwari Engineering College · Placement & Training Cell
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+            <span>Academic Year:</span>
+            <span className="font-bold text-[#0070AD] dark:text-[#00C2FF]">2026-2027</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span>Database Synced</span>
+          </div>
+
           <button
             type="button"
             onClick={() => void loadData()}
             disabled={loading}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#121A2D] hover:bg-[#1E293B] text-slate-200 border border-[#1E293B] transition-colors cursor-pointer"
+            className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#0070AD] hover:bg-[#005a8c] text-white shadow-sm shadow-[#0070AD]/20 transition-all cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#00C2FF]' : ''}`} />
-            Sync Database
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Sync Database</span>
           </button>
-          <div className="h-6 w-[1px] bg-[#1E293B]" />
-          <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span className="font-mono text-[11px]">{authUser?.email}</span>
-          </div>
         </div>
-      </header>
+      </div>
 
       {/* ── Notice Banner ── */}
       {notice && (
-        <div className="bg-emerald-500/10 border-b border-emerald-500/20 px-6 py-2.5 flex items-center justify-between text-xs text-emerald-400">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" />
-            <span>{notice}</span>
+        <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-4 py-3 flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 animate-fadeIn">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span className="font-medium">{notice}</span>
           </div>
-          <button type="button" onClick={() => setNotice('')} className="hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+          <button type="button" onClick={() => setNotice('')} className="hover:opacity-75 cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
       {/* ── Error Banner ── */}
       {error && (
-        <div className="bg-rose-500/10 border-b border-rose-500/20 px-6 py-2.5 flex items-center justify-between text-xs text-rose-400">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4" />
-            <span>{error}</span>
+        <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl px-4 py-3 flex items-center justify-between text-xs text-rose-600 dark:text-rose-400 animate-fadeIn">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span className="font-medium">{error}</span>
           </div>
-          <button type="button" onClick={() => setError('')} className="hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+          <button type="button" onClick={() => setError('')} className="hover:opacity-75 cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
-
-      {/* ── Main Layout: Sidebar & Content ── */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Sidebar */}
-        <aside className="w-64 border-r border-[#1E293B] bg-[#090E1A] p-4 flex flex-col justify-between shrink-0 overflow-y-auto">
-          <div className="space-y-6">
-            <div>
-              <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] px-3 block mb-2">
-                Placement Management
-              </span>
-              <nav className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('dashboard')}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === 'dashboard'
-                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
-                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
-                  }`}
-                >
-                  <LayoutDashboard className="w-4 h-4" />
-                  Dashboard Overview
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('students')}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === 'students'
-                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
-                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
-                  }`}
-                >
-                  <Users className="w-4 h-4" />
-                  Student Management
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('companies')}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === 'companies'
-                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
-                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
-                  }`}
-                >
-                  <Building2 className="w-4 h-4" />
-                  Company Management
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('questions')}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === 'questions'
-                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
-                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
-                  }`}
-                >
-                  <FileQuestion className="w-4 h-4" />
-                  Question Bank
-                </button>
-              </nav>
-            </div>
-
-            <div>
-              <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] px-3 block mb-2">
-                Analytics & Engagement
-              </span>
-              <nav className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('analytics')}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === 'analytics'
-                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
-                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
-                  }`}
-                >
-                  <BarChart3 className="w-4 h-4" />
-                  Placement Analytics
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('announcements')}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === 'announcements'
-                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
-                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
-                  }`}
-                >
-                  <Bell className="w-4 h-4" />
-                  Announcements
-                </button>
-              </nav>
-            </div>
-
-            <div>
-              <span className="text-[10px] uppercase font-bold tracking-wider text-[#64748B] px-3 block mb-2">
-                Administration & System
-              </span>
-              <nav className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('roles')}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === 'roles'
-                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
-                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
-                  }`}
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  Admin & Roles
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('audit_logs')}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === 'audit_logs'
-                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
-                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
-                  }`}
-                >
-                  <ClipboardList className="w-4 h-4" />
-                  Audit Logs
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('settings')}
-                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                    activeTab === 'settings'
-                      ? 'bg-[#0070AD] text-white shadow-lg shadow-[#0070AD]/25'
-                      : 'text-[#94A3B8] hover:bg-[#121A2D] hover:text-white'
-                  }`}
-                >
-                  <Settings className="w-4 h-4" />
-                  System Settings
-                </button>
-              </nav>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#121A2D] border border-[#1E293B] text-[11px] text-[#94A3B8] space-y-1 mt-6">
-            <div className="flex items-center justify-between font-mono text-[10px] text-white">
-              <span>Academic Year</span>
-              <span className="text-[#00C2FF]">2026-2027</span>
-            </div>
-            <p className="text-[10px] text-emerald-400 font-semibold">● Database Synced</p>
-          </div>
-        </aside>
-
-        {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto p-8 space-y-8">
           {/* ============================================================
               TAB 1: 📊 DASHBOARD OVERVIEW
           ============================================================ */}
           {activeTab === 'dashboard' && (
             <div className="space-y-8">
               <div>
-                <h1 className="text-2xl font-black text-white">Institutional Placement Dashboard</h1>
-                <p className="text-xs text-[#94A3B8] mt-1">Real-time placement preparedness, department pass rates, and candidate milestones.</p>
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white">Institutional Placement Dashboard</h1>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-1">Real-time placement preparedness, department pass rates, and candidate milestones.</p>
               </div>
 
               {/* 6 Core KPI Cards */}
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
-                  <div className="flex items-center justify-between text-[#94A3B8]">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-2">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-[#94A3B8]">
                     <span className="text-[11px] font-semibold">Registered</span>
-                    <Users className="w-4 h-4 text-[#00C2FF]" />
+                    <Users className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
                   </div>
-                  <p className="text-2xl font-black text-white">{analytics?.kpis.total_registered_students ?? 0}</p>
-                  <span className="text-[10px] text-slate-500 block">Total Students</span>
+                  <p className="text-2xl font-black text-slate-900 dark:text-white">{analytics?.kpis.total_registered_students ?? 0}</p>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Total Students</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
-                  <div className="flex items-center justify-between text-[#94A3B8]">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-2">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-[#94A3B8]">
                     <span className="text-[11px] font-semibold">Companies</span>
-                    <Building2 className="w-4 h-4 text-emerald-400" />
+                    <Building2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
                   </div>
-                  <p className="text-2xl font-black text-white">{analytics?.kpis.total_companies ?? 0}</p>
-                  <span className="text-[10px] text-slate-500 block">Active Pipelines</span>
+                  <p className="text-2xl font-black text-slate-900 dark:text-white">{analytics?.kpis.total_companies ?? 0}</p>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Active Pipelines</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
-                  <div className="flex items-center justify-between text-[#94A3B8]">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-2">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-[#94A3B8]">
                     <span className="text-[11px] font-semibold">Assessments</span>
-                    <Award className="w-4 h-4 text-amber-400" />
+                    <Award className="w-4 h-4 text-amber-500 dark:text-amber-400" />
                   </div>
-                  <p className="text-2xl font-black text-white">{analytics?.kpis.assessments_completed ?? 0}</p>
-                  <span className="text-[10px] text-slate-500 block">Attempts Taken</span>
+                  <p className="text-2xl font-black text-slate-900 dark:text-white">{analytics?.kpis.assessments_completed ?? 0}</p>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Attempts Taken</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
-                  <div className="flex items-center justify-between text-[#94A3B8]">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-2">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-[#94A3B8]">
                     <span className="text-[11px] font-semibold">Avg. Score</span>
-                    <TrendingUp className="w-4 h-4 text-[#00C2FF]" />
+                    <TrendingUp className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
                   </div>
-                  <p className="text-2xl font-black text-white">{analytics?.kpis.average_score ?? 0}%</p>
-                  <span className="text-[10px] text-slate-500 block">All Rounds</span>
+                  <p className="text-2xl font-black text-slate-900 dark:text-white">{analytics?.kpis.average_score ?? 0}%</p>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">All Rounds</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
-                  <div className="flex items-center justify-between text-[#94A3B8]">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-2">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-[#94A3B8]">
                     <span className="text-[11px] font-semibold">Readiness</span>
-                    <Sparkles className="w-4 h-4 text-purple-400" />
+                    <Sparkles className="w-4 h-4 text-purple-500 dark:text-purple-400" />
                   </div>
-                  <p className="text-2xl font-black text-white">{analytics?.kpis.student_readiness_percentage ?? 0}%</p>
-                  <span className="text-[10px] text-slate-500 block">Batch Preparedness</span>
+                  <p className="text-2xl font-black text-slate-900 dark:text-white">{analytics?.kpis.student_readiness_percentage ?? 0}%</p>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Batch Preparedness</span>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#0D1322] border border-[#1E293B] space-y-2">
-                  <div className="flex items-center justify-between text-[#94A3B8]">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-2">
+                  <div className="flex items-center justify-between text-slate-500 dark:text-[#94A3B8]">
                     <span className="text-[11px] font-semibold">Support Needed</span>
-                    <AlertTriangle className="w-4 h-4 text-rose-400" />
+                    <AlertTriangle className="w-4 h-4 text-rose-500 dark:text-rose-400" />
                   </div>
-                  <p className="text-2xl font-black text-rose-400">{analytics?.kpis.students_requiring_support ?? 0}</p>
-                  <span className="text-[10px] text-slate-500 block">Score &lt; 70% / Failed</span>
+                  <p className="text-2xl font-black text-rose-500 dark:text-rose-400">{analytics?.kpis.students_requiring_support ?? 0}</p>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Score &lt; 70% / Failed</span>
                 </div>
               </div>
 
               {/* Department Performance & Round Pass Rates */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Department Performance */}
-                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                <div className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h2 className="text-sm font-bold text-white">Department-wise Student Performance</h2>
-                      <p className="text-xs text-[#94A3B8]">Aggregated readiness percentage and pass rates</p>
+                      <h2 className="text-sm font-bold text-slate-900 dark:text-white">Department-wise Student Performance</h2>
+                      <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Aggregated readiness percentage and pass rates</p>
                     </div>
-                    <GraduationCap className="w-4 h-4 text-[#00C2FF]" />
+                    <GraduationCap className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
                   </div>
 
                   <div className="space-y-3">
                     {analytics?.department_performance.map((dept, idx) => (
-                      <div key={idx} className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] space-y-2">
+                      <div key={idx} className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] space-y-2">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-white">{dept.department}</span>
-                          <span className="font-mono text-[#00C2FF] font-bold">{dept.readiness_percentage}% Ready</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{dept.department}</span>
+                          <span className="font-mono text-[#0070AD] dark:text-[#00C2FF] font-bold">{dept.readiness_percentage}% Ready</span>
                         </div>
-                        <div className="w-full h-2 rounded-full bg-[#070B14] overflow-hidden">
+                        <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-[#070B14] overflow-hidden">
                           <div
                             className="h-full bg-gradient-to-r from-[#0070AD] to-[#00C2FF] rounded-full"
                             style={{ width: `${dept.readiness_percentage}%` }}
                           />
                         </div>
-                        <div className="flex items-center justify-between text-[10px] text-[#94A3B8]">
+                        <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-[#94A3B8]">
                           <span>{dept.students} Students</span>
                           <span>Avg. Score: {dept.average_score}%</span>
                           <span>Pass Rate: {dept.pass_rate}%</span>
@@ -786,36 +802,36 @@ export default function AdminPage() {
                 </div>
 
                 {/* Round-wise Pass Rates */}
-                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                <div className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h2 className="text-sm font-bold text-white">Round-wise Qualification Rates</h2>
-                      <p className="text-xs text-[#94A3B8]">Progression benchmarks across assessment stages</p>
+                      <h2 className="text-sm font-bold text-slate-900 dark:text-white">Round-wise Qualification Rates</h2>
+                      <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Progression benchmarks across assessment stages</p>
                     </div>
-                    <Layers className="w-4 h-4 text-emerald-400" />
+                    <Layers className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
                   </div>
 
                   <div className="space-y-4">
                     {analytics?.round_pass_rates.map((rnd, idx) => (
-                      <div key={idx} className="p-4 rounded-2xl bg-[#121A2D] border border-[#1E293B] space-y-3">
+                      <div key={idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] space-y-3">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-white">{rnd.round_name}</span>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                          <span className="text-xs font-bold text-slate-900 dark:text-white">{rnd.round_name}</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                             {rnd.pass_rate}% Pass Rate
                           </span>
                         </div>
-                        <div className="grid grid-cols-3 gap-2 text-center text-[10px] text-[#94A3B8] p-2 rounded-xl bg-[#0D1322]">
+                        <div className="grid grid-cols-3 gap-2 text-center text-[10px] text-slate-500 dark:text-[#94A3B8] p-2 rounded-xl bg-white dark:bg-[#0D1322] border border-slate-200/60 dark:border-transparent">
                           <div>
-                            <span className="block text-slate-500">Total Attempts</span>
-                            <span className="font-bold text-white">{rnd.total_attempts}</span>
+                            <span className="block text-slate-400 dark:text-slate-500">Total Attempts</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{rnd.total_attempts}</span>
                           </div>
                           <div>
-                            <span className="block text-slate-500">Passed</span>
-                            <span className="font-bold text-emerald-400">{rnd.passed_attempts}</span>
+                            <span className="block text-slate-400 dark:text-slate-500">Passed</span>
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400">{rnd.passed_attempts}</span>
                           </div>
                           <div>
-                            <span className="block text-slate-500">Average Score</span>
-                            <span className="font-bold text-white">{rnd.average_score}%</span>
+                            <span className="block text-slate-400 dark:text-slate-500">Average Score</span>
+                            <span className="font-bold text-slate-900 dark:text-white">{rnd.average_score}%</span>
                           </div>
                         </div>
                       </div>
@@ -827,21 +843,21 @@ export default function AdminPage() {
               {/* Company Progress & Challenging Topics */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Company-wise Progress */}
-                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                <div className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-4">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-white">Company-wise Preparation Progress</h2>
-                    <Building2 className="w-4 h-4 text-purple-400" />
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">Company-wise Preparation Progress</h2>
+                    <Building2 className="w-4 h-4 text-purple-500 dark:text-purple-400" />
                   </div>
                   <div className="space-y-2">
                     {analytics?.company_progress.map((comp, idx) => (
-                      <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-[#121A2D] border border-[#1E293B] text-xs">
+                      <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-xs">
                         <div className="space-y-0.5">
-                          <span className="font-bold text-white">{comp.company_name}</span>
-                          <span className="text-[10px] text-slate-500 block">{comp.tier.replace('_', ' ')} · {comp.total_attempts} attempts</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{comp.company_name}</span>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">{comp.tier.replace('_', ' ')} · {comp.total_attempts} attempts</span>
                         </div>
                         <div className="text-right">
-                          <span className="font-mono font-bold text-[#00C2FF]">{comp.pass_rate}%</span>
-                          <span className="text-[10px] text-slate-500 block">Avg: {comp.average_score}%</span>
+                          <span className="font-mono font-bold text-[#0070AD] dark:text-[#00C2FF]">{comp.pass_rate}%</span>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">Avg: {comp.average_score}%</span>
                         </div>
                       </div>
                     ))}
@@ -849,21 +865,21 @@ export default function AdminPage() {
                 </div>
 
                 {/* Most Challenging Topics */}
-                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                <div className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-4">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-white">Most Challenging Assessment Topics</h2>
-                    <AlertTriangle className="w-4 h-4 text-amber-400" />
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">Most Challenging Assessment Topics</h2>
+                    <AlertTriangle className="w-4 h-4 text-amber-500 dark:text-amber-400" />
                   </div>
                   <div className="space-y-2">
                     {analytics?.challenging_topics.map((top, idx) => (
-                      <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-[#121A2D] border border-[#1E293B] text-xs">
+                      <div key={idx} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-xs">
                         <div className="space-y-0.5">
-                          <span className="font-bold text-white">{top.topic}</span>
-                          <span className="text-[10px] text-slate-500 block">{top.attempts_count} candidate drills logged</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{top.topic}</span>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block">{top.attempts_count} candidate drills logged</span>
                         </div>
                         <div className="text-right">
-                          <span className="font-mono font-bold text-amber-400">{top.average_score}% Avg</span>
-                          <span className="text-[10px] text-rose-400 block font-semibold">{top.difficulty_level} Difficulty</span>
+                          <span className="font-mono font-bold text-amber-600 dark:text-amber-400">{top.average_score}% Avg</span>
+                          <span className="text-[10px] text-rose-500 dark:text-rose-400 block font-semibold">{top.difficulty_level} Difficulty</span>
                         </div>
                       </div>
                     ))}
@@ -880,27 +896,27 @@ export default function AdminPage() {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-black text-white">Student Placement Directory</h1>
-                  <p className="text-xs text-[#94A3B8]">Review individual candidate round performance, weak topics, and account controls.</p>
+                  <h1 className="text-2xl font-black text-slate-900 dark:text-white">Student Placement Directory</h1>
+                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Review individual candidate round performance, weak topics, and account controls.</p>
                 </div>
 
                 {/* Search & Filters */}
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-2.5" />
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
                     <input
                       type="text"
                       placeholder="Search name, register no, email..."
                       value={studentQuery}
                       onChange={(e) => setStudentQuery(e.target.value)}
-                      className="pl-9 pr-3 py-1.5 rounded-xl bg-[#0D1322] border border-[#1E293B] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#0070AD] w-64"
+                      className="pl-9 pr-3 py-1.5 rounded-xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[#0070AD] w-64 shadow-sm"
                     />
                   </div>
 
                   <select
                     value={deptFilter}
                     onChange={(e) => setDeptFilter(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl bg-[#0D1322] border border-[#1E293B] text-xs text-slate-300 focus:outline-none"
+                    className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-700 dark:text-slate-300 focus:outline-none shadow-sm"
                   >
                     <option value="ALL">All Departments</option>
                     <option value="Computer Science">Computer Science</option>
@@ -912,7 +928,7 @@ export default function AdminPage() {
                   <select
                     value={studentStatusFilter}
                     onChange={(e) => setStudentStatusFilter(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl bg-[#0D1322] border border-[#1E293B] text-xs text-slate-300 focus:outline-none"
+                    className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-700 dark:text-slate-300 focus:outline-none shadow-sm"
                   >
                     <option value="ALL">All Statuses</option>
                     <option value="Placement Ready">Placement Ready</option>
@@ -920,15 +936,43 @@ export default function AdminPage() {
                     <option value="In Progress">In Progress</option>
                     <option value="Suspended">Suspended</option>
                   </select>
+
+                  <button
+                    type="button"
+                    disabled={selectedStudentIds.length === 0}
+                    onClick={handleOpenRoadmapEmailModal}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ${
+                      selectedStudentIds.length > 0
+                        ? 'bg-[#0070AD] hover:bg-[#005a8c] text-white shadow-[#0070AD]/25'
+                        : 'bg-slate-100 dark:bg-[#1E293B] text-slate-400 dark:text-slate-500 cursor-not-allowed opacity-60'
+                    }`}
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Send 7-Day Plan {selectedStudentIds.length > 0 ? `(${selectedStudentIds.length})` : ''}</span>
+                  </button>
                 </div>
               </div>
 
               {/* Students Table */}
-              <div className="rounded-3xl bg-[#0D1322] border border-[#1E293B] overflow-hidden">
+              <div className="rounded-2xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#121A2D] text-[#94A3B8] border-b border-[#1E293B] uppercase text-[10px] font-bold tracking-wider">
+                    <thead className="bg-slate-50 dark:bg-[#121A2D] text-slate-600 dark:text-[#94A3B8] border-b border-slate-200 dark:border-[#1E293B] uppercase text-[10px] font-bold tracking-wider">
                       <tr>
+                        <th className="py-3.5 px-4 w-10">
+                          <input
+                            type="checkbox"
+                            checked={visibleStudents.length > 0 && selectedStudentIds.length === visibleStudents.length}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedStudentIds(visibleStudents.map((s) => s.id));
+                              } else {
+                                setSelectedStudentIds([]);
+                              }
+                            }}
+                            className="rounded border-slate-300 dark:border-slate-700 text-[#0070AD] focus:ring-[#0070AD] cursor-pointer"
+                          />
+                        </th>
                         <th className="py-3.5 px-4">Student</th>
                         <th className="py-3.5 px-4">Register No / Dept</th>
                         <th className="py-3.5 px-4">Scores (R1 / R2 / R3)</th>
@@ -937,55 +981,67 @@ export default function AdminPage() {
                         <th className="py-3.5 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E293B]">
+                    <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
                       {visibleStudents.map((std) => (
-                        <tr key={std.id} className="hover:bg-[#121A2D]/50 transition-colors">
+                        <tr key={std.id} className="hover:bg-slate-50/80 dark:hover:bg-[#121A2D]/50 transition-colors">
+                          <td className="py-3.5 px-4 w-10">
+                            <input
+                              type="checkbox"
+                              checked={selectedStudentIds.includes(std.id)}
+                              onChange={() => {
+                                setSelectedStudentIds((prev) =>
+                                  prev.includes(std.id) ? prev.filter((id) => id !== std.id) : [...prev, std.id]
+                                );
+                              }}
+                              className="rounded border-slate-300 dark:border-slate-700 text-[#0070AD] focus:ring-[#0070AD] cursor-pointer"
+                            />
+                          </td>
                           <td className="py-3.5 px-4">
-                            <div className="font-bold text-white">{std.name}</div>
+                            <div className="font-bold text-slate-900 dark:text-white">{std.name}</div>
                             <div className="text-[11px] text-slate-500 font-mono">{std.email}</div>
                           </td>
                           <td className="py-3.5 px-4">
-                            <div className="font-mono text-white text-[11px]">{std.register_no}</div>
-                            <div className="text-[10px] text-slate-400">{std.department} · {std.batch}</div>
+                            <div className="font-mono text-slate-800 dark:text-white text-[11px] font-semibold">{std.register_no}</div>
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400">{std.department} · {std.batch}</div>
                           </td>
                           <td className="py-3.5 px-4">
                             <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                              <span className={std.aptitude_score && std.aptitude_score >= 70 ? 'text-emerald-400' : 'text-slate-400'}>
+                              <span className={std.aptitude_score && std.aptitude_score >= 70 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-500'}>
                                 {std.aptitude_score ?? '-'}
                               </span>
-                              <span className="text-slate-600">/</span>
-                              <span className={std.coding_score && std.coding_score >= 70 ? 'text-emerald-400' : 'text-slate-400'}>
+                              <span className="text-slate-400 dark:text-slate-600">/</span>
+                              <span className={std.coding_score && std.coding_score >= 70 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-500'}>
                                 {std.coding_score ?? '-'}
                               </span>
-                              <span className="text-slate-600">/</span>
-                              <span className={std.interview_score && std.interview_score >= 70 ? 'text-emerald-400' : 'text-slate-400'}>
+                              <span className="text-slate-400 dark:text-slate-600">/</span>
+                              <span className={std.interview_score && std.interview_score >= 70 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-500'}>
                                 {std.interview_score ?? '-'}
                               </span>
                             </div>
-                            <span className="text-[10px] text-slate-500">Best: {std.best_score ?? 'N/A'}%</span>
+                            <span className="text-[10px] text-slate-400 dark:text-slate-500">Best: {std.best_score ?? 'N/A'}%</span>
                           </td>
                           <td className="py-3.5 px-4">
                             {std.weak_topics.length > 0 ? (
                               <div className="flex flex-wrap gap-1">
                                 {std.weak_topics.map((wt, i) => (
-                                  <span key={i} className="px-1.5 py-0.5 rounded text-[9px] bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                  <span key={i} className="px-1.5 py-0.5 rounded text-[9px] bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-medium">
                                     {wt}
                                   </span>
                                 ))}
                               </div>
                             ) : (
-                              <span className="text-[10px] text-slate-500">No weak topics flagged</span>
+                              <span className="text-[10px] text-slate-400 dark:text-slate-500">No weak topics flagged</span>
                             )}
                           </td>
                           <td className="py-3.5 px-4">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               std.is_suspended
-                                ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                                ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
                                 : std.status === 'Placement Ready'
-                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                                ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                                 : std.status === 'Needs Support'
-                                ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                                : 'bg-[#0070AD]/15 text-[#00C2FF] border border-[#0070AD]/30'
+                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                                : 'bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/30'
                             }`}>
                               {std.status}
                             </span>
@@ -994,17 +1050,17 @@ export default function AdminPage() {
                             <button
                               type="button"
                               onClick={() => setInspectStudent(std)}
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#121A2D] hover:bg-[#1E293B] text-white border border-[#1E293B] cursor-pointer inline-flex items-center gap-1"
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-[#121A2D] dark:hover:bg-[#1E293B] text-slate-700 dark:text-white border border-slate-200 dark:border-[#1E293B] cursor-pointer inline-flex items-center gap-1 transition-colors"
                             >
-                              <Eye className="w-3 h-3 text-[#00C2FF]" /> Inspect
+                              <Eye className="w-3 h-3 text-[#0070AD] dark:text-[#00C2FF]" /> Inspect
                             </button>
                             <button
                               type="button"
                               onClick={() => handleToggleSuspendStudent(std.id, std.is_suspended)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer inline-flex items-center gap-1 ${
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer inline-flex items-center gap-1 transition-colors ${
                                 std.is_suspended
-                                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                                  : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30'
                               }`}
                             >
                               {std.is_suspended ? <UserCheck className="w-3 h-3" /> : <UserX className="w-3 h-3" />}
@@ -1027,13 +1083,13 @@ export default function AdminPage() {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-black text-white">Company Hiring Pipelines</h1>
-                  <p className="text-xs text-[#94A3B8]">Configure recruitment rounds, job roles, official links, and verified sources.</p>
+                  <h1 className="text-2xl font-black text-slate-900 dark:text-white">Company Hiring Pipelines</h1>
+                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Configure recruitment rounds, job roles, official links, and verified sources.</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowAddCompanyModal(true)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-lg shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-md shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Add Company
                 </button>
@@ -1042,67 +1098,67 @@ export default function AdminPage() {
               {/* Companies Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {companies.map((c) => (
-                  <div key={c.id} className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4 flex flex-col justify-between">
+                  <div key={c.id} className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-4 flex flex-col justify-between">
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                           c.tier === 'TIER_1'
-                            ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30'
+                            ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30'
                             : c.tier === 'TIER_2'
-                            ? 'bg-[#0070AD]/15 text-[#00C2FF] border border-[#0070AD]/30'
-                            : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                            ? 'bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/30'
+                            : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                         }`}>
                           {c.tier.replace('_', ' ')}
                         </span>
-                        <span className={`text-[10px] font-bold flex items-center gap-1 ${c.is_active ? 'text-emerald-400' : 'text-slate-500'}`}>
+                        <span className={`text-[10px] font-bold flex items-center gap-1 ${c.is_active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}>
                           ● {c.is_active ? 'Published' : 'Archived'}
                         </span>
                       </div>
 
                       <div>
-                        <h2 className="text-lg font-bold text-white">{c.name}</h2>
-                        <p className="text-xs text-[#94A3B8] line-clamp-2 mt-1">{c.description}</p>
+                        <h2 className="text-lg font-bold text-slate-900 dark:text-white">{c.name}</h2>
+                        <p className="text-xs text-slate-500 dark:text-[#94A3B8] line-clamp-2 mt-1">{c.description}</p>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-[#121A2D] text-center text-xs">
+                      <div className="grid grid-cols-3 gap-2 p-2.5 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200/80 dark:border-transparent text-center text-xs">
                         <div>
-                          <span className="text-[10px] text-slate-500 block">Rounds</span>
-                          <span className="font-bold text-white">{c.rounds_count}</span>
+                          <span className="text-[10px] text-slate-400 dark:text-slate-500 block">Rounds</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{c.rounds_count}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-500 block">Roles</span>
-                          <span className="font-bold text-white">{c.roles_count}</span>
+                          <span className="text-[10px] text-slate-400 dark:text-slate-500 block">Roles</span>
+                          <span className="font-bold text-slate-900 dark:text-white">{c.roles_count}</span>
                         </div>
                         <div>
-                          <span className="text-[10px] text-slate-500 block">Attempts</span>
-                          <span className="font-bold text-[#00C2FF]">{c.attempts_count}</span>
+                          <span className="text-[10px] text-slate-400 dark:text-slate-500 block">Attempts</span>
+                          <span className="font-bold text-[#0070AD] dark:text-[#00C2FF]">{c.attempts_count}</span>
                         </div>
                       </div>
 
-                      <div className="space-y-1 text-[11px] text-[#94A3B8]">
+                      <div className="space-y-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
                         <div className="flex items-center justify-between">
                           <span>Verified:</span>
-                          <span className="font-mono text-white text-[10px]">{c.last_verified_at}</span>
+                          <span className="font-mono text-slate-800 dark:text-white text-[10px]">{c.last_verified_at}</span>
                         </div>
                         <a
                           href={c.official_career_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-[#00C2FF] hover:underline flex items-center gap-1 text-[11px]"
+                          className="text-[#0070AD] dark:text-[#00C2FF] hover:underline flex items-center gap-1 text-[11px] font-medium"
                         >
                           Official Portal <ExternalLink className="w-3 h-3" />
                         </a>
                       </div>
                     </div>
 
-                    <div className="pt-4 border-t border-[#1E293B] flex items-center justify-between">
+                    <div className="pt-4 border-t border-slate-200 dark:border-[#1E293B] flex items-center justify-between">
                       <button
                         type="button"
                         onClick={() => handleToggleCompany(c.id)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                           c.is_active
-                            ? 'bg-rose-500/10 text-rose-400 hover:bg-rose-500/20'
-                            : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20'
+                            ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20'
+                            : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
                         }`}
                       >
                         {c.is_active ? 'Archive Pipeline' : 'Publish Pipeline'}
@@ -1121,13 +1177,13 @@ export default function AdminPage() {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-black text-white">Placement Question Bank</h1>
-                  <p className="text-xs text-[#94A3B8]">Curate, preview, and assign company-specific aptitude and technical interview challenges.</p>
+                  <h1 className="text-2xl font-black text-slate-900 dark:text-white">Placement Question Bank</h1>
+                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Curate, preview, and assign company-specific aptitude and technical interview challenges.</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowAddQuestionModal(true)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-lg shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-md shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Add Question with Preview
                 </button>
@@ -1136,19 +1192,19 @@ export default function AdminPage() {
               {/* Questions List */}
               <div className="space-y-4">
                 {questions.map((q) => (
-                  <div key={q.id} className="p-5 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-3">
+                  <div key={q.id} className="p-5 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#0070AD]/20 text-[#00C2FF] border border-[#0070AD]/40">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/30">
                           {q.company_name}
                         </span>
-                        <span className="text-xs font-bold text-white">{q.topic}</span>
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">{q.topic}</span>
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                           q.difficulty.toLowerCase() === 'hard'
-                            ? 'bg-rose-500/15 text-rose-400'
+                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                             : q.difficulty.toLowerCase() === 'medium'
-                            ? 'bg-amber-500/15 text-amber-400'
-                            : 'bg-emerald-500/15 text-emerald-400'
+                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                            : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                         }`}>
                           {q.difficulty}
                         </span>
@@ -1156,14 +1212,14 @@ export default function AdminPage() {
                       <button
                         type="button"
                         onClick={() => handleDeleteQuestion(q.id)}
-                        className="text-slate-500 hover:text-rose-400 transition-colors cursor-pointer"
+                        className="text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
                         title="Delete question"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
 
-                    <p className="text-sm font-medium text-white">{q.question}</p>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">{q.question}</p>
 
                     {q.options && q.options.length > 0 && (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs pt-1">
@@ -1172,21 +1228,21 @@ export default function AdminPage() {
                             key={idx}
                             className={`p-2.5 rounded-xl border text-xs ${
                               opt === q.correct_answer
-                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 font-bold'
-                                : 'bg-[#121A2D] border-[#1E293B] text-slate-300'
+                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold'
+                                : 'bg-slate-50 dark:bg-[#121A2D] border-slate-200 dark:border-[#1E293B] text-slate-700 dark:text-slate-300'
                             }`}
                           >
-                            <span className="font-mono text-slate-500 mr-2">{String.fromCharCode(65 + idx)}.</span>
+                            <span className="font-mono text-slate-400 dark:text-slate-500 mr-2">{String.fromCharCode(65 + idx)}.</span>
                             {opt}
-                            {opt === q.correct_answer && <span className="ml-2 text-emerald-400 text-[10px]">✓ Correct</span>}
+                            {opt === q.correct_answer && <span className="ml-2 text-emerald-600 dark:text-emerald-400 text-[10px]">✓ Correct</span>}
                           </div>
                         ))}
                       </div>
                     )}
 
                     {q.explanation && (
-                      <div className="p-3 rounded-xl bg-[#121A2D] text-[11px] text-[#94A3B8] border border-[#1E293B]">
-                        <span className="font-bold text-white block mb-0.5">Explanation:</span>
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#121A2D] text-[11px] text-slate-600 dark:text-[#94A3B8] border border-slate-200 dark:border-[#1E293B]">
+                        <span className="font-bold text-slate-900 dark:text-white block mb-0.5">Explanation:</span>
                         {q.explanation}
                       </div>
                     )}
@@ -1202,45 +1258,45 @@ export default function AdminPage() {
           {activeTab === 'analytics' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-black text-white">College Placement Analytics</h1>
-                <p className="text-xs text-[#94A3B8]">Cross-departmental preparation readiness, coding pass rates, and training trends.</p>
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white">College Placement Analytics</h1>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Cross-departmental preparation readiness, coding pass rates, and training trends.</p>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
-                  <h2 className="text-sm font-bold text-white">General Aptitude Benchmarks</h2>
-                  <p className="text-xs text-[#94A3B8]">Logical, numerical, and verbal skills across branches.</p>
-                  <div className="p-4 rounded-2xl bg-[#121A2D] text-center space-y-1">
-                    <span className="text-3xl font-black text-white">76.5%</span>
-                    <span className="text-xs text-emerald-400 font-semibold block">+4.2% from baseline</span>
+                <div className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-4">
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">General Aptitude Benchmarks</h2>
+                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Logical, numerical, and verbal skills across branches.</p>
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200/80 dark:border-transparent text-center space-y-1">
+                    <span className="text-3xl font-black text-slate-900 dark:text-white">76.5%</span>
+                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold block">+4.2% from baseline</span>
                   </div>
                 </div>
 
-                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
-                  <h2 className="text-sm font-bold text-white">Coding Sandbox Success Rate</h2>
-                  <p className="text-xs text-[#94A3B8]">Python, Java, and C++ hidden test case execution.</p>
-                  <div className="p-4 rounded-2xl bg-[#121A2D] text-center space-y-1">
-                    <span className="text-3xl font-black text-white">71.5%</span>
-                    <span className="text-xs text-[#00C2FF] font-semibold block">Accepted on First Pass</span>
+                <div className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-4">
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">Coding Sandbox Success Rate</h2>
+                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Python, Java, and C++ hidden test case execution.</p>
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200/80 dark:border-transparent text-center space-y-1">
+                    <span className="text-3xl font-black text-slate-900 dark:text-white">71.5%</span>
+                    <span className="text-xs text-[#0070AD] dark:text-[#00C2FF] font-semibold block">Accepted on First Pass</span>
                   </div>
                 </div>
 
-                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
-                  <h2 className="text-sm font-bold text-white">AI Interview Readiness</h2>
-                  <p className="text-xs text-[#94A3B8]">Technical STAR articulation and concept confidence.</p>
-                  <div className="p-4 rounded-2xl bg-[#121A2D] text-center space-y-1">
-                    <span className="text-3xl font-black text-white">79.0%</span>
-                    <span className="text-xs text-purple-400 font-semibold block">Qualified for On-Campus</span>
+                <div className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-4">
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">AI Interview Readiness</h2>
+                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Technical STAR articulation and concept confidence.</p>
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200/80 dark:border-transparent text-center space-y-1">
+                    <span className="text-3xl font-black text-slate-900 dark:text-white">79.0%</span>
+                    <span className="text-xs text-purple-600 dark:text-purple-400 font-semibold block">Qualified for On-Campus</span>
                   </div>
                 </div>
               </div>
 
               {/* Department Readiness Table */}
-              <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
-                <h2 className="text-sm font-bold text-white">Institutional Department Readiness Matrix</h2>
+              <div className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-4">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">Institutional Department Readiness Matrix</h2>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-[#121A2D] text-[#94A3B8] border-b border-[#1E293B] uppercase text-[10px] font-bold">
+                    <thead className="bg-slate-50 dark:bg-[#121A2D] text-slate-600 dark:text-[#94A3B8] border-b border-slate-200 dark:border-[#1E293B] uppercase text-[10px] font-bold">
                       <tr>
                         <th className="py-3 px-4">Department</th>
                         <th className="py-3 px-4">Enrolled Students</th>
@@ -1249,14 +1305,14 @@ export default function AdminPage() {
                         <th className="py-3 px-4">Pass Rate</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E293B]">
+                    <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
                       {analytics?.department_performance.map((d, i) => (
-                        <tr key={i} className="hover:bg-[#121A2D]/50">
-                          <td className="py-3 px-4 font-bold text-white">{d.department}</td>
-                          <td className="py-3 px-4 text-slate-400">{d.students}</td>
-                          <td className="py-3 px-4 font-mono text-white">{d.average_score}%</td>
-                          <td className="py-3 px-4 font-mono text-[#00C2FF] font-bold">{d.readiness_percentage}%</td>
-                          <td className="py-3 px-4 font-mono text-emerald-400 font-bold">{d.pass_rate}%</td>
+                        <tr key={i} className="hover:bg-slate-50/80 dark:hover:bg-[#121A2D]/50 transition-colors">
+                          <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">{d.department}</td>
+                          <td className="py-3 px-4 text-slate-500 dark:text-slate-400">{d.students}</td>
+                          <td className="py-3 px-4 font-mono text-slate-800 dark:text-white">{d.average_score}%</td>
+                          <td className="py-3 px-4 font-mono text-[#0070AD] dark:text-[#00C2FF] font-bold">{d.readiness_percentage}%</td>
+                          <td className="py-3 px-4 font-mono text-emerald-600 dark:text-emerald-400 font-bold">{d.pass_rate}%</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1273,13 +1329,13 @@ export default function AdminPage() {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-black text-white">Placement Announcements</h1>
-                  <p className="text-xs text-[#94A3B8]">Broadcast drive notices, question releases, and deadlines directly to students.</p>
+                  <h1 className="text-2xl font-black text-slate-900 dark:text-white">Placement Announcements</h1>
+                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Broadcast drive notices, question releases, and deadlines directly to students.</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowAddAnnouncementModal(true)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-lg shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-md shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Publish Announcement
                 </button>
@@ -1287,28 +1343,28 @@ export default function AdminPage() {
 
               <div className="space-y-4">
                 {announcements.map((ann) => (
-                  <div key={ann.id} className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-3">
+                  <div key={ann.id} className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                           ann.priority === 'URGENT'
-                            ? 'bg-rose-500/15 text-rose-400'
+                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                             : ann.priority === 'HIGH'
-                            ? 'bg-amber-500/15 text-amber-400'
-                            : 'bg-[#0070AD]/15 text-[#00C2FF]'
+                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                            : 'bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF]'
                         }`}>
                           {ann.priority}
                         </span>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#121A2D] text-slate-300">
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-100 dark:bg-[#121A2D] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-transparent">
                           Target: {ann.target_type}
                         </span>
                       </div>
-                      <span className="text-[10px] text-slate-500 font-mono">{ann.created_at.slice(0, 10)}</span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">{ann.created_at.slice(0, 10)}</span>
                     </div>
 
-                    <h2 className="text-base font-bold text-white">{ann.title}</h2>
-                    <p className="text-xs text-[#94A3B8] leading-relaxed">{ann.content}</p>
-                    <div className="text-[10px] text-slate-500 pt-2 border-t border-[#1E293B]">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white">{ann.title}</h2>
+                    <p className="text-xs text-slate-600 dark:text-[#94A3B8] leading-relaxed">{ann.content}</p>
+                    <div className="text-[10px] text-slate-400 dark:text-slate-500 pt-2 border-t border-slate-200 dark:border-[#1E293B]">
                       Published by: {ann.created_by}
                     </div>
                   </div>
@@ -1324,22 +1380,22 @@ export default function AdminPage() {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-black text-white">Administrator Roles & RBAC</h1>
-                  <p className="text-xs text-[#94A3B8]">Assign faculty coordinators, placement officers, and content curators.</p>
+                  <h1 className="text-2xl font-black text-slate-900 dark:text-white">Administrator Roles & RBAC</h1>
+                  <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Assign faculty coordinators, placement officers, and content curators.</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowAssignRoleModal(true)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-lg shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all shadow-md shadow-[#0070AD]/25 flex items-center gap-2 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Grant Role
                 </button>
               </div>
 
               {/* Roles Table */}
-              <div className="rounded-3xl bg-[#0D1322] border border-[#1E293B] overflow-hidden">
+              <div className="rounded-2xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#121A2D] text-[#94A3B8] border-b border-[#1E293B] uppercase text-[10px] font-bold">
+                  <thead className="bg-slate-50 dark:bg-[#121A2D] text-slate-600 dark:text-[#94A3B8] border-b border-slate-200 dark:border-[#1E293B] uppercase text-[10px] font-bold">
                     <tr>
                       <th className="py-3 px-4">Staff Email</th>
                       <th className="py-3 px-4">Role</th>
@@ -1348,18 +1404,18 @@ export default function AdminPage() {
                       <th className="py-3 px-4">Date</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E293B]">
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
                     {roles.map((r) => (
-                      <tr key={r.id} className="hover:bg-[#121A2D]/50">
-                        <td className="py-3 px-4 font-bold text-white font-mono">{r.user_email}</td>
+                      <tr key={r.id} className="hover:bg-slate-50/80 dark:hover:bg-[#121A2D]/50 transition-colors">
+                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-white font-mono">{r.user_email}</td>
                         <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#0070AD]/20 text-[#00C2FF] border border-[#0070AD]/30">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/30">
                             {r.role.replace('_', ' ')}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-slate-400">{r.department || 'All Departments'}</td>
-                        <td className="py-3 px-4 text-slate-500 font-mono text-[10px]">{r.assigned_by}</td>
-                        <td className="py-3 px-4 text-slate-500 font-mono text-[10px]">{r.created_at.slice(0, 10)}</td>
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-400">{r.department || 'All Departments'}</td>
+                        <td className="py-3 px-4 text-slate-400 dark:text-slate-500 font-mono text-[10px]">{r.assigned_by}</td>
+                        <td className="py-3 px-4 text-slate-400 dark:text-slate-500 font-mono text-[10px]">{r.created_at.slice(0, 10)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1374,13 +1430,13 @@ export default function AdminPage() {
           {activeTab === 'audit_logs' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-black text-white">System Audit Trail</h1>
-                <p className="text-xs text-[#94A3B8]">Immutable record of administrative actions, policy adjustments, and role grants.</p>
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white">System Audit Trail</h1>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Immutable record of administrative actions, policy adjustments, and role grants.</p>
               </div>
 
-              <div className="rounded-3xl bg-[#0D1322] border border-[#1E293B] overflow-hidden">
+              <div className="rounded-2xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#121A2D] text-[#94A3B8] border-b border-[#1E293B] uppercase text-[10px] font-bold">
+                  <thead className="bg-slate-50 dark:bg-[#121A2D] text-slate-600 dark:text-[#94A3B8] border-b border-slate-200 dark:border-[#1E293B] uppercase text-[10px] font-bold">
                     <tr>
                       <th className="py-3 px-4">Timestamp</th>
                       <th className="py-3 px-4">Administrator</th>
@@ -1389,18 +1445,18 @@ export default function AdminPage() {
                       <th className="py-3 px-4">Details</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E293B]">
+                  <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
                     {auditLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-[#121A2D]/50 text-slate-300">
-                        <td className="py-3 px-4 font-mono text-[10px] text-slate-500">{log.timestamp.slice(0, 19).replace('T', ' ')}</td>
-                        <td className="py-3 px-4 font-mono text-white">{log.admin_email}</td>
+                      <tr key={log.id} className="hover:bg-slate-50/80 dark:hover:bg-[#121A2D]/50 text-slate-700 dark:text-slate-300 transition-colors">
+                        <td className="py-3 px-4 font-mono text-[10px] text-slate-400 dark:text-slate-500">{log.timestamp.slice(0, 19).replace('T', ' ')}</td>
+                        <td className="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-white">{log.admin_email}</td>
                         <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#121A2D] text-[#00C2FF] border border-[#1E293B]">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-100 dark:bg-[#121A2D] text-[#0070AD] dark:text-[#00C2FF] border border-slate-200 dark:border-[#1E293B]">
                             {log.action}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-slate-400">{log.resource_type} ({log.resource_id || '-'})</td>
-                        <td className="py-3 px-4 font-mono text-[10px] text-slate-400 truncate max-w-xs">{JSON.stringify(log.details)}</td>
+                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400">{log.resource_type} ({log.resource_id || '-'})</td>
+                        <td className="py-3 px-4 font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-xs">{JSON.stringify(log.details)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1415,132 +1471,130 @@ export default function AdminPage() {
           {activeTab === 'settings' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-black text-white">System Settings & Infrastructure</h1>
-                <p className="text-xs text-[#94A3B8]">Platform parameters, AI provider health, security isolation, and secret masking.</p>
+                <h1 className="text-2xl font-black text-slate-900 dark:text-white">System Settings & Infrastructure</h1>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">Platform parameters, AI provider health, security isolation, and secret masking.</p>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* AI Infrastructure Status */}
-                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                <div className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-4">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-white">AI Engine Status & Providers</h2>
-                    <Sparkles className="w-4 h-4 text-[#00C2FF]" />
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">AI Engine Status & Providers</h2>
+                    <Sparkles className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
                   </div>
                   <div className="space-y-3 text-xs">
-                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between">
                       <div>
-                        <span className="font-bold text-white block">Groq Cloud AI (High-Speed Llama-3.1)</span>
-                        <span className="text-[10px] text-slate-500">Model: {settingsData?.ai_engine.groq_model}</span>
+                        <span className="font-bold text-slate-900 dark:text-white block">Groq Cloud AI (High-Speed Llama-3.1)</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">Model: {settingsData?.ai_engine.groq_model}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-emerald-400 text-[11px] font-bold block">● {settingsData?.ai_engine.groq_status}</span>
+                        <span className="text-emerald-600 dark:text-emerald-400 text-[11px] font-bold block">● {settingsData?.ai_engine.groq_status}</span>
                         <span className="text-[10px] font-mono text-slate-500">{settingsData?.ai_engine.groq_masked_key}</span>
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between">
                       <div>
-                        <span className="font-bold text-white block">Gemini Cloud Flash-Lite (Google)</span>
-                        <span className="text-[10px] text-slate-500">Model: {settingsData?.ai_engine.gemini_model}</span>
+                        <span className="font-bold text-slate-900 dark:text-white block">Gemini Cloud Flash-Lite (Google)</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">Model: {settingsData?.ai_engine.gemini_model}</span>
                       </div>
                       <div className="text-right">
-                        <span className="text-emerald-400 text-[11px] font-bold block">● {settingsData?.ai_engine.gemini_status}</span>
+                        <span className="text-emerald-600 dark:text-emerald-400 text-[11px] font-bold block">● {settingsData?.ai_engine.gemini_status}</span>
                         <span className="text-[10px] font-mono text-slate-500">{settingsData?.ai_engine.gemini_masked_key}</span>
                       </div>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between">
                       <div>
-                        <span className="font-bold text-white block">Local Ollama Assistant</span>
-                        <span className="text-[10px] text-slate-500">Model: {settingsData?.ai_engine.ollama_model}</span>
+                        <span className="font-bold text-slate-900 dark:text-white block">Local Ollama Assistant</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">Model: {settingsData?.ai_engine.ollama_model}</span>
                       </div>
-                      <span className="text-slate-400 text-[11px] font-bold">Fallback Engine</span>
+                      <span className="text-slate-500 dark:text-slate-400 text-[11px] font-bold">Fallback Engine</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Institutional Security Controls */}
-                <div className="p-6 rounded-3xl bg-[#0D1322] border border-[#1E293B] space-y-4">
+                <div className="p-6 rounded-3xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] shadow-sm space-y-4">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-white">Security & Secret Protection</h2>
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">Security & Secret Protection</h2>
+                    <ShieldCheck className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
                   </div>
                   <div className="space-y-3 text-xs">
-                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between">
                       <div>
-                        <span className="font-bold text-white block">Backend Secret Isolation</span>
-                        <span className="text-[10px] text-slate-500">API keys never exposed to frontend network or client state</span>
+                        <span className="font-bold text-slate-900 dark:text-white block">Backend Secret Isolation</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">API keys never exposed to frontend network or client state</span>
                       </div>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                         Active &amp; Enforced
                       </span>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between">
                       <div>
-                        <span className="font-bold text-white block">Student Password Privacy</span>
-                        <span className="text-[10px] text-slate-500">Argon2 / SHA-256 one-way hashing; passwords invisible to admins</span>
+                        <span className="font-bold text-slate-900 dark:text-white block">Student Password Privacy</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">Argon2 / SHA-256 one-way hashing; passwords invisible to admins</span>
                       </div>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                         Verified
                       </span>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-[#121A2D] border border-[#1E293B] flex items-center justify-between">
+                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between">
                       <div>
-                        <span className="font-bold text-white block">Active Database Engine</span>
-                        <span className="text-[10px] text-slate-500">{settingsData?.database_type}</span>
+                        <span className="font-bold text-slate-900 dark:text-white block">Active Database Engine</span>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">{settingsData?.database_type}</span>
                       </div>
-                      <span className="text-emerald-400 font-mono text-[11px] font-bold">Connected</span>
+                      <span className="text-emerald-600 dark:text-emerald-400 font-mono text-[11px] font-bold">Connected</span>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
           )}
-        </main>
-      </div>
 
       {/* ============================================================
           MODAL: ADD COMPANY
       ============================================================ */}
       {showAddCompanyModal && (
-        <div className="fixed inset-0 bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="max-w-lg w-full bg-[#0D1322] border border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-white">Register Target Company</h2>
-              <button type="button" onClick={() => setShowAddCompanyModal(false)} className="text-slate-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+        <div className="fixed inset-0 bg-slate-950/60 dark:bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="max-w-lg w-full bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-[#1E293B]">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Register Target Company</h2>
+              <button type="button" onClick={() => setShowAddCompanyModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleCreateCompany} className="space-y-3 text-xs">
               <div>
-                <label className="text-slate-400 block mb-1">Company Name</label>
+                <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Company Name</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Cisco Systems"
                   value={companyForm.name}
                   onChange={(e) => setCompanyForm({ ...companyForm, name: e.target.value, id: e.target.value.toLowerCase().replace(/[^a-z0-9]/g, '_') })}
-                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none focus:border-[#0070AD]"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-slate-400 block mb-1">Company ID (Slug)</label>
+                  <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Company ID (Slug)</label>
                   <input
                     type="text"
                     required
                     value={companyForm.id}
                     onChange={(e) => setCompanyForm({ ...companyForm, id: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Tier</label>
+                  <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Tier</label>
                   <select
                     value={companyForm.tier}
                     onChange={(e) => setCompanyForm({ ...companyForm, tier: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white focus:outline-none focus:border-[#0070AD]"
                   >
                     <option value="TIER_1">Tier 1 (High Tech / Product)</option>
                     <option value="TIER_2">Tier 2 (Enterprise Systems)</option>
@@ -1550,29 +1604,29 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Description</label>
+                <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Description</label>
                 <textarea
                   rows={2}
                   placeholder="Hiring profile and engineering focus..."
                   value={companyForm.description}
                   onChange={(e) => setCompanyForm({ ...companyForm, description: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                 />
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Official Career URL</label>
+                <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Official Career URL</label>
                 <input
                   type="url"
                   required
                   placeholder="https://..."
                   value={companyForm.official_career_url}
                   onChange={(e) => setCompanyForm({ ...companyForm, official_career_url: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-[#1E293B]">
                 <Button variant="ghost" size="sm" type="button" onClick={() => setShowAddCompanyModal(false)}>Cancel</Button>
                 <Button variant="primary" size="sm" type="submit">Save Company</Button>
               </div>
@@ -1585,41 +1639,41 @@ export default function AdminPage() {
           MODAL: ADD QUESTION WITH LIVE PREVIEW
       ============================================================ */}
       {showAddQuestionModal && (
-        <div className="fixed inset-0 bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="max-w-2xl w-full bg-[#0D1322] border border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4 my-8">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-white">Add Question with Live Preview</h2>
-              <button type="button" onClick={() => setShowAddQuestionModal(false)} className="text-slate-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+        <div className="fixed inset-0 bg-slate-950/60 dark:bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="max-w-2xl w-full bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4 my-8">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-[#1E293B]">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Add Question with Live Preview</h2>
+              <button type="button" onClick={() => setShowAddQuestionModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
 
             <form onSubmit={handleCreateQuestion} className="space-y-4 text-xs">
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="text-slate-400 block mb-1">Company</label>
+                  <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Company</label>
                   <select
                     value={questionForm.company_id}
                     onChange={(e) => setQuestionForm({ ...questionForm, company_id: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white focus:outline-none focus:border-[#0070AD]"
                   >
                     {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Topic</label>
+                  <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Topic</label>
                   <input
                     type="text"
                     required
                     value={questionForm.topic}
                     onChange={(e) => setQuestionForm({ ...questionForm, topic: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Difficulty</label>
+                  <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Difficulty</label>
                   <select
                     value={questionForm.difficulty}
                     onChange={(e) => setQuestionForm({ ...questionForm, difficulty: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white focus:outline-none focus:border-[#0070AD]"
                   >
                     <option value="easy">Easy</option>
                     <option value="medium">Medium</option>
@@ -1629,20 +1683,20 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Question Prompt</label>
+                <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Question Prompt</label>
                 <textarea
                   rows={3}
                   required
                   placeholder="Enter problem or question scenario..."
                   value={questionForm.question}
                   onChange={(e) => setQuestionForm({ ...questionForm, question: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                 />
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Answer Options (Multiple Choice)</label>
-                <div className="grid grid-cols-2 gap-2">
+                <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Answer Options (Multiple Choice)</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {questionForm.options.map((opt, i) => (
                     <input
                       key={i}
@@ -1654,45 +1708,45 @@ export default function AdminPage() {
                         newOpts[i] = e.target.value;
                         setQuestionForm({ ...questionForm, options: newOpts });
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                      className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                     />
                   ))}
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-slate-400 block mb-1">Correct Answer (Exact Match)</label>
+                  <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Correct Answer (Exact Match)</label>
                   <input
                     type="text"
                     required
                     placeholder="Enter correct text option..."
                     value={questionForm.correct_answer}
                     onChange={(e) => setQuestionForm({ ...questionForm, correct_answer: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                   />
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Explanation</label>
+                  <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Explanation</label>
                   <input
                     type="text"
                     placeholder="Step-by-step reason..."
                     value={questionForm.explanation}
                     onChange={(e) => setQuestionForm({ ...questionForm, explanation: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                   />
                 </div>
               </div>
 
               {/* Live Preview Panel */}
               {questionForm.question && (
-                <div className="p-4 rounded-2xl bg-[#090E1A] border border-[#0070AD]/40 space-y-2">
-                  <span className="text-[10px] text-[#00C2FF] font-bold uppercase tracking-wider block">Candidate Preview:</span>
-                  <p className="text-xs font-bold text-white">{questionForm.question}</p>
-                  <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#090E1A] border border-[#0070AD]/30 space-y-2">
+                  <span className="text-[10px] text-[#0070AD] dark:text-[#00C2FF] font-bold uppercase tracking-wider block">Candidate Preview:</span>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white">{questionForm.question}</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
                     {questionForm.options.filter(o => o.trim()).map((o, idx) => (
-                      <div key={idx} className={`p-2 rounded-lg text-[11px] border ${o === questionForm.correct_answer ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300' : 'border-[#1E293B] bg-[#121A2D]'}`}>
-                        <span className="font-mono text-slate-500 mr-1.5">{String.fromCharCode(65 + idx)}.</span>
+                      <div key={idx} className={`p-2 rounded-lg text-[11px] border ${o === questionForm.correct_answer ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-medium' : 'border-slate-200 dark:border-[#1E293B] bg-white dark:bg-[#121A2D] text-slate-700 dark:text-slate-200'}`}>
+                        <span className="font-mono text-slate-400 mr-1.5">{String.fromCharCode(65 + idx)}.</span>
                         {o}
                       </div>
                     ))}
@@ -1700,7 +1754,7 @@ export default function AdminPage() {
                 </div>
               )}
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-[#1E293B]">
                 <Button variant="ghost" size="sm" type="button" onClick={() => setShowAddQuestionModal(false)}>Cancel</Button>
                 <Button variant="primary" size="sm" type="submit">Publish to Question Bank</Button>
               </div>
@@ -1713,32 +1767,32 @@ export default function AdminPage() {
           MODAL: ADD ANNOUNCEMENT
       ============================================================ */}
       {showAddAnnouncementModal && (
-        <div className="fixed inset-0 bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-[#0D1322] border border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-white">Broadcast Placement Announcement</h2>
-              <button type="button" onClick={() => setShowAddAnnouncementModal(false)} className="text-slate-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+        <div className="fixed inset-0 bg-slate-950/60 dark:bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-[#1E293B]">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Broadcast Placement Announcement</h2>
+              <button type="button" onClick={() => setShowAddAnnouncementModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleCreateAnnouncement} className="space-y-3 text-xs">
               <div>
-                <label className="text-slate-400 block mb-1">Title</label>
+                <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Title</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. TCS NQT Registration Opens Next Week"
                   value={announcementForm.title}
                   onChange={(e) => setAnnouncementForm({ ...announcementForm, title: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-slate-400 block mb-1">Target Audience</label>
+                  <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Target Audience</label>
                   <select
                     value={announcementForm.target_type}
                     onChange={(e) => setAnnouncementForm({ ...announcementForm, target_type: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white focus:outline-none focus:border-[#0070AD]"
                   >
                     <option value="ALL">All Enrolled Students</option>
                     <option value="DEPARTMENT">Specific Department</option>
@@ -1746,11 +1800,11 @@ export default function AdminPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="text-slate-400 block mb-1">Priority</label>
+                  <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Priority</label>
                   <select
                     value={announcementForm.priority}
                     onChange={(e) => setAnnouncementForm({ ...announcementForm, priority: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white focus:outline-none focus:border-[#0070AD]"
                   >
                     <option value="NORMAL">Normal</option>
                     <option value="HIGH">High Priority</option>
@@ -1760,18 +1814,18 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Content</label>
+                <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Content</label>
                 <textarea
                   rows={4}
                   required
                   placeholder="Details of the announcement, test schedule, links..."
                   value={announcementForm.content}
                   onChange={(e) => setAnnouncementForm({ ...announcementForm, content: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-[#1E293B]">
                 <Button variant="ghost" size="sm" type="button" onClick={() => setShowAddAnnouncementModal(false)}>Cancel</Button>
                 <Button variant="primary" size="sm" type="submit">Broadcast Now</Button>
               </div>
@@ -1784,31 +1838,31 @@ export default function AdminPage() {
           MODAL: GRANT ADMIN ROLE
       ============================================================ */}
       {showAssignRoleModal && (
-        <div className="fixed inset-0 bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-[#0D1322] border border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-white">Grant Administrator Role</h2>
-              <button type="button" onClick={() => setShowAssignRoleModal(false)} className="text-slate-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+        <div className="fixed inset-0 bg-slate-950/60 dark:bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-[#1E293B]">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Grant Administrator Role</h2>
+              <button type="button" onClick={() => setShowAssignRoleModal(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleAssignRole} className="space-y-3 text-xs">
               <div>
-                <label className="text-slate-400 block mb-1">Staff / Faculty Email</label>
+                <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Staff / Faculty Email</label>
                 <input
                   type="email"
                   required
                   placeholder="faculty@easwari.ac.in"
                   value={roleForm.user_email}
                   onChange={(e) => setRoleForm({ ...roleForm, user_email: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                 />
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Role</label>
+                <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Role</label>
                 <select
                   value={roleForm.role}
                   onChange={(e) => setRoleForm({ ...roleForm, role: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white focus:outline-none focus:border-[#0070AD]"
                 >
                   <option value="PLACEMENT_OFFICER">Placement Officer (Analytics, Companies, Assessments)</option>
                   <option value="DEPT_COORDINATOR">Department Coordinator (Department Analytics & Student Review)</option>
@@ -1818,17 +1872,17 @@ export default function AdminPage() {
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Department Scope</label>
+                <label className="text-slate-600 dark:text-slate-400 block mb-1 font-medium">Department Scope</label>
                 <input
                   type="text"
                   placeholder="e.g. Computer Science & Engineering"
                   value={roleForm.department}
                   onChange={(e) => setRoleForm({ ...roleForm, department: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-[#121A2D] border border-[#1E293B] text-white focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100 dark:border-[#1E293B]">
                 <Button variant="ghost" size="sm" type="button" onClick={() => setShowAssignRoleModal(false)}>Cancel</Button>
                 <Button variant="primary" size="sm" type="submit">Assign Privilege</Button>
               </div>
@@ -1841,38 +1895,38 @@ export default function AdminPage() {
           MODAL: DEEP INSPECT STUDENT
       ============================================================ */}
       {inspectStudent && (
-        <div className="fixed inset-0 bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="max-w-2xl w-full bg-[#0D1322] border border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-6 my-8">
-            <div className="flex items-center justify-between border-b border-[#1E293B] pb-4">
+        <div className="fixed inset-0 bg-slate-950/60 dark:bg-[#05070E]/80 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="max-w-2xl w-full bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] rounded-3xl p-6 shadow-2xl space-y-6 my-8">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#1E293B] pb-4">
               <div>
-                <h2 className="text-lg font-bold text-white">{inspectStudent.name}</h2>
-                <p className="text-xs text-[#94A3B8] font-mono">{inspectStudent.email} · Reg No: {inspectStudent.register_no}</p>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{inspectStudent.name}</h2>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8] font-mono">{inspectStudent.email} · Reg No: {inspectStudent.register_no}</p>
               </div>
-              <button type="button" onClick={() => setInspectStudent(null)} className="text-slate-500 hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+              <button type="button" onClick={() => setInspectStudent(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center text-xs">
-              <div className="p-3 rounded-2xl bg-[#121A2D] border border-[#1E293B]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs">
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B]">
                 <span className="text-[10px] text-slate-500 block">Department</span>
-                <span className="font-bold text-white">{inspectStudent.department}</span>
+                <span className="font-bold text-slate-900 dark:text-white truncate block">{inspectStudent.department}</span>
               </div>
-              <div className="p-3 rounded-2xl bg-[#121A2D] border border-[#1E293B]">
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B]">
                 <span className="text-[10px] text-slate-500 block">CGPA</span>
-                <span className="font-bold text-white">{inspectStudent.cgpa}</span>
+                <span className="font-bold text-slate-900 dark:text-white">{inspectStudent.cgpa}</span>
               </div>
-              <div className="p-3 rounded-2xl bg-[#121A2D] border border-[#1E293B]">
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B]">
                 <span className="text-[10px] text-slate-500 block">Total Attempts</span>
-                <span className="font-bold text-[#00C2FF]">{inspectStudent.total_attempts}</span>
+                <span className="font-bold text-[#0070AD] dark:text-[#00C2FF]">{inspectStudent.total_attempts}</span>
               </div>
-              <div className="p-3 rounded-2xl bg-[#121A2D] border border-[#1E293B]">
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B]">
                 <span className="text-[10px] text-slate-500 block">Best Score</span>
-                <span className="font-bold text-emerald-400">{inspectStudent.best_score ?? 'N/A'}%</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">{inspectStudent.best_score ?? 'N/A'}%</span>
               </div>
             </div>
 
             {/* Direct Message Form */}
-            <div className="p-4 rounded-2xl bg-[#121A2D] border border-[#1E293B] space-y-3">
-              <span className="text-xs font-bold text-white block">Send Faculty Mentorship Notice</span>
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] space-y-3">
+              <span className="text-xs font-bold text-slate-900 dark:text-white block">Send Faculty Mentorship Notice</span>
               <form onSubmit={handleSendDm} className="space-y-2">
                 <input
                   type="text"
@@ -1880,7 +1934,7 @@ export default function AdminPage() {
                   placeholder="Subject (e.g. Recommended practice for upcoming TCS drive)"
                   value={dmSubject}
                   onChange={(e) => setDmSubject(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-xl bg-[#0D1322] border border-[#1E293B] text-xs text-white focus:outline-none"
+                  className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                 />
                 <textarea
                   rows={2}
@@ -1888,7 +1942,7 @@ export default function AdminPage() {
                   placeholder="Provide personalized guidance or test instructions..."
                   value={dmBody}
                   onChange={(e) => setDmBody(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-xl bg-[#0D1322] border border-[#1E293B] text-xs text-white focus:outline-none"
+                  className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-[#0D1322] border border-slate-200 dark:border-[#1E293B] text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0070AD]"
                 />
                 <div className="flex justify-end">
                   <Button variant="primary" size="sm" type="submit" disabled={sendingDm}>
@@ -1898,7 +1952,7 @@ export default function AdminPage() {
               </form>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-[#1E293B] pt-4">
+            <div className="flex flex-col sm:flex-row justify-end gap-2 border-t border-slate-100 dark:border-[#1E293B] pt-4">
               <Button
                 variant={inspectStudent.is_suspended ? 'primary' : 'danger'}
                 size="sm"
@@ -1908,6 +1962,239 @@ export default function AdminPage() {
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setInspectStudent(null)}>Close</Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================
+          MODAL: SEND 7-DAY ROADMAP EMAIL (ADMIN-TRIGGERED)
+      ============================================================ */}
+      {showRoadmapEmailModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+          <div className="w-full max-w-2xl rounded-3xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-2xl p-6 sm:p-7 space-y-5 text-xs max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+              <div>
+                <h3 className="font-black text-base sm:text-lg text-slate-900 dark:text-white flex items-center gap-2">
+                  <Mail className="w-5 h-5 text-[#0070AD] dark:text-[#00C2FF]" />
+                  <span>Dispatch 7-Day Placement Preparation Roadmap</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Send personalized 7-day sprint schedules, weak topic drills, and test links to student emails via API provider.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRoadmapEmailModal(false);
+                  setEmailDispatchResult(null);
+                }}
+                className="p-1 rounded-full text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Error Banner */}
+            {emailError && (
+              <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="text-xs">{emailError}</div>
+              </div>
+            )}
+
+            {/* Loading Preview */}
+            {emailPreviewLoading && (
+              <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-500">
+                <RefreshCw className="w-6 h-6 animate-spin text-[#0070AD]" />
+                <span className="font-semibold">Evaluating student eligibility, roadmap status, and 24h cooldown...</span>
+              </div>
+            )}
+
+            {/* Post-Dispatch Results View */}
+            {!emailPreviewLoading && emailDispatchResult && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-4 gap-3 text-center">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10">
+                    <span className="text-[10px] text-slate-500 block uppercase font-bold">Total Targeted</span>
+                    <span className="text-lg font-black text-slate-900 dark:text-white">{emailDispatchResult.summary.total}</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block uppercase font-bold">Sent Successfully</span>
+                    <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">{emailDispatchResult.summary.sent}</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                    <span className="text-[10px] text-amber-600 dark:text-amber-400 block uppercase font-bold">Skipped</span>
+                    <span className="text-lg font-black text-amber-600 dark:text-amber-400">{emailDispatchResult.summary.skipped}</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                    <span className="text-[10px] text-rose-600 dark:text-rose-400 block uppercase font-bold">Failed</span>
+                    <span className="text-lg font-black text-rose-600 dark:text-rose-400">{emailDispatchResult.summary.failed}</span>
+                  </div>
+                </div>
+
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {emailDispatchResult.results.map((r) => (
+                    <div
+                      key={r.id}
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] flex items-center justify-between text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-slate-900 dark:text-white">{r.name}</div>
+                        <div className="text-[11px] text-slate-500 font-mono">{r.email}</div>
+                        {r.reason && <div className="text-[10px] text-amber-500 mt-0.5">{r.reason}</div>}
+                        {r.error && <div className="text-[10px] text-rose-500 mt-0.5 font-mono">{r.error}</div>}
+                      </div>
+                      <div>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                            r.status === 'SENT'
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
+                              : r.status === 'FAILED'
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
+                              : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                          }`}
+                        >
+                          {r.status}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-white/10">
+                  {emailDispatchResult.summary.failed > 0 ? (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={handleRetryFailedEmails}
+                      disabled={retryingFailed}
+                      className="bg-rose-600 hover:bg-rose-700"
+                    >
+                      <RotateCcw className={`w-3.5 h-3.5 mr-1 ${retryingFailed ? 'animate-spin' : ''}`} />
+                      {retryingFailed ? 'Retrying Failed...' : `Retry Failed (${emailDispatchResult.summary.failed})`}
+                    </Button>
+                  ) : <div />}
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setShowRoadmapEmailModal(false);
+                      setEmailDispatchResult(null);
+                    }}
+                  >
+                    Done
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Pre-Dispatch Confirm View */}
+            {!emailPreviewLoading && !emailDispatchResult && emailPreviewData && (
+              <div className="space-y-4">
+                {/* Stats cards */}
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10">
+                    <span className="text-[10px] text-slate-500 block uppercase font-bold">Total Selected</span>
+                    <span className="text-lg font-black text-slate-900 dark:text-white">{emailPreviewData.total}</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block uppercase font-bold">Ready to Dispatch</span>
+                    <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">{emailPreviewData.ready_to_send}</span>
+                  </div>
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                    <span className="text-[10px] text-amber-600 dark:text-amber-400 block uppercase font-bold">Will Be Skipped</span>
+                    <span className="text-lg font-black text-amber-600 dark:text-amber-400">{emailPreviewData.will_skip}</span>
+                  </div>
+                </div>
+
+                {/* Candidate preview table */}
+                <div className="border border-slate-200 dark:border-[#1E293B] rounded-2xl overflow-hidden max-h-56 overflow-y-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-[#121A2D] text-slate-500 uppercase text-[10px] font-bold border-b border-slate-200 dark:border-[#1E293B]">
+                      <tr>
+                        <th className="py-2.5 px-3">Student</th>
+                        <th className="py-2.5 px-3">Target Company</th>
+                        <th className="py-2.5 px-3 text-right">Dispatch Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-[#1E293B]">
+                      {emailPreviewData.items.map((item) => (
+                        <tr key={item.student_id} className="hover:bg-slate-50/50 dark:hover:bg-white/[0.01]">
+                          <td className="py-2.5 px-3">
+                            <div className="font-bold text-slate-900 dark:text-white">{item.name}</div>
+                            <div className="text-[10px] text-slate-500 font-mono">{item.email}</div>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-300 font-mono text-[11px]">
+                            {item.target_company}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            {item.status === 'READY' ? (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                Ready
+                              </span>
+                            ) : (
+                              <div className="text-right">
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                                  Skipped
+                                </span>
+                                <div className="text-[9px] text-amber-500/90 mt-0.5 max-w-[200px] ml-auto truncate" title={item.reason || ''}>
+                                  {item.reason}
+                                </div>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Force 24h cooldown toggle for Super Admin / Placement Officer */}
+                {canForceCooldown && (
+                  <label className="flex items-center gap-2 p-3 rounded-xl bg-slate-50 dark:bg-[#121A2D] border border-slate-200 dark:border-[#1E293B] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={forceEmailCooldown}
+                      onChange={(e) => handleToggleForceCooldown(e.target.checked)}
+                      className="rounded border-slate-300 text-[#0070AD] focus:ring-[#0070AD]"
+                    />
+                    <div className="text-xs">
+                      <span className="font-bold text-slate-900 dark:text-white">Bypass 24-hour cooldown</span>
+                      <span className="text-slate-500 dark:text-slate-400 block text-[11px]">
+                        Force re-send to candidates emailed in the last 24h (Super Admin / Placement Officer privilege).
+                      </span>
+                    </div>
+                  </label>
+                )}
+
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 text-[11px] text-slate-500">
+                  ℹ️ Emails are sent sequentially via the configured transactional provider (Resend/Brevo/SendGrid) with rate-limit protection. Real roadmap contents (days & tasks) are loaded directly from the database.
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-white/10">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowRoadmapEmailModal(false)}
+                    disabled={emailDispatching}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={handleDispatchRoadmapEmails}
+                    disabled={emailDispatching || (emailPreviewData.ready_to_send === 0 && !forceEmailCooldown)}
+                  >
+                    <Send className={`w-3.5 h-3.5 mr-1 ${emailDispatching ? 'animate-pulse' : ''}`} />
+                    {emailDispatching
+                      ? 'Dispatching Emails...'
+                      : `Confirm & Dispatch (${emailPreviewData.ready_to_send} Emails)`}
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

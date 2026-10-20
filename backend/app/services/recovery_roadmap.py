@@ -410,34 +410,5 @@ def generate_multi_company_recovery_plan(
         'updated_at': now.isoformat(),
     }
 
-    # Queue Automated Day 6 Reminder Email into database email_outbox
-    email_subject_day6 = "Your AI Interview Preparation Test Is Tomorrow!"
-    email_body_day6 = (
-        f"Hi {user_name},\n\n"
-        f"You have completed six days of your personalized interview preparation roadmap for {target_role} ({', '.join(roadmap_data['selected_companies'])}).\n\n"
-        f"Your next assessment is scheduled for tomorrow ({assessment_date}).\n\n"
-        f"Before the test:\n"
-        f"• Revise your weak topics: {', '.join(weak_topics)}\n"
-        f"• Review your previous mistakes in the error log\n"
-        f"• Complete your final revision checklist on the platform\n"
-        f"• Make sure you are ready for your scheduled assessment\n\n"
-        f"Your preparation progress and assessment details are available on your dashboard: {start_date} to {assessment_date}.\n\n"
-        f"Best wishes for your next attempt!\n\n"
-        f"AI Interview Preparation System\nPlacementOS Mentorship Team"
-    )
-    queue_email(user_id, 'RECOVERY_DAY6_REMINDER', email_subject_day6, email_body_day6, f"{reminder_date}T09:00:00Z")
-
-    # Queue Day 7 Morning Reminder Email
-    email_subject_day7 = "YOUR NEXT ASSESSMENT IS TODAY! — Placement Recovery"
-    email_body_day7 = (
-        f"Hi {user_name},\n\n"
-        f"Today is your Recovery Mock Test day ({assessment_date})!\n\n"
-        f"Target Role: {target_role}\n"
-        f"Selected Companies: {', '.join(roadmap_data['selected_companies'])}\n"
-        f"Preparation Duration: 7 Days\n\n"
-        f"Log in to your PlacementOS dashboard and click 'START ASSESSMENT' to measure your improvement.\n\n"
-        f"Good luck!\nPlacementOS Team"
-    )
-    queue_email(user_id, 'RECOVERY_DAY7_REMINDER', email_subject_day7, email_body_day7, f"{assessment_date}T07:00:00Z")
-
+    # Note: 7-day roadmap emails are admin-triggered only via POST /api/admin/roadmap-email
     return roadmap_data

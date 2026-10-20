@@ -15,6 +15,12 @@ import {
   PanelLeftOpen,
   CheckCircle2,
   Cpu,
+  Building2,
+  FileQuestion,
+  BarChart3,
+  Bell,
+  ShieldCheck,
+  ClipboardList,
 } from 'lucide-react';
 import Tooltip from '../components/ui/Tooltip';
 import { useAuthStore } from '../store/authStore';
@@ -29,11 +35,43 @@ interface AdminNavItem {
   exactTab?: string;
 }
 
-const adminNavItems: AdminNavItem[] = [
-  { label: 'Platform Stats & Telemetry', path: '/app/admin', icon: LayoutDashboard, exactTab: '' },
-  { label: 'Students Directory & Usage', path: '/app/admin?tab=users', icon: Users, badge: 'Live', exactTab: 'users' },
-  { label: 'Messages & Suggestions', path: '/app/admin?tab=suggestions', icon: MessageSquare, badge: 'Inbox', exactTab: 'suggestions' },
-  { label: 'Settings & Bot API Key', path: '/app/settings', icon: Settings },
+interface AdminNavGroup {
+  title: string;
+  items: AdminNavItem[];
+}
+
+const adminNavGroups: AdminNavGroup[] = [
+  {
+    title: 'Placement Management',
+    items: [
+      { label: 'Dashboard Overview', path: '/app/admin?tab=dashboard', icon: LayoutDashboard, exactTab: 'dashboard' },
+      { label: 'Students Directory', path: '/app/admin?tab=students', icon: Users, badge: 'Live', exactTab: 'students' },
+      { label: 'Companies & Blueprints', path: '/app/admin?tab=companies', icon: Building2, exactTab: 'companies' },
+      { label: 'Question Bank', path: '/app/admin?tab=questions', icon: FileQuestion, exactTab: 'questions' },
+    ],
+  },
+  {
+    title: 'Analytics & Engagement',
+    items: [
+      { label: 'Placement Analytics', path: '/app/admin?tab=analytics', icon: BarChart3, exactTab: 'analytics' },
+      { label: 'Announcements', path: '/app/admin?tab=announcements', icon: Bell, exactTab: 'announcements' },
+    ],
+  },
+  {
+    title: 'Administration & System',
+    items: [
+      { label: 'Admin & Roles', path: '/app/admin?tab=roles', icon: ShieldCheck, exactTab: 'roles' },
+      { label: 'Audit Logs', path: '/app/admin?tab=audit_logs', icon: ClipboardList, exactTab: 'audit_logs' },
+      { label: 'System Settings', path: '/app/admin?tab=settings', icon: Settings, exactTab: 'settings' },
+    ],
+  },
+];
+
+const mobileQuickTabs: AdminNavItem[] = [
+  { label: 'Dashboard', path: '/app/admin?tab=dashboard', icon: LayoutDashboard, exactTab: 'dashboard' },
+  { label: 'Students', path: '/app/admin?tab=students', icon: Users, exactTab: 'students' },
+  { label: 'Companies', path: '/app/admin?tab=companies', icon: Building2, exactTab: 'companies' },
+  { label: 'Analytics', path: '/app/admin?tab=analytics', icon: BarChart3, exactTab: 'analytics' },
 ];
 
 export const AdminLayout: React.FC = () => {
@@ -49,15 +87,16 @@ export const AdminLayout: React.FC = () => {
   };
 
   const isItemActive = (item: AdminNavItem) => {
-    if (item.path === '/app/settings') {
-      return location.pathname === '/app/settings';
+    if (location.pathname === '/app/settings') {
+      return item.path === '/app/settings';
     }
     if (location.pathname === '/app/admin') {
       const search = location.search;
-      if (!item.exactTab) {
-        return !search || search === '?tab=stats' || search === '?tab=overview';
+      const tabParam = new URLSearchParams(search).get('tab') || 'dashboard';
+      if (item.exactTab === 'dashboard') {
+        return !new URLSearchParams(search).get('tab') || tabParam === 'dashboard';
       }
-      return search.includes(`tab=${item.exactTab}`);
+      return tabParam === item.exactTab;
     }
     return false;
   };
@@ -117,62 +156,64 @@ export const AdminLayout: React.FC = () => {
 
         {/* Admin Navigation Links */}
         <nav className={`flex-1 overflow-y-auto space-y-4 ${isCollapsed ? 'px-2 py-4' : 'px-3 py-4'}`}>
-          <div className="flex flex-col gap-1 w-full">
-            {!isCollapsed && (
-              <div className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase tracking-wider px-2 py-1 font-mono flex items-center gap-1.5">
-                <Shield className="w-3 h-3 text-[#0070AD] dark:text-[#00C2FF]" />
-                <span>Administration</span>
-              </div>
-            )}
+          {adminNavGroups.map((group, gIdx) => (
+            <div key={group.title || gIdx} className="flex flex-col gap-1 w-full">
+              {!isCollapsed && (
+                <div className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase tracking-wider px-2 py-1 font-mono flex items-center gap-1.5">
+                  <Shield className="w-3 h-3 text-[#0070AD] dark:text-[#00C2FF]" />
+                  <span>{group.title}</span>
+                </div>
+              )}
 
-            {adminNavItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = isItemActive(item);
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = isItemActive(item);
 
-              const navLink = (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  className={`
-                    relative flex items-center rounded-xl text-xs font-medium transition-all duration-150 group
-                    ${isActive
-                      ? 'bg-[#0070AD]/10 dark:bg-[#0070AD]/20 text-[#0070AD] dark:text-[#00C2FF] font-semibold border border-[#0070AD]/25 dark:border-[#00C2FF]/30 shadow-sm'
-                      : 'text-slate-600 dark:text-[#9CA3AF] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 border border-transparent'
-                    }
-                    ${isCollapsed ? 'w-10 h-10 mx-auto justify-center p-0' : 'w-full gap-3 px-3 py-2.5'}
-                  `}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="adminSidebarActiveStrip"
-                      className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-[#0070AD] dark:bg-[#00C2FF] rounded-r-full"
-                    />
-                  )}
+                const navLink = (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    className={`
+                      relative flex items-center rounded-xl text-xs font-medium transition-all duration-150 group
+                      ${isActive
+                        ? 'bg-[#0070AD]/10 dark:bg-[#0070AD]/20 text-[#0070AD] dark:text-[#00C2FF] font-semibold border border-[#0070AD]/25 dark:border-[#00C2FF]/30 shadow-sm'
+                        : 'text-slate-600 dark:text-[#9CA3AF] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 border border-transparent'
+                      }
+                      ${isCollapsed ? 'w-10 h-10 mx-auto justify-center p-0' : 'w-full gap-3 px-3 py-2'}
+                    `}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="adminSidebarActiveStrip"
+                        className="absolute left-0 top-1.5 bottom-1.5 w-[3px] bg-[#0070AD] dark:bg-[#00C2FF] rounded-r-full"
+                      />
+                    )}
 
-                  <Icon className={`w-4 h-4 shrink-0 transition-all ${isActive ? 'text-[#0070AD] dark:text-[#00C2FF]' : 'text-slate-500 dark:text-[#9CA3AF] group-hover:text-slate-900 dark:group-hover:text-white'}`} />
+                    <Icon className={`w-4 h-4 shrink-0 transition-all ${isActive ? 'text-[#0070AD] dark:text-[#00C2FF]' : 'text-slate-500 dark:text-[#9CA3AF] group-hover:text-slate-900 dark:group-hover:text-white'}`} />
 
-                  {!isCollapsed && (
-                    <div className="flex items-center justify-between flex-1 min-w-0 overflow-hidden whitespace-nowrap">
-                      <span className="truncate">{item.label}</span>
-                      {item.badge && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-[#0070AD]/10 text-[#0070AD] dark:bg-[#0070AD]/25 dark:text-[#00C2FF] border border-[#0070AD]/20 dark:border-[#00C2FF]/30 ml-2">
-                          {item.badge}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </NavLink>
-              );
+                    {!isCollapsed && (
+                      <div className="flex items-center justify-between flex-1 min-w-0 overflow-hidden whitespace-nowrap">
+                        <span className="truncate">{item.label}</span>
+                        {item.badge && (
+                          <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-[#0070AD]/10 text-[#0070AD] dark:bg-[#0070AD]/25 dark:text-[#00C2FF] border border-[#0070AD]/20 dark:border-[#00C2FF]/30 ml-2">
+                            {item.badge}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </NavLink>
+                );
 
-              return isCollapsed ? (
-                <Tooltip key={item.path} content={item.label} position="right" wrapperClassName="w-full flex justify-center">
-                  {navLink}
-                </Tooltip>
-              ) : (
-                navLink
-              );
-            })}
-          </div>
+                return isCollapsed ? (
+                  <Tooltip key={item.path} content={item.label} position="right" wrapperClassName="w-full flex justify-center">
+                    {navLink}
+                  </Tooltip>
+                ) : (
+                  navLink
+                );
+              })}
+            </div>
+          ))}
 
           {/* Student View Section */}
           <div className="flex flex-col gap-1 w-full pt-3 border-t border-slate-200/80 dark:border-white/10">
@@ -330,7 +371,7 @@ export const AdminLayout: React.FC = () => {
           aria-label="Admin Mobile Navigation"
           className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white/95 dark:bg-[#070D18]/95 backdrop-blur-md border-t border-slate-200 dark:border-white/[0.08] flex items-center justify-around px-2 z-40 pb-safe shadow-lg"
         >
-          {adminNavItems.map((item) => {
+          {mobileQuickTabs.map((item) => {
             const Icon = item.icon;
             const isActive = isItemActive(item);
 
@@ -346,7 +387,7 @@ export const AdminLayout: React.FC = () => {
                 <div className={`p-1 rounded-lg ${isActive ? 'bg-[#0070AD]/10 dark:bg-[#0070AD]/20' : ''}`}>
                   <Icon className="w-4 h-4" />
                 </div>
-                <span className="mt-0.5">{item.label.split(' ')[0]}</span>
+                <span className="mt-0.5">{item.label}</span>
               </NavLink>
             );
           })}
@@ -359,7 +400,7 @@ export const AdminLayout: React.FC = () => {
             <div className="p-1 rounded-lg">
               <Menu className="w-4 h-4" />
             </div>
-            <span className="mt-0.5">Menu</span>
+            <span className="mt-0.5">More</span>
           </button>
         </nav>
 
@@ -378,7 +419,7 @@ export const AdminLayout: React.FC = () => {
                 initial={{ x: '-100%' }}
                 animate={{ x: 0 }}
                 exit={{ x: '-100%' }}
-                className="relative w-72 max-w-[80vw] h-full bg-white dark:bg-[#0B1528] border-r border-slate-200 dark:border-white/10 p-4 flex flex-col justify-between z-10 shadow-2xl"
+                className="relative w-80 max-w-[85vw] h-full bg-white dark:bg-[#0B1528] border-r border-slate-200 dark:border-white/10 p-4 flex flex-col justify-between z-10 shadow-2xl overflow-y-auto"
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
@@ -394,32 +435,36 @@ export const AdminLayout: React.FC = () => {
                     </button>
                   </div>
 
-                  <div className="space-y-1">
-                    <div className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase tracking-wider px-2 py-1 font-mono">
-                      Administration
-                    </div>
-                    {adminNavItems.map((item) => {
-                      const Icon = item.icon;
-                      const isActive = isItemActive(item);
+                  <div className="space-y-4">
+                    {adminNavGroups.map((group) => (
+                      <div key={group.title} className="space-y-1">
+                        <div className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase tracking-wider px-2 py-1 font-mono">
+                          {group.title}
+                        </div>
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          const isActive = isItemActive(item);
 
-                      return (
-                        <NavLink
-                          key={item.path}
-                          to={item.path}
-                          onClick={() => setIsMobileDrawerOpen(false)}
-                          className={`
-                            flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors
-                            ${isActive
-                              ? 'bg-[#0070AD]/10 dark:bg-[#181820] text-[#0070AD] dark:text-[#00C2FF] font-semibold'
-                              : 'text-slate-600 dark:text-[#8E8EA0] hover:bg-slate-100 dark:hover:bg-[#141420]'
-                            }
-                          `}
-                        >
-                          <Icon className="w-4 h-4" />
-                          <span>{item.label}</span>
-                        </NavLink>
-                      );
-                    })}
+                          return (
+                            <NavLink
+                              key={item.path}
+                              to={item.path}
+                              onClick={() => setIsMobileDrawerOpen(false)}
+                              className={`
+                                flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors
+                                ${isActive
+                                  ? 'bg-[#0070AD]/10 dark:bg-[#181820] text-[#0070AD] dark:text-[#00C2FF] font-semibold'
+                                  : 'text-slate-600 dark:text-[#8E8EA0] hover:bg-slate-100 dark:hover:bg-[#141420]'
+                                }
+                              `}
+                            >
+                              <Icon className="w-4 h-4" />
+                              <span>{item.label}</span>
+                            </NavLink>
+                          );
+                        })}
+                      </div>
+                    ))}
                   </div>
 
                   <div className="pt-2 border-t border-slate-200 dark:border-white/10">

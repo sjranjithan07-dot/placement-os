@@ -59,7 +59,7 @@ export const testCustomApiKey = async (key: string): Promise<{ success: boolean;
 
   try {
     if (provider === 'gemini') {
-      const models = ['gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest'];
+      const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
       for (const m of models) {
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${trimmed}`;
@@ -149,7 +149,7 @@ export const queryPlacementCopilot = async (query: string): Promise<CopilotRespo
     const provider = getKeyProvider(customKey);
     try {
       if (provider === 'gemini') {
-        const models = ['gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest'];
+        const models = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-flash-latest', 'gemini-2.5-flash'];
         for (const m of models) {
           try {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${customKey}`;

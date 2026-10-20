@@ -22,15 +22,16 @@ SYSTEM_PROMPT = (
 )
 
 
-def _try_gemini(messages: list[dict[str, str]], timeout: int = 15) -> str | None:
+def _try_gemini(messages: list[dict[str, str]], timeout: int = 25) -> str | None:
     """Attempt request using Gemini API if key is available."""
     if not settings.gemini_api_key:
         return None
     models_to_try = [
         settings.gemini_model,
-        'gemini-3.1-flash-lite',
+        'gemini-3.5-flash-lite',
         'gemini-3.8-flash',
         'gemini-flash-latest',
+        'gemini-2.5-flash',
     ]
     # Deduplicate while preserving order
     seen = set()
@@ -118,48 +119,88 @@ def chat(messages: list[dict[str, str]], timeout: int = 20) -> str:
     )
 
 
+def _transcribe_gemini(audio: bytes, content_type: str, timeout: int = 30) -> str | None:
+    """Fallback multimodal audio transcription using Google Gemini."""
+    if not settings.gemini_api_key:
+        return None
+    import base64
+    b64 = base64.b64encode(audio).decode('utf-8')
+    mime = content_type or 'audio/webm'
+    if mime == 'audio/x-wav':
+        mime = 'audio/wav'
+    models_to_try = [settings.gemini_model, 'gemini-3.5-flash-lite', 'gemini-flash-latest']
+    seen = set()
+    models_to_try = [m for m in models_to_try if m and not (m in seen or seen.add(m))]
+    body = {
+        'contents': [{
+            'parts': [
+                {'text': 'Transcribe this student interview answer verbatim into text. Return only the transcribed English text without any intro or outro commentary.'},
+                {'inline_data': {'mime_type': mime, 'data': b64}}
+            ]
+        }]
+    }
+    data_bytes = json.dumps(body).encode('utf-8')
+    for model_name in models_to_try:
+        try:
+            url = f'https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={settings.gemini_api_key}'
+            req = Request(url, data=data_bytes, headers={'Content-Type': 'application/json'}, method='POST')
+            with urlopen(req, timeout=timeout) as response:
+                payload = json.loads(response.read().decode('utf-8'))
+            candidates = payload.get('candidates', [])
+            if candidates and 'content' in candidates[0]:
+                parts = candidates[0]['content'].get('parts', [])
+                if parts and 'text' in parts[0]:
+                    txt = parts[0]['text'].strip()
+                    if txt:
+                        return txt
+        except Exception as exc:
+            log.warning('Gemini audio transcription model %s failed: %s', model_name, exc)
+            continue
+    return None
+
+
 def transcribe(audio: bytes, filename: str, content_type: str, language: str | None = None, timeout: int = 45) -> str:
-    """Transcribe one in-memory audio recording with Groq Whisper.
+    """Transcribe one in-memory audio recording with Groq Whisper, with Gemini multimodal fallback.
 
     The caller owns the bytes and must not persist them. This function uses the
-    provider's OpenAI-compatible multipart endpoint without writing temp files.
+    provider's endpoint without writing temp files.
     """
-    if not settings.groq_api_key:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, 'Cloud AI is not configured. Add GROQ_API_KEY to the backend environment.')
-    boundary = f'----PlacementOS{uuid4().hex}'
-    fields = [('model', 'whisper-large-v3-turbo'), ('response_format', 'json'), ('temperature', '0')]
-    if language:
-        fields.append(('language', language))
-    chunks: list[bytes] = []
-    for name, value in fields:
-        chunks.extend((f'--{boundary}\r\n'.encode(), f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode(), value.encode(), b'\r\n'))
-    safe_filename = filename.replace('"', '') or 'interview-answer.webm'
-    chunks.extend((
-        f'--{boundary}\r\n'.encode(),
-        f'Content-Disposition: form-data; name="file"; filename="{safe_filename}"\r\n'.encode(),
-        f'Content-Type: {content_type}\r\n\r\n'.encode(),
-        audio,
-        b'\r\n',
-        f'--{boundary}--\r\n'.encode(),
-    ))
-    request = Request(GROQ_TRANSCRIPTION_URL, data=b''.join(chunks), headers={
-        'Content-Type': f'multipart/form-data; boundary={boundary}',
-        'Authorization': f'Bearer {settings.groq_api_key}',
-    }, method='POST')
-    try:
-        with urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode('utf-8'))
-        text = str(payload.get('text', '')).strip()
-        if not text:
-            raise ValueError('Empty Groq transcription')
-        return text
-    except HTTPError as error:
-        log.warning('Groq transcription failed with HTTP %s', error.code)
-        if error.code in (401, 403):
-            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, 'Cloud AI credentials are invalid or unavailable.') from error
-        if error.code == 429:
-            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, 'Cloud transcription is busy or its provider quota is exhausted. Please try again later.') from error
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, 'Cloud transcription could not complete. Please try again.') from error
-    except (URLError, TypeError, ValueError, json.JSONDecodeError) as error:
-        log.warning('Groq transcription failed: %s', error)
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, 'Cloud transcription could not complete. Please try again.') from error
+    if settings.groq_api_key:
+        boundary = f'----PlacementOS{uuid4().hex}'
+        fields = [('model', 'whisper-large-v3-turbo'), ('response_format', 'json'), ('temperature', '0')]
+        if language:
+            fields.append(('language', language))
+        chunks: list[bytes] = []
+        for name, value in fields:
+            chunks.extend((f'--{boundary}\r\n'.encode(), f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode(), value.encode(), b'\r\n'))
+        safe_filename = filename.replace('"', '') or 'interview-answer.webm'
+        chunks.extend((
+            f'--{boundary}\r\n'.encode(),
+            f'Content-Disposition: form-data; name="file"; filename="{safe_filename}"\r\n'.encode(),
+            f'Content-Type: {content_type}\r\n\r\n'.encode(),
+            audio,
+            b'\r\n',
+            f'--{boundary}--\r\n'.encode(),
+        ))
+        request = Request(GROQ_TRANSCRIPTION_URL, data=b''.join(chunks), headers={
+            'Content-Type': f'multipart/form-data; boundary={boundary}',
+            'Authorization': f'Bearer {settings.groq_api_key}',
+        }, method='POST')
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                payload = json.loads(response.read().decode('utf-8'))
+            text = str(payload.get('text', '')).strip()
+            if text:
+                return text
+        except HTTPError as error:
+            log.warning('Groq transcription failed with HTTP %s; attempting Gemini fallback', error.code)
+        except Exception as error:
+            log.warning('Groq transcription failed: %s; attempting Gemini fallback', error)
+
+    # Fallback to Gemini Multimodal Audio Transcription
+    gemini_text = _transcribe_gemini(audio, content_type)
+    if gemini_text:
+        return gemini_text
+
+    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, 'Cloud transcription is currently unavailable. You may type your answer directly.')
+
