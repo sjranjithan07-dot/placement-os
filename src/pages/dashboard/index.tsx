@@ -12,7 +12,6 @@ import {
   Sparkles,
   TrendingUp,
   CheckCircle2,
-  Rocket,
   Play,
   ArrowRight,
   ShieldCheck,
@@ -275,45 +274,6 @@ export const DashboardPage: React.FC = () => {
     },
   ];
 
-  const nextStep = !aptitudePassed && aptitudeScore === 0
-    ? {
-        step: 1,
-        title: 'Step 1: Complete Round 1 Aptitude & Logic Test',
-        desc: 'Take the 30-minute Quantitative & CS Logic diagnostic to calibrate your baseline readiness score.',
-        action: 'Start Round 1 Aptitude Test',
-        route: '/app/aptitude/test',
-        badge: 'Round 1 Essential',
-        icon: Brain,
-      }
-    : !codingPassed && codingScore === 0
-    ? {
-        step: 2,
-        title: 'Step 2: Complete Round 2 Coding & DSA Sandbox',
-        desc: 'Round 1 cleared! Solve 3 algorithmic challenges in the live Monaco IDE sandbox with automated test cases.',
-        action: 'Launch Coding Sandbox',
-        route: '/app/coding',
-        badge: 'Round 2 Challenge',
-        icon: Terminal,
-      }
-    : interviewScore === 0
-    ? {
-        step: 3,
-        title: 'Step 3: Complete Round 3 AI Mock Interview',
-        desc: 'Round 2 cleared! Participate in a real-time voice interview evaluating architecture and STAR leadership.',
-        action: 'Start AI Mock Interview',
-        route: '/app/interview',
-        badge: 'Final Round',
-        icon: Mic,
-      }
-    : {
-        step: 4,
-        title: 'All Core Diagnostics Completed!',
-        desc: 'Review company OA blueprints or optimize your ATS resume for shortlisted recruitment drives.',
-        action: 'Explore Target Companies',
-        route: '/app/companies',
-        badge: 'Hiring Ready',
-        icon: Rocket,
-      };
 
   const quickActions = [
     {
@@ -393,50 +353,6 @@ export const DashboardPage: React.FC = () => {
       animate="show"
       className="space-y-6 max-w-7xl mx-auto pb-12 font-sans selection:bg-[#0070AD]/30 selection:text-white"
     >
-      {/* ── RECOMMENDED NEXT STEP BANNER ── */}
-      <motion.div
-        variants={itemVariants}
-        className="p-5 rounded-2xl bg-gradient-to-r from-blue-900/40 via-[#0B1528] to-cyan-950/30 border border-[#0070AD]/40 dark:border-[#00C2FF]/30 shadow-lg relative overflow-hidden"
-      >
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
-          <div className="flex items-start gap-3.5">
-            <div className="w-12 h-12 rounded-xl bg-[#0070AD]/20 border border-[#00C2FF]/40 flex items-center justify-center text-[#00C2FF] shrink-0 mt-0.5 shadow-[0_0_15px_rgba(0,194,255,0.2)]">
-              {React.createElement(nextStep.icon, { className: 'w-6 h-6' })}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#00C2FF]/15 text-[#00C2FF] font-bold border border-[#00C2FF]/30 uppercase tracking-wide">
-                  {nextStep.badge}
-                </span>
-                <span className="text-xs text-slate-400 font-medium">Recommended Placement Milestone</span>
-              </div>
-              <h2 className="text-base sm:text-lg font-bold text-white mt-1">
-                {nextStep.title}
-              </h2>
-              <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                {nextStep.desc}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <Link
-              to="/app/assessment"
-              className="text-xs text-slate-300 hover:text-white px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 hover:border-white/20 transition-all font-medium"
-            >
-              All 3 Rounds
-            </Link>
-            <Link
-              to={nextStep.route}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0070AD] hover:bg-[#005a8c] text-white text-xs font-bold transition-all shadow-md active:scale-95"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>{nextStep.action}</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-      </motion.div>
 
       {/* ── WELCOME HERO HEADER ── */}
       <motion.div variants={itemVariants} className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
