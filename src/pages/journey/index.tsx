@@ -69,9 +69,6 @@ export const JourneyPage: React.FC = () => {
     stage5Roadmap,
     stage6JobReady,
     setTargetCompany,
-    simulateSolveNextProblem,
-    resetCodingProgress,
-    simulateCompleteInterview,
     syncWithUserScores,
   } = useJourneyStore();
 
@@ -135,14 +132,6 @@ export const JourneyPage: React.FC = () => {
     }
   }, [profile?.targetCompany, targetCompanies, availableCompanies, setTargetCompany, targetCompany]);
 
-  // Handle Mock Solving of Problem 3
-  const handleSolveProblem = () => {
-    simulateSolveNextProblem();
-    setShowCelebrationNotice(true);
-    setTimeout(() => {
-      setShowCelebrationNotice(false);
-    }, 5000);
-  };
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto font-sans selection:bg-primary-500/30 selection:text-white pb-12">
@@ -410,39 +399,6 @@ export const JourneyPage: React.FC = () => {
             </p>
           </div>
 
-          {/* Quick Mock State Simulator Controls */}
-          <div className="flex items-center gap-2 text-xs bg-slate-100 dark:bg-[#0F0F14] border border-slate-200 dark:border-[#22222E] p-1.5 rounded-xl">
-            <span className="text-[10px] uppercase font-mono text-slate-500 dark:text-[#636375] px-2">Mock State:</span>
-            {round2.status === 'IN PROGRESS' ? (
-              <button
-                onClick={handleSolveProblem}
-                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/80 text-emerald-700 dark:text-emerald-300 font-medium border border-emerald-300 dark:border-emerald-700/50 flex items-center gap-1.5 transition-colors text-xs"
-                title="Simulate passing problem 3"
-              >
-                <Zap className="w-3 h-3 text-emerald-500 dark:text-emerald-400" />
-                Simulate Pass Coding
-              </button>
-            ) : (
-              <button
-                onClick={resetCodingProgress}
-                className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 dark:bg-[#181822] dark:hover:bg-[#222230] text-slate-700 dark:text-[#A0A0B5] font-medium border border-slate-300 dark:border-[#2E2E40] flex items-center gap-1.5 transition-colors text-xs shadow-sm"
-                title="Reset progress to 0"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reset to 0
-              </button>
-            )}
-
-            {round3.status === 'READY' && (
-              <button
-                onClick={simulateCompleteInterview}
-                className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-primary-950/60 dark:hover:bg-primary-900/80 text-[#0070AD] dark:text-primary-300 font-medium border border-sky-300 dark:border-primary-700/50 flex items-center gap-1.5 transition-colors text-xs"
-              >
-                <Video className="w-3 h-3" />
-                Simulate Interview
-              </button>
-            )}
-          </div>
         </div>
 
         {/* PROGRESSION FLOW MAP HEADER BREADCRUMB */}
@@ -595,14 +551,28 @@ export const JourneyPage: React.FC = () => {
                     <span className={round1.score > 0 ? "text-emerald-600 dark:text-emerald-400 font-semibold" : ""}>{round1.percentile}</span>
                   </div>
 
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setIsResultModalOpen(true)}
-                    rightIcon={<BarChart2 className="w-3.5 h-3.5" />}
-                  >
-                    View Result
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    {round1.status === 'PASSED' ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setIsResultModalOpen(true)}
+                        rightIcon={<BarChart2 className="w-3.5 h-3.5" />}
+                      >
+                        View Result
+                      </Button>
+                    ) : (
+                      <Link to="/app/aptitude">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          rightIcon={round1.score > 0 ? <RotateCcw className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                        >
+                          {round1.score > 0 ? 'Retake Aptitude Assessment' : 'Start Diagnostic Aptitude'}
+                        </Button>
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </Card>
             </motion.div>
@@ -744,12 +714,9 @@ export const JourneyPage: React.FC = () => {
                                 {prob.runtime} • {prob.memory}
                               </span>
                             ) : (
-                              <button
-                                onClick={handleSolveProblem}
-                                className="text-[10px] px-2 py-0.5 rounded bg-primary-500/10 hover:bg-primary-500/20 text-[#0070AD] dark:text-primary-300 font-mono border border-primary-500/20 dark:border-primary-500/30 transition-colors"
-                              >
-                                Mock Solve
-                              </button>
+                              <span className="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-white/[0.04] text-slate-500 dark:text-slate-400 font-mono">
+                                Pending Solve
+                              </span>
                             )}
 
                             <Badge
@@ -774,26 +741,27 @@ export const JourneyPage: React.FC = () => {
                   </span>
 
                   <div className="flex items-center gap-2">
-                    {round2.status === 'PASSED' && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={resetCodingProgress}
-                        leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
-                      >
-                        Reset Round
-                      </Button>
+                    {round2.status === 'LOCKED' ? (
+                      <Link to="/app/aptitude">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+                        >
+                          Pass Round 1 Aptitude to Unlock
+                        </Button>
+                      </Link>
+                    ) : (
+                      <Link to={`/app/companies/${targetCompany.toLowerCase()}/journey`}>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          rightIcon={<Play className="w-3.5 h-3.5" />}
+                        >
+                          {round2.status === 'PASSED' ? 'Review Coding Round' : 'Continue Coding'}
+                        </Button>
+                      </Link>
                     )}
-
-                    <Link to="/assessment/coding">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        rightIcon={<Play className="w-3.5 h-3.5" />}
-                      >
-                        Continue Coding
-                      </Button>
-                    </Link>
                   </div>
                 </div>
               </Card>
@@ -938,24 +906,15 @@ export const JourneyPage: React.FC = () => {
                         Locked
                       </Button>
                     ) : round3.status === 'READY' ? (
-                      <>
+                      <Link to="/app/interview">
                         <Button
-                          variant="secondary"
+                          variant="primary"
                           size="sm"
-                          onClick={simulateCompleteInterview}
+                          rightIcon={<Video className="w-3.5 h-3.5" />}
                         >
-                          Simulate Interview Pass
+                          Start AI Interview
                         </Button>
-                        <Link to="/assessment/interview">
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            rightIcon={<Video className="w-3.5 h-3.5" />}
-                          >
-                            Start AI Interview
-                          </Button>
-                        </Link>
-                      </>
+                      </Link>
                     ) : (
                       <Link to="/app/interview">
                         <Button variant="secondary" size="sm">
