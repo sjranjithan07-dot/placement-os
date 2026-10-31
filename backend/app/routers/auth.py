@@ -4,15 +4,19 @@ import json
 import secrets
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
+import logging
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request as FastAPIRequest
 from fastapi.responses import RedirectResponse
 from ..core.config import settings
 from ..core.security import hash_password, issue_oauth_state, issue_token, pkce_challenge, verify_oauth_state, verify_password
 from ..database import connection, dump, load
-from ..schemas import AdminKeyLoginIn, ForgotPasswordIn, LoginIn, ProfileUpdate, RegisterIn, ResetPasswordIn
+from ..schemas import AdminKeyLoginIn, ForgotPasswordIn, LoginIn, ProfileUpdate, RegisterIn, ResetPasswordIn, SupabaseSyncIn
 from ..services.email_outbox import deliver_due
+from ..services.welcome_email import send_welcome_email
 from .deps import current_user
+
+log = logging.getLogger(__name__)
 router = APIRouter(prefix='/api/auth', tags=['authentication'])
 onboarding_router = APIRouter(prefix='/api/onboarding', tags=['onboarding'])
 
@@ -36,7 +40,14 @@ def safe_user(row: dict, profile_payload: dict | None = None, force_student: boo
     try:
         with connection() as db:
             role_row = db.execute(
-                'SELECT role, department FROM admin_roles WHERE user_id = ? OR LOWER(user_email) = ?',
+                '''SELECT role, department FROM admin_roles
+                   WHERE user_id = ? OR LOWER(user_email) = ?
+                   ORDER BY CASE UPPER(role)
+                       WHEN 'SUPER_ADMIN' THEN 1
+                       WHEN 'PLACEMENT_OFFICER' THEN 2
+                       WHEN 'DEPT_COORDINATOR' THEN 3
+                       ELSE 4
+                   END, created_at DESC, id ASC''',
                 (user_id, email)
             ).fetchone()
             if role_row:
@@ -80,20 +91,22 @@ def admin_key_login(payload: AdminKeyLoginIn):
         raise HTTPException(401, 'Invalid Admin Secret Key. Access denied.')
 
     now = datetime.now(UTC).isoformat()
-    admin_email = settings.admin_emails[0] if settings.admin_emails else 's.j.ranjithan.07@gmail.com'
+    if not settings.admin_emails:
+        raise HTTPException(500, 'ADMIN_EMAILS is not configured on the server.')
+    admin_email = settings.admin_emails[0]
     with connection() as db:
         row = db.execute('SELECT * FROM users WHERE email=?', (admin_email,)).fetchone()
         if not row:
             admin_id = str(uuid4())
             admin_user = {
                 'id': admin_id,
-                'name': 'Ranjithan S J (Administrator)',
+                'name': 'System Administrator',
                 'email': admin_email,
                 'password_hash': hash_password(secrets.token_urlsafe(32)),
                 'created_at': now,
                 'last_login_at': now,
             }
-            db.execute('INSERT INTO users VALUES (:id,:name,:email,:password_hash,:created_at,:last_login_at)', admin_user)
+            db.execute('INSERT INTO users (id, name, email, password_hash, created_at, last_login_at) VALUES (:id,:name,:email,:password_hash,:created_at,:last_login_at)', admin_user)
             db.execute('INSERT INTO profiles VALUES (?,?)', (admin_id, dump({'id': admin_id, 'name': admin_user['name'], 'email': admin_email, 'targetRole': 'System Administrator', 'plan': 'enterprise', 'onboarding_completed': True})))
         else:
             admin_user = dict(row)
@@ -120,7 +133,7 @@ def register(payload: RegisterIn):
             'created_at': now,
             'last_login_at': now,
         }
-        db.execute('INSERT INTO users VALUES (:id,:name,:email,:password_hash,:created_at,:last_login_at)', user)
+        db.execute('INSERT INTO users (id, name, email, password_hash, created_at, last_login_at) VALUES (:id,:name,:email,:password_hash,:created_at,:last_login_at)', user)
         db.execute('INSERT INTO user_logins VALUES (?,?,?,?)', (str(uuid4()), user['id'], user['email'], now))
         profile = {
             'id': user['id'],
@@ -153,6 +166,13 @@ def register(payload: RegisterIn):
             'onboarding_completed': False,
         }
         db.execute('INSERT INTO profiles VALUES (?,?)',(user['id'],dump(profile)))
+
+    # Dispatch Welcome Email safely; registration never fails if email delivery is unavailable
+    try:
+        send_welcome_email(user['id'], user['name'], user['email'])
+    except Exception as exc:
+        log.warning("Non-blocking welcome email error during registration for %s: %s", user['id'], exc)
+
     return {'data':{'user':safe_user(user, profile, force_student=True),'token':issue_token(user['id'])},'status':201}
 
 
@@ -169,7 +189,65 @@ def login(payload: LoginIn):
         user['last_login_at'] = now
         prow = db.execute('SELECT payload FROM profiles WHERE user_id=?', (user['id'],)).fetchone()
         profile_data = load(prow['payload']) if prow else {'onboarding_completed': False}
+
+    # Ensure welcome email is delivered/queued if not already recorded
+    try:
+        send_welcome_email(user['id'], user.get('name', ''), user['email'])
+    except Exception as exc:
+        log.warning("Non-blocking welcome email check during login: %s", exc)
+
     return {'data':{'user':safe_user(user, profile_data),'token':issue_token(user['id'])},'status':200}
+
+@router.post('/admin-login')
+def admin_login(payload: LoginIn):
+    """Dedicated authentication gateway exclusively for institutional administrators and coordinators."""
+    now = datetime.now(UTC).isoformat()
+    clean_email = payload.email.lower().strip()
+    with connection() as db:
+        row = db.execute('SELECT * FROM users WHERE LOWER(email)=?', (clean_email,)).fetchone()
+        if not row or not verify_password(payload.password, row['password_hash']):
+            raise HTTPException(401, 'Invalid administrative credentials')
+        user = dict(row)
+
+        # Verify administrative role
+        is_configured_admin = bool(settings.admin_emails and clean_email in [e.lower() for e in settings.admin_emails])
+        role_row = db.execute(
+            '''SELECT role, department FROM admin_roles
+               WHERE user_id = ? OR LOWER(user_email) = ?
+               ORDER BY CASE UPPER(role)
+                   WHEN 'SUPER_ADMIN' THEN 1
+                   WHEN 'PLACEMENT_OFFICER' THEN 2
+                   WHEN 'DEPT_COORDINATOR' THEN 3
+                   ELSE 4
+               END, created_at DESC, id ASC''',
+            (user['id'], clean_email)
+        ).fetchone()
+
+        if not is_configured_admin and not role_row:
+            raise HTTPException(
+                403,
+                'Access denied. This portal is strictly restricted to authorized institutional administrators and faculty coordinators.'
+            )
+
+        admin_role = 'SUPER_ADMIN' if is_configured_admin else role_row['role']
+        department = None if is_configured_admin else role_row['department']
+
+        db.execute('UPDATE users SET last_login_at=? WHERE id=?', (now, user['id']))
+        db.execute('INSERT INTO user_logins VALUES (?,?,?,?)', (str(uuid4()), user['id'], user['email'], now))
+        user['last_login_at'] = now
+
+        user_info = safe_user(user)
+        user_info['role'] = 'admin'
+        user_info['admin_role'] = admin_role
+        user_info['department'] = department
+
+    return {
+        'data': {
+            'user': user_info,
+            'token': issue_token(user['id']),
+        },
+        'status': 200,
+    }
 
 @router.post('/forgot-password', status_code=202)
 def forgot_password(payload: ForgotPasswordIn):
@@ -314,6 +392,7 @@ def google_callback(request: FastAPIRequest, code: str | None = None, state: str
 
     name = str(identity.get('name') or email.split('@')[0]).strip()[:100]
     now = datetime.now(UTC).isoformat()
+    is_new_user = False
     with connection() as db:
         row = db.execute('SELECT * FROM users WHERE email=?', (email,)).fetchone()
         if row:
@@ -326,17 +405,86 @@ def google_callback(request: FastAPIRequest, code: str | None = None, state: str
                 profile = {'id': user['id'], 'name': user['name'], 'email': user['email'], 'targetRole': 'Software Engineer', 'targetCompanies': [], 'scores': {}, 'skills': [], 'projects': [], 'internships': [], 'plan': 'pro'}
                 db.execute('INSERT INTO profiles VALUES (?,?)', (user['id'], dump(profile)))
         else:
+            is_new_user = True
             user = {'id': str(uuid4()), 'name': name, 'email': email, 'password_hash': f"oauth:{identity.get('sub', '')}", 'created_at': now, 'last_login_at': now}
-            db.execute('INSERT INTO users VALUES (:id,:name,:email,:password_hash,:created_at,:last_login_at)', user)
+            db.execute('INSERT INTO users (id, name, email, password_hash, created_at, last_login_at) VALUES (:id,:name,:email,:password_hash,:created_at,:last_login_at)', user)
             db.execute('INSERT INTO user_logins VALUES (?,?,?,?)', (str(uuid4()), user['id'], user['email'], now))
             profile = {'id': user['id'], 'name': user['name'], 'email': user['email'], 'targetRole': 'Software Engineer', 'targetCompanies': [], 'scores': {}, 'skills': [], 'projects': [], 'internships': [], 'plan': 'pro'}
             db.execute('INSERT INTO profiles VALUES (?,?)', (user['id'], dump(profile)))
+
+    if is_new_user:
+        try:
+            send_welcome_email(user['id'], user['name'], user['email'])
+        except Exception as exc:
+            log.warning("Non-blocking welcome email error during google oauth signup for %s: %s", user['id'], exc)
+
     target = f'{frontend_base}/auth/google/callback?{urlencode({"token": issue_token(user["id"])})}'
     response = RedirectResponse(target, status_code=302)
     response.delete_cookie('placementos_oauth_state')
     response.delete_cookie('placementos_oauth_verifier')
     response.delete_cookie('placementos_oauth_origin')
     return response
+
+@router.post('/supabase-sync')
+def supabase_sync(payload: SupabaseSyncIn):
+    """Synchronize a Supabase Google OAuth session token with the shared PlacementOS database."""
+    import base64
+    import time
+    try:
+        parts = payload.access_token.split('.')
+        if len(parts) != 3:
+            raise ValueError('Invalid JWT format')
+        claims = json.loads(base64.urlsafe_b64decode(parts[1] + '=' * (-len(parts[1]) % 4)))
+        if claims.get('exp', 0) < time.time():
+            raise HTTPException(401, 'Supabase session has expired')
+        user_id = claims.get('sub', '')
+        email = claims.get('email', '').strip().lower()
+        if not user_id or not email:
+            raise HTTPException(400, 'Supabase token missing required claims')
+        user_meta = claims.get('user_metadata') or {}
+        name = user_meta.get('full_name') or user_meta.get('name') or email.split('@')[0]
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(401, f'Invalid Supabase session token: {exc}')
+
+    now = datetime.now(UTC).isoformat()
+    is_new = False
+    with connection() as db:
+        row = db.execute('SELECT * FROM users WHERE id=? OR LOWER(email)=?', (user_id, email)).fetchone()
+        if not row:
+            is_new = True
+            user = {
+                'id': user_id,
+                'name': name,
+                'email': email,
+                'password_hash': 'supabase:google',
+                'created_at': now,
+                'last_login_at': now,
+            }
+            db.execute('INSERT INTO users (id, name, email, password_hash, created_at, last_login_at) VALUES (:id,:name,:email,:password_hash,:created_at,:last_login_at)', user)
+            db.execute('INSERT INTO user_logins VALUES (?,?,?,?)', (str(uuid4()), user_id, email, now))
+            initial_profile = {
+                'id': user_id, 'name': name, 'email': email,
+                'targetRole': 'Software Engineer', 'targetCompanies': [],
+                'scores': {}, 'skills': [], 'projects': [], 'internships': [],
+                'plan': 'pro', 'onboarding_completed': False
+            }
+            db.execute('INSERT INTO profiles VALUES (?,?)', (user_id, dump(initial_profile)))
+            pdata = initial_profile
+        else:
+            user = dict(row)
+            db.execute('UPDATE users SET last_login_at=? WHERE id=?', (now, user['id']))
+            prow = db.execute('SELECT payload FROM profiles WHERE user_id=?', (user['id'],)).fetchone()
+            pdata = load(prow['payload']) if prow else {'onboarding_completed': False}
+
+    if is_new:
+        try:
+            send_welcome_email(user['id'], user['name'], user['email'])
+        except Exception as exc:
+            log.warning("Welcome email error during supabase sync for %s: %s", user['id'], exc)
+
+    return {'data': {'user': safe_user(user, pdata), 'token': payload.access_token}, 'status': 200}
 
 @router.get('/me')
 def me(user: dict = Depends(current_user)):

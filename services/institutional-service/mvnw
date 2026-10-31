@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+MAVEN_VERSION=3.9.11
+MAVEN_ROOT="${HOME}/.m2/wrapper/dists"
+MAVEN_HOME="${MAVEN_ROOT}/apache-maven-${MAVEN_VERSION}"
+MAVEN_ARCHIVE="${MAVEN_ROOT}/apache-maven-${MAVEN_VERSION}-bin.zip"
+
+if [ ! -x "${MAVEN_HOME}/bin/mvn" ]; then
+  mkdir -p "${MAVEN_ROOT}"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.zip" -o "${MAVEN_ARCHIVE}"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.zip" -O "${MAVEN_ARCHIVE}"
+  else
+    echo "Install curl or wget to download Maven ${MAVEN_VERSION}." >&2
+    exit 1
+  fi
+  if ! command -v unzip >/dev/null 2>&1; then
+    echo "Install unzip to extract Maven ${MAVEN_VERSION}." >&2
+    exit 1
+  fi
+  unzip -q -o "${MAVEN_ARCHIVE}" -d "${MAVEN_ROOT}"
+  rm -f "${MAVEN_ARCHIVE}"
+fi
+
+exec "${MAVEN_HOME}/bin/mvn" "$@"

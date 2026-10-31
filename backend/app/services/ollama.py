@@ -28,10 +28,10 @@ def _try_gemini(messages: list[dict[str, str]], timeout: int = 25) -> str | None
         return None
     models_to_try = [
         settings.gemini_model,
-        'gemini-3.5-flash-lite',
-        'gemini-3.8-flash',
+        'gemini-flash-lite-latest',
         'gemini-flash-latest',
         'gemini-2.5-flash',
+        'gemini-pro-latest',
     ]
     # Deduplicate while preserving order
     seen = set()
@@ -69,8 +69,10 @@ def _try_gemini(messages: list[dict[str, str]], timeout: int = 25) -> str | None
     return None
 
 
-def chat(messages: list[dict[str, str]], timeout: int = 20) -> str:
-    """Send an authenticated request to Groq; fallback to Gemini or smart mentor response."""
+def chat_with_provider(messages: list[dict[str, str]], timeout: int = 20, allow_mentor_fallback: bool = True) -> tuple[str, str]:
+    """Send an authenticated request to Groq; fallback to Gemini or smart mentor response.
+    Returns (response_text, provider_name).
+    """
     # 1. Try Groq if configured
     if settings.groq_api_key:
         body = {
@@ -90,7 +92,7 @@ def chat(messages: list[dict[str, str]], timeout: int = 20) -> str:
                 payload = json.loads(response.read().decode('utf-8'))
             content = payload['choices'][0]['message']['content'].strip()
             if content:
-                return content
+                return content, 'groq'
         except HTTPError as error:
             log.warning('Groq request failed with HTTP %s', error.code)
             if error.code == 429:
@@ -102,21 +104,29 @@ def chat(messages: list[dict[str, str]], timeout: int = 20) -> str:
     # 2. Try Gemini fallback
     gemini_res = _try_gemini(messages, timeout=timeout)
     if gemini_res:
-        return gemini_res
+        return gemini_res, 'gemini'
 
-    # 3. Built-in Mentor Response to prevent 503 disruption
-    last_user_msg = ""
-    for m in reversed(messages):
-        if m.get('role') == 'user':
-            last_user_msg = m.get('content', '')
-            break
+    # If mentor fallback is disallowed (e.g. in AI mock interview), raise 503 instead of returning instructions as questions
+    if not allow_mentor_fallback:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI Interview service is temporarily unavailable. Cloud AI models could not be reached. Please verify API keys or retry shortly."
+        )
 
+    # 3. Built-in Mentor Response to prevent 503 disruption for general chat
     return (
         f"PlacementOS Mentor: I received your question regarding placement preparation. "
         f"To unlock direct high-speed cloud generation, you can click the Key icon in the Placement Copilot "
         f"and enter your free Groq API key from console.groq.com. "
-        f"In the meantime, feel free to explore our Assessment Hub, Coding Practice drills, and Resume ATS Scanner!"
+        f"In the meantime, feel free to explore our Assessment Hub, Coding Practice drills, and Resume ATS Scanner!",
+        'placementos_mentor'
     )
+
+
+def chat(messages: list[dict[str, str]], timeout: int = 20, allow_mentor_fallback: bool = True) -> str:
+    """Backward-compatible chat returning string only."""
+    response, _ = chat_with_provider(messages, timeout=timeout, allow_mentor_fallback=allow_mentor_fallback)
+    return response
 
 
 def _transcribe_gemini(audio: bytes, content_type: str, timeout: int = 30) -> str | None:
@@ -128,7 +138,7 @@ def _transcribe_gemini(audio: bytes, content_type: str, timeout: int = 30) -> st
     mime = content_type or 'audio/webm'
     if mime == 'audio/x-wav':
         mime = 'audio/wav'
-    models_to_try = [settings.gemini_model, 'gemini-3.5-flash-lite', 'gemini-flash-latest']
+    models_to_try = [settings.gemini_model, 'gemini-flash-lite-latest', 'gemini-flash-latest']
     seen = set()
     models_to_try = [m for m in models_to_try if m and not (m in seen or seen.add(m))]
     body = {

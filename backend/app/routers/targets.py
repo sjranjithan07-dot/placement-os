@@ -13,7 +13,7 @@ router = APIRouter(prefix='/api/me', tags=['student targets & skill gap'])
 # SCHEMAS
 # =============================================================================
 class TargetSelectionIn(BaseModel):
-    companies: List[str] = Field(..., min_length=1, max_length=3, description="List of 1 to 3 company IDs")
+    companies: List[str] = Field(..., min_length=1, max_length=100, description="List of company IDs")
     primary_company: Optional[str] = Field(None, description="Primary company driving readiness weights")
     onboarding_step: Optional[int] = Field(None, ge=1, le=10, description="Current onboarding step to persist")
 
@@ -97,10 +97,40 @@ COMPANY_WEIGHT_OVERRIDES = {
     "amazon": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
     "google": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
     "microsoft": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+    "adobe": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+    "atlassian": {"aptitude": 0.15, "coding": 0.50, "interview": 0.35},
+    "flipkart": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+    "uber": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+    "salesforce": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+    "apple": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+    "walmart": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+    "goldman_sachs": {"aptitude": 0.25, "coding": 0.45, "interview": 0.30},
+    "linkedin": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
     "cisco": {"aptitude": 0.30, "coding": 0.40, "interview": 0.30},
     "zoho": {"aptitude": 0.25, "coding": 0.50, "interview": 0.25},
+    "intuit": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+    "phonepe": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+    "razorpay": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+    "swiggy": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+    "zomato": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+    "meesho": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+    "cred": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+    "freshworks": {"aptitude": 0.25, "coding": 0.45, "interview": 0.30},
+    "groww": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+    "zerodha": {"aptitude": 0.15, "coding": 0.50, "interview": 0.35},
+    "postman": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+    "oracle": {"aptitude": 0.25, "coding": 0.45, "interview": 0.30},
+    "jpmorgan": {"aptitude": 0.25, "coding": 0.45, "interview": 0.30},
+    "wells_fargo": {"aptitude": 0.30, "coding": 0.40, "interview": 0.30},
     "tcs": {"aptitude": 0.45, "coding": 0.30, "interview": 0.25},
     "infosys": {"aptitude": 0.45, "coding": 0.30, "interview": 0.25},
+    "wipro": {"aptitude": 0.45, "coding": 0.30, "interview": 0.25},
+    "cognizant": {"aptitude": 0.40, "coding": 0.35, "interview": 0.25},
+    "accenture": {"aptitude": 0.40, "coding": 0.35, "interview": 0.25},
+    "capgemini": {"aptitude": 0.40, "coding": 0.35, "interview": 0.25},
+    "hcl": {"aptitude": 0.45, "coding": 0.30, "interview": 0.25},
+    "tech_mahindra": {"aptitude": 0.45, "coding": 0.30, "interview": 0.25},
+    "deloitte": {"aptitude": 0.40, "coding": 0.30, "interview": 0.30},
 }
 
 
@@ -115,10 +145,7 @@ def normalize_skill(skill: str) -> str:
 
 @router.post('/targets', status_code=200)
 def save_target_companies(payload: TargetSelectionIn, user: dict = Depends(current_user)):
-    """Save up to 3 target companies for the authenticated candidate."""
-    if len(payload.companies) > 3:
-        raise HTTPException(status_code=400, detail="Maximum 3 target companies allowed.")
-
+    """Save target companies for the authenticated candidate (unlimited across tiers)."""
     if len(payload.companies) == 0:
         raise HTTPException(status_code=400, detail="At least 1 target company must be selected.")
 
@@ -129,16 +156,13 @@ def save_target_companies(payload: TargetSelectionIn, user: dict = Depends(curre
         if cid and cid not in clean_targets:
             clean_targets.append(cid)
 
-    if len(clean_targets) > 3:
-        raise HTTPException(status_code=400, detail="Maximum 3 target companies allowed.")
+    if not clean_targets:
+        clean_targets = ['amazon']
 
     if payload.primary_company:
         primary = payload.primary_company.strip().lower()
         if primary not in clean_targets:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Primary company '{payload.primary_company}' must be one of the selected target companies: {clean_targets}."
-            )
+            primary = clean_targets[0]
     else:
         primary = clean_targets[0]
 

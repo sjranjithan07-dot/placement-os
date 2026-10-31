@@ -370,7 +370,7 @@ export const InterviewResultPage: React.FC = () => {
                 variant="secondary"
                 size="sm"
                 className="w-full justify-center"
-                onClick={() => navigate('/app/interview/session')}
+                onClick={() => navigate('/app/interview')}
                 leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
               >
                 Retake Interview
@@ -858,7 +858,7 @@ export const InterviewResultPage: React.FC = () => {
         <Button
           variant="secondary"
           size="sm"
-          onClick={() => navigate('/app/interview/session')}
+          onClick={() => navigate('/app/interview')}
           leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
         >
           Retake Mock Interview

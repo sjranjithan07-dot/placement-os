@@ -174,16 +174,65 @@ export const AnimatedBackground: React.FC = () => {
       vig.addColorStop(1, 'rgba(5,5,7,0.6)');
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, w, h);
+    };
 
+    let isRunning = false;
+    let isVisible = !document.hidden;
+    let isIntersecting = true;
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let prefersReducedMotion = mediaQuery.matches;
+
+    const start = () => {
+      if (isRunning || prefersReducedMotion || !isVisible || !isIntersecting) return;
+      isRunning = true;
       rafRef.current = requestAnimationFrame(draw);
     };
 
-    draw();
+    const stop = () => {
+      isRunning = false;
+      cancelAnimationFrame(rafRef.current);
+    };
+
+    const handleVisibility = () => {
+      isVisible = !document.hidden;
+      if (isVisible) start();
+      else stop();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(([entry]) => {
+        isIntersecting = entry.isIntersecting;
+        if (isIntersecting) start();
+        else stop();
+      }, { threshold: 0.01 });
+      observer.observe(canvas);
+    }
+
+    const handleReduced = (e: MediaQueryListEvent) => {
+      prefersReducedMotion = e.matches;
+      if (prefersReducedMotion) stop();
+      else start();
+    };
+    mediaQuery.addEventListener('change', handleReduced);
+
+    if (prefersReducedMotion) {
+      // Draw static frame once
+      draw();
+      stop();
+    } else {
+      start();
+    }
+
     window.addEventListener('resize', resize);
 
     return () => {
-      cancelAnimationFrame(rafRef.current);
+      stop();
       window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      mediaQuery.removeEventListener('change', handleReduced);
+      if (observer) observer.disconnect();
     };
   }, []);
 

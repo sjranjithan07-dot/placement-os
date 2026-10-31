@@ -299,8 +299,27 @@ export const PlacementOSInteractiveDemo: React.FC<{ onStartAssessment?: () => vo
 
     animId = requestAnimationFrame(tick);
 
+    const handleVisibility = () => {
+      if (document.hidden) {
+        setIsPlaying(false);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined' && containerRef.current) {
+      observer = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) {
+          setIsPlaying(false);
+        }
+      }, { threshold: 0.05 });
+      observer.observe(containerRef.current);
+    }
+
     return () => {
       cancelAnimationFrame(animId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (observer) observer.disconnect();
     };
   }, [isPlaying, currentScene, soundEnabled]);
 

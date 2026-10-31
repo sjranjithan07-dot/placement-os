@@ -14,7 +14,7 @@ export interface ApiError {
   details?: Record<string, unknown>;
 }
 
-class ApiService {
+export class ApiService {
   private baseUrl: string;
 
   constructor(baseUrl = '') {
@@ -48,8 +48,16 @@ class ApiService {
       if (response.status === 401) {
         this.handleUnauthorized(endpoint);
       }
-      const error = (payload as { data?: { error?: ApiError } } | null)?.data?.error;
-      throw Object.assign(new Error(error?.message || payload?.message || 'Request failed.'), { statusCode: response.status, details: error?.details });
+      const rawPayload = payload as any;
+      const detailMsg =
+        typeof rawPayload?.detail === 'string'
+          ? rawPayload.detail
+          : Array.isArray(rawPayload?.detail)
+            ? rawPayload.detail.map((d: any) => d.msg || JSON.stringify(d)).join(', ')
+            : undefined;
+      const error = rawPayload?.data?.error;
+      const errorMessage = error?.message || rawPayload?.message || detailMsg || 'Request failed.';
+      throw Object.assign(new Error(errorMessage), { statusCode: response.status, details: error?.details || rawPayload?.detail });
     }
     return payload as ApiResponse<T>;
   }
@@ -76,8 +84,16 @@ class ApiService {
       if (response.status === 401) {
         this.handleUnauthorized(endpoint);
       }
-      const error = (payload as { data?: { error?: ApiError } } | null)?.data?.error;
-      throw Object.assign(new Error(error?.message || payload?.message || 'Request failed.'), { statusCode: response.status, details: error?.details });
+      const rawPayload = payload as any;
+      const detailMsg =
+        typeof rawPayload?.detail === 'string'
+          ? rawPayload.detail
+          : Array.isArray(rawPayload?.detail)
+            ? rawPayload.detail.map((d: any) => d.msg || JSON.stringify(d)).join(', ')
+            : undefined;
+      const error = rawPayload?.data?.error;
+      const errorMessage = error?.message || rawPayload?.message || detailMsg || 'Request failed.';
+      throw Object.assign(new Error(errorMessage), { statusCode: response.status, details: error?.details || rawPayload?.detail });
     }
     return payload as ApiResponse<T>;
   }

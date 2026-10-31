@@ -11,7 +11,13 @@ export interface CopilotResponse {
 
 export type ApiKeyProvider = 'groq' | 'gemini' | 'openai' | 'custom' | 'none';
 
-// Live secrets are strictly prohibited in frontend source code. All requests route server-side.
+/**
+ * PlacementOS Copilot Architecture:
+ * - Default Mode: High-performance, zero-config built-in placement knowledge engine runs locally with zero external secrets.
+ * - Optional BYOK Mode: Candidates can optionally supply their personal API key (Groq, Gemini, OpenAI).
+ *   This key is stored strictly in the user's browser localStorage and used directly for browser-to-provider requests.
+ * - Production secrets (e.g., GROQ_API_KEY, GEMINI_API_KEY) are never bundled into client-side code.
+ */
 export const DEFAULT_BOT_API_KEY = '';
 
 export const getKeyProvider = (key: string): ApiKeyProvider => {

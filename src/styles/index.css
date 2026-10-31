@@ -771,14 +771,25 @@ html.lenis body {
 
 .animate-robot-float {
   animation: robotFloat 3.2s ease-in-out infinite;
+  will-change: transform;
 }
 
 .animate-robot-shadow {
   animation: robotShadow 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .animate-robot-beat {
   animation: robotHeartbeat 1.1s cubic-bezier(0.25, 1, 0.5, 1) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-robot-float,
+  .animate-robot-shadow,
+  .animate-robot-beat {
+    animation: none !important;
+  }
 }
 
 /* Sleek Touch & Drag-friendly Scrollbar for PlacementOS Copilot */

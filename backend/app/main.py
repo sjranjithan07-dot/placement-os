@@ -4,8 +4,8 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from .core.config import settings
 from .database import init_db
-from .routers import admin, ai_interview, attempt_history, auth, coding_engine, companies, dashboard, journeys, local_ai, notifications, practice, questions, recovery_roadmap, resume, suggestions, targets, vision
-from .services.rate_limit import enforce_request_limit
+from .routers import admin, ai_interview, attempt_history, auth, code_profiles, coding_engine, companies, dashboard, journeys, local_ai, notifications, practice, questions, recovery_roadmap, resume, suggestions, targets, vision
+from .services.rate_limit import enforce_request_limit, extract_client_ip
 
 @asynccontextmanager
 async def lifespan(_:FastAPI):
@@ -23,6 +23,10 @@ async def lifespan(_:FastAPI):
         if not settings.secret or settings.secret in insecure_defaults or len(settings.secret) < 32:
             raise RuntimeError(
                 "CRITICAL SECURITY CONFIGURATION ERROR: In production mode, APP_SECRET must be set to a cryptographically strong random secret (minimum 32 characters). Refusing to start with insecure or predictable default."
+            )
+        if not settings.admin_emails:
+            raise RuntimeError(
+                "CRITICAL SECURITY CONFIGURATION ERROR: In production mode, ADMIN_EMAILS must be explicitly set with at least one authorized administrator email."
             )
     init_db()
     try:
@@ -44,7 +48,7 @@ app.add_middleware(
 @app.middleware('http')
 async def api_rate_limit(request: Request, call_next):
     if request.url.path.startswith('/api/') and request.url.path != '/api/health' and request.method != 'OPTIONS':
-        client = request.client.host if request.client else 'unknown'
+        client = extract_client_ip(request)
         try:
             enforce_request_limit(client)
         except HTTPException as error:
@@ -63,8 +67,19 @@ app.include_router(vision.router)
 app.include_router(recovery_roadmap.router)
 app.include_router(attempt_history.router)
 app.include_router(targets.router)
+app.include_router(code_profiles.router)
 
 @app.get('/health', tags=['system'])
 @app.get('/api/health', tags=['system'])
 def health():
     return {'data': {'service': 'placementai-fastapi', 'status': 'ok'}, 'status': 200}
+
+@app.post('/api/institutional/notifications/task-completion-email', tags=['notifications'])
+def institutional_task_completion_email(payload: notifications.TaskCompletionEmailIn):
+    return notifications.handle_task_completion_email(payload)
+
+@app.post('/api/institutional/notifications/welcome-email', tags=['notifications'])
+def institutional_welcome_email(payload: dict):
+    from .services.welcome_email import send_welcome_email
+    return send_welcome_email(payload.get('userId', ''), payload.get('userName', ''), payload.get('userEmail', ''))
+

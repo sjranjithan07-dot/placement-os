@@ -1207,28 +1207,69 @@ VERIFIED_COMPANIES_SEED = [
 ]
 
 
+def load_seed_blueprints() -> List[Dict[str, Any]]:
+    """Loads blueprints from canonical company_blueprints_seed.json if present, falling back to embedded seed."""
+    import os
+    candidate_paths = [
+        os.path.abspath('company_blueprints_seed.json'),
+        os.path.join(os.path.dirname(__file__), '../data/company_blueprints_seed.json'),
+        os.path.join(os.path.dirname(__file__), '../../../company_blueprints_seed.json'),
+    ]
+    for p in candidate_paths:
+        if os.path.exists(p):
+            try:
+                with open(p, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    if data and isinstance(data, list):
+                        return data
+            except Exception:
+                pass
+    return VERIFIED_COMPANIES_SEED
+
+
 def seed_company_intelligence_data():
     """Seeds verified company data, job roles, hiring processes, and questions into SQLite/Postgres DB."""
+    seed_data = load_seed_blueprints()
     with connection() as db:
         now = datetime.utcnow().isoformat() + "Z"
-        for comp in VERIFIED_COMPANIES_SEED:
+        for comp in seed_data:
             comp_id = comp["id"]
+            comp_type = comp.get("company_type", "Product")
+            confidence_level = comp.get("blueprint_confidence", "Medium")
+            research_st = comp.get("research_status", "Partially researched")
+            research_dt = comp.get("research_date") or comp.get("last_verified_at")
+            comp_val = dump(comp.get("compensation")) if comp.get("compensation") else None
+            unresolved = comp.get("unresolved_conflicts")
+            eval_weights = dump(comp.get("evaluation_weights")) if comp.get("evaluation_weights") else None
+            tracks = dump(comp.get("hiring_tracks")) if comp.get("hiring_tracks") else None
+
             # 1. Insert or Replace Company
             db.execute(
                 """
                 INSERT OR REPLACE INTO companies (
-                    id, name, official_career_url, tier, description, is_active, last_verified_at, source_url, data_notice, created_at
-                ) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+                    id, name, official_career_url, tier, company_type, blueprint_confidence,
+                    research_status, research_date, description, is_active, last_verified_at,
+                    source_url, data_notice, compensation, unresolved_conflicts,
+                    evaluation_weights, hiring_tracks, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     comp_id,
                     comp["name"],
-                    comp["official_career_url"],
+                    comp.get("official_career_url", ""),
                     comp["tier"],
-                    comp["description"],
-                    comp["last_verified_at"],
-                    comp["source_url"],
-                    comp["data_notice"],
+                    comp_type,
+                    confidence_level,
+                    research_st,
+                    research_dt,
+                    comp.get("description", ""),
+                    comp.get("last_verified_at", now),
+                    comp.get("source_url", ""),
+                    comp.get("data_notice", ""),
+                    comp_val,
+                    unresolved,
+                    eval_weights,
+                    tracks,
                     now,
                 ),
             )
@@ -1275,9 +1316,9 @@ def seed_company_intelligence_data():
                         rnd["round_description"],
                         dump(rnd["topics"]),
                         rnd["duration_minutes"],
-                        rnd["source_url"],
-                        rnd["last_verified_at"],
-                        rnd["applicable_hiring_program"],
+                        rnd.get("source_url", ""),
+                        rnd.get("last_verified_at", now),
+                        rnd.get("applicable_hiring_program", "Campus"),
                         now,
                     ),
                 )
@@ -1300,7 +1341,7 @@ def seed_company_intelligence_data():
                         q["question"],
                         q["question_source"],
                         q["difficulty"],
-                        q.get("options"),
+                        dump(q.get("options")) if isinstance(q.get("options"), list) else q.get("options"),
                         q.get("correct_answer"),
                         q.get("explanation"),
                         now,
@@ -1309,7 +1350,7 @@ def seed_company_intelligence_data():
 
 
 def get_all_companies_with_tiers() -> List[Dict[str, Any]]:
-    """Returns companies categorized with tiers, roles, and verified hiring processes."""
+    """Returns companies categorized with tiers, company types, roles, and verified hiring processes."""
     # Ensure tables are seeded
     try:
         with connection() as db:
@@ -1391,16 +1432,46 @@ def get_all_companies_with_tiers() -> List[Dict[str, Any]]:
                     "explanation": q["explanation"]
                 })
 
+            # Parse metadata
+            comp_obj = None
+            if c["compensation"]:
+                try:
+                    comp_obj = load(c["compensation"]) if isinstance(c["compensation"], str) else c["compensation"]
+                except Exception:
+                    comp_obj = None
+
+            eval_w = None
+            if c["evaluation_weights"]:
+                try:
+                    eval_w = load(c["evaluation_weights"]) if isinstance(c["evaluation_weights"], str) else c["evaluation_weights"]
+                except Exception:
+                    eval_w = None
+
+            tracks = []
+            if c["hiring_tracks"]:
+                try:
+                    tracks = load(c["hiring_tracks"]) if isinstance(c["hiring_tracks"], str) else c["hiring_tracks"]
+                except Exception:
+                    tracks = []
+
             results.append({
                 "id": c["id"],
                 "name": c["name"],
                 "tier": c["tier"],
+                "company_type": c["company_type"] if "company_type" in c.keys() and c["company_type"] else "Product",
+                "blueprint_confidence": c["blueprint_confidence"] if "blueprint_confidence" in c.keys() and c["blueprint_confidence"] else "Medium",
+                "research_status": c["research_status"] if "research_status" in c.keys() and c["research_status"] else "Partially researched",
+                "research_date": c["research_date"] if "research_date" in c.keys() else None,
                 "official_career_url": c["official_career_url"],
                 "official_careers_url": c["official_career_url"],
                 "description": c["description"],
                 "last_verified_at": c["last_verified_at"],
                 "source_url": c["source_url"],
                 "data_notice": c["data_notice"],
+                "compensation": comp_obj,
+                "unresolved_conflicts": c["unresolved_conflicts"] if "unresolved_conflicts" in c.keys() else None,
+                "evaluation_weights": eval_w,
+                "hiring_tracks": tracks,
                 "roles": roles,
                 "rounds": rounds,
                 "sample_questions": questions

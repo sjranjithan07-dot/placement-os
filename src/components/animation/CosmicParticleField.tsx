@@ -62,12 +62,24 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
-    // Hardware & accessibility checks
-    const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // State tracking for visibility & off-screen pausing
+    let isTabVisible = typeof document !== 'undefined' ? !document.hidden : true;
+    let isIntersecting = true;
+    let isRunning = false;
+    let lastFrameTime = 0;
+
+    // Accessibility & Hardware profile
+    const mediaQuery = typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    let prefersReducedMotion = mediaQuery ? mediaQuery.matches : false;
+
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
     const isLowPower = typeof navigator !== 'undefined' && (
       (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 4) ||
-      (typeof window !== 'undefined' && window.innerWidth < 768)
+      isMobile
     );
+
+    // Target frame rate: 30 FPS on mobile / low-power to cut battery & CPU by 50%, 60 FPS on desktop
+    const frameInterval = isMobile ? 1000 / 30 : 1000 / 60;
 
     const handleResize = () => {
       if (!canvas) return;
@@ -99,22 +111,23 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
     const strokeBase = isDark ? 'rgba(0, 194, 255, ' : 'rgba(0, 112, 173, ';
 
     const particles: Particle[] = [];
-    const baseCap = isLowPower ? 18 : particleCount;
-    const count = Math.min(baseCap, Math.floor((width * height) / (isLowPower ? 36000 : 18000)));
+    // Lightweight count on mobile: 10 particles maximum
+    const baseCap = isMobile ? 10 : (isLowPower ? 18 : particleCount);
+    const count = Math.min(baseCap, Math.floor((width * height) / (isMobile ? 50000 : (isLowPower ? 36000 : 18000))));
 
     for (let i = 0; i < count; i++) {
       const color = colors[Math.floor(Math.random() * colors.length)];
-      const baseRadius = Math.random() * 1.8 + 0.9;
+      const baseRadius = Math.random() * 1.6 + 0.8;
       particles.push({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * (isLowPower ? 0.25 : 0.45),
-        vy: (Math.random() - 0.5) * (isLowPower ? 0.25 : 0.45),
+        vx: (Math.random() - 0.5) * (isLowPower ? 0.2 : 0.4),
+        vy: (Math.random() - 0.5) * (isLowPower ? 0.2 : 0.4),
         radius: baseRadius,
         baseRadius,
         color,
-        alpha: isDark ? Math.random() * 0.55 + 0.25 : Math.random() * 0.45 + 0.35,
-        pulseSpeed: Math.random() * 0.025 + 0.01,
+        alpha: isDark ? Math.random() * 0.5 + 0.2 : Math.random() * 0.4 + 0.3,
+        pulseSpeed: Math.random() * 0.02 + 0.01,
         pulsePhase: Math.random() * Math.PI * 2,
       });
     }
@@ -130,10 +143,27 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
       }
     };
 
+    const handleReducedMotionChange = (e: MediaQueryListEvent) => {
+      prefersReducedMotion = e.matches;
+      if (prefersReducedMotion) {
+        stopLoop();
+        drawStaticScene();
+      } else {
+        startLoop();
+      }
+    };
+
+    if (mediaQuery) {
+      mediaQuery.addEventListener('change', handleReducedMotionChange);
+    }
+
     if (prefersReducedMotion) {
       drawStaticScene();
       return () => {
         window.removeEventListener('resize', handleResize);
+        if (mediaQuery) {
+          mediaQuery.removeEventListener('change', handleReducedMotionChange);
+        }
       };
     }
 
@@ -148,13 +178,23 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
     };
 
     if (interactive && !isLowPower) {
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseleave', handleMouseLeave);
+      window.addEventListener('mousemove', handleMouseMove, { passive: true });
+      window.addEventListener('mouseleave', handleMouseLeave, { passive: true });
     }
 
     let tick = 0;
 
-    const render = () => {
+    const render = (currentTime: number) => {
+      if (!isRunning) return;
+
+      // Frame rate throttling for mobile/low-power
+      const elapsed = currentTime - lastFrameTime;
+      if (elapsed < frameInterval) {
+        animationFrameId = requestAnimationFrame(render);
+        return;
+      }
+      lastFrameTime = currentTime - (elapsed % frameInterval);
+
       tick++;
       ctx.clearRect(0, 0, width, height);
 
@@ -174,7 +214,7 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
         if (p.y < 0) p.y = height;
         else if (p.y > height) p.y = 0;
 
-        // Mouse gentle repel
+        // Mouse gentle repel (desktop only)
         if (mouse.active && !isLowPower) {
           const dx = p.x - mouse.x;
           const dy = p.y - mouse.y;
@@ -188,32 +228,36 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
 
         // Pulse radius & opacity
         const pulse = Math.sin(tick * p.pulseSpeed + p.pulsePhase);
-        const currentAlpha = Math.max(0.15, p.alpha + pulse * 0.2);
-        p.radius = p.baseRadius + pulse * 0.5;
+        const currentAlpha = Math.max(0.15, p.alpha + pulse * 0.18);
+        p.radius = p.baseRadius + pulse * 0.4;
 
-        // Draw particle
+        // Draw particle (no expensive shadowBlur on mobile)
         ctx.beginPath();
         ctx.arc(p.x, p.y, Math.max(0.6, p.radius), 0, Math.PI * 2);
         ctx.fillStyle = `${p.color}${currentAlpha})`;
-        ctx.shadowColor = isDark ? `${p.color}0.8)` : `${p.color}0.35)`;
-        ctx.shadowBlur = isLowPower ? 0 : (isDark ? p.radius * 3.5 : p.radius * 2);
+        if (!isLowPower) {
+          ctx.shadowColor = isDark ? `${p.color}0.8)` : `${p.color}0.35)`;
+          ctx.shadowBlur = isDark ? p.radius * 3.5 : p.radius * 2;
+        } else {
+          ctx.shadowBlur = 0;
+        }
         ctx.fill();
 
-        // Connect nearby particles with subtle constellations (skipped on lower-powered devices to conserve CPU)
+        // Connect nearby particles with subtle constellations (skipped on mobile/low-power)
         if (!isLowPower) {
           for (let j = i + 1; j < particles.length; j++) {
             const p2 = particles[j];
             const distSq = (p.x - p2.x) ** 2 + (p.y - p2.y) ** 2;
-            const maxDist = 115;
+            const maxDist = 110;
             if (distSq < maxDist * maxDist) {
               const dist = Math.sqrt(distSq);
-              const lineAlpha = (1 - dist / maxDist) * (isDark ? 0.18 : 0.22);
+              const lineAlpha = (1 - dist / maxDist) * (isDark ? 0.16 : 0.2);
               ctx.beginPath();
               ctx.moveTo(p.x, p.y);
               ctx.lineTo(p2.x, p2.y);
               ctx.strokeStyle = `${strokeBase}${lineAlpha})`;
               ctx.shadowBlur = 0;
-              ctx.lineWidth = isDark ? 0.8 : 0.9;
+              ctx.lineWidth = isDark ? 0.75 : 0.85;
               ctx.stroke();
             }
           }
@@ -223,13 +267,62 @@ export const CosmicParticleField: React.FC<CosmicParticleFieldProps> = ({
       animationFrameId = requestAnimationFrame(render);
     };
 
-    render();
+    const startLoop = () => {
+      if (isRunning || prefersReducedMotion || !isTabVisible || !isIntersecting) return;
+      isRunning = true;
+      lastFrameTime = performance.now();
+      animationFrameId = requestAnimationFrame(render);
+    };
 
-    return () => {
+    const stopLoop = () => {
+      isRunning = false;
       if (animationFrameId !== null) {
         cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
       }
+    };
+
+    // Tab visibility handling: pause when browser tab is hidden/switched
+    const handleVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible) {
+        startLoop();
+      } else {
+        stopLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // IntersectionObserver: pause when canvas is scrolled off-screen
+    let intersectionObserver: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      intersectionObserver = new IntersectionObserver(
+        ([entry]) => {
+          isIntersecting = entry.isIntersecting;
+          if (isIntersecting) {
+            startLoop();
+          } else {
+            stopLoop();
+          }
+        },
+        { threshold: 0.01 }
+      );
+      intersectionObserver.observe(canvas);
+    }
+
+    // Start initially
+    startLoop();
+
+    return () => {
+      stopLoop();
       window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (intersectionObserver) {
+        intersectionObserver.disconnect();
+      }
+      if (mediaQuery) {
+        mediaQuery.removeEventListener('change', handleReducedMotionChange);
+      }
       if (interactive && !isLowPower) {
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseleave', handleMouseLeave);

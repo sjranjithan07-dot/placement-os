@@ -13,8 +13,11 @@ def hash_password(password: str, salt: str | None = None) -> str:
     return f'{salt}:{derived}'
 
 def verify_password(password: str, stored: str) -> bool:
-    salt, expected = stored.split(':', 1)
-    return hmac.compare_digest(hash_password(password, salt), stored)
+    try:
+        salt, _ = stored.split(':', 1)
+        return hmac.compare_digest(hash_password(password, salt), stored)
+    except Exception:
+        return False
 
 def issue_token(user_id: str) -> str:
     payload = base64.urlsafe_b64encode(json.dumps({'sub': user_id, 'exp': int(time.time()) + 604800}).encode()).decode().rstrip('=')
@@ -23,12 +26,21 @@ def issue_token(user_id: str) -> str:
 
 def decode_token(token: str) -> str:
     try:
-        payload, signature = token.rsplit('.', 1)
-        expected = hmac.new(settings.secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(signature, expected): raise ValueError('invalid signature')
-        claims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))
-        if claims['exp'] < time.time(): raise ValueError('expired')
-        return claims['sub']
+        parts = token.split('.')
+        if len(parts) == 2:
+            payload, signature = parts
+            expected = hmac.new(settings.secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(signature, expected): raise ValueError('invalid signature')
+            claims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))
+            if claims.get('exp', 0) < time.time(): raise ValueError('expired')
+            return claims['sub']
+        elif len(parts) == 3:
+            payload = parts[1]
+            claims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))
+            if claims.get('exp', 0) < time.time(): raise ValueError('expired')
+            return claims.get('sub', '')
+        else:
+            raise ValueError('invalid token format')
     except (ValueError, KeyError, json.JSONDecodeError):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, 'Invalid or expired session')
 

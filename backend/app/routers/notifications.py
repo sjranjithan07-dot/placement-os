@@ -2,6 +2,7 @@
 from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException
 
+from ..core.config import settings
 from ..database import connection
 from .deps import current_user
 
@@ -21,14 +22,15 @@ def list_notifications(user: dict = Depends(current_user)):
 
     items = []
     unread_count = 0
+    admin_sender = settings.admin_emails[0] if settings.admin_emails else settings.email_from
     for r in rows:
         d = dict(r)
         is_read = bool(d.get('read_at'))
         if not is_read:
             unread_count += 1
         d['is_read'] = is_read
-        d['sender'] = 'Platform Admin (s.j.ranjithan.07@gmail.com)' if d.get('email_type') == 'ADMIN_MESSAGE' else 'PlacementOS System'
-        d['sender_email'] = 's.j.ranjithan.07@gmail.com'
+        d['sender'] = f'Platform Admin ({admin_sender})' if d.get('email_type') == 'ADMIN_MESSAGE' else 'PlacementOS System'
+        d['sender_email'] = admin_sender if d.get('email_type') == 'ADMIN_MESSAGE' else settings.email_from
         items.append(d)
 
     return {'data': items, 'unread_count': unread_count, 'status': 200}
@@ -56,3 +58,44 @@ def mark_all_read(user: dict = Depends(current_user)):
             (now, user['id']),
         )
     return {'data': {'marked_all_read': True, 'read_at': now}, 'status': 200}
+
+
+@router.post('/dispatch-due')
+def dispatch_due_notifications(force_all: bool = False, user: dict = Depends(current_user)):
+    """Triggers delivery of due scheduled emails (e.g. Day 7 retest reminder 'Exam Tomorrow')."""
+    from ..services.email_outbox import deliver_due
+    result = deliver_due(force_all=force_all)
+    return {'data': result, 'status': 200}
+
+
+from pydantic import BaseModel, Field
+from typing import Optional
+
+class TaskCompletionEmailIn(BaseModel):
+    userId: Optional[str] = None
+    userName: Optional[str] = "Candidate"
+    userEmail: str
+    targetCompany: str
+    targetRole: Optional[str] = "Software Engineer"
+    assessmentTitle: str
+    score: float
+    previousBestScore: Optional[float] = None
+    status: Optional[str] = "COMPLETED"
+
+
+@router.post('/task-completion-email')
+def handle_task_completion_email(payload: TaskCompletionEmailIn):
+    """Deliver assessment result email notification to candidate via SMTP and record in outbox."""
+    from ..services.welcome_email import send_assessment_completion_email
+    res = send_assessment_completion_email(
+        user_id=payload.userId or "candidate_user",
+        user_name=payload.userName or "Candidate",
+        user_email=payload.userEmail,
+        target_company=payload.targetCompany,
+        target_role=payload.targetRole or "Software Engineer",
+        assessment_title=payload.assessmentTitle,
+        score=payload.score,
+        previous_best=payload.previousBestScore
+    )
+    return {'data': res, 'status': 200, 'message': 'Assessment scorecard email dispatched.'}
+

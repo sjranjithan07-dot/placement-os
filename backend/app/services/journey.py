@@ -60,7 +60,25 @@ def submit(user_id: str, payload: dict) -> dict:
     outcome = classify(payload['score'], round_['thresholds'])
     with connection() as db:
         attempt_no = db.execute('SELECT COUNT(*) FROM attempts WHERE user_id=? AND company_id=? AND role_id=? AND round_id=?', (user_id,payload['company_id'],payload['role_id'],payload['round_id'])).fetchone()[0] + 1
-        record = {'id':str(uuid4()), 'user_id':user_id, 'company_id':payload['company_id'], 'role_id':payload['role_id'], 'round_id':payload['round_id'], 'attempt_no':attempt_no, 'score':payload['score'], 'outcome':outcome, 'breakdown':dump({'topic_scores':payload.get('topic_scores',{}), 'time_seconds':payload.get('time_seconds',0), 'performance_band':performance_band(payload['score'])}), 'created_at':datetime.now(UTC).isoformat()}
+        breakdown_data = {
+            'topic_scores': payload.get('topic_scores', {}),
+            'topic_details': payload.get('topic_details', []),
+            'evaluation_method': payload.get('evaluation_method', 'deterministic_rubric'),
+            'time_seconds': payload.get('time_seconds', 0),
+            'performance_band': performance_band(payload['score'])
+        }
+        record = {
+            'id': str(uuid4()),
+            'user_id': user_id,
+            'company_id': payload['company_id'],
+            'role_id': payload['role_id'],
+            'round_id': payload['round_id'],
+            'attempt_no': attempt_no,
+            'score': payload['score'],
+            'outcome': outcome,
+            'breakdown': dump(breakdown_data),
+            'created_at': datetime.now(UTC).isoformat()
+        }
         db.execute('INSERT INTO attempts VALUES (:id,:user_id,:company_id,:role_id,:round_id,:attempt_no,:score,:outcome,:breakdown,:created_at)', record)
     
     # Synchronize with Attempt History & Best-Score Engine
@@ -103,7 +121,27 @@ def create_recovery_plan(user_id: str, payload: dict, round_: dict) -> dict:
     bp = company(payload.get('company_id', ''))
     c_name = bp['name'] if bp else payload.get('company_id', 'Company')
     weak_str = ', '.join(weak) if weak else 'Core Concepts'
-    # Note: 7-day recovery roadmap emails are admin-triggered only via /api/admin/roadmap-email
+    # Queue candidate email notifications with scheduled retest date
+    try:
+        from .email_outbox import queue_email, deliver_due
+        queue_email(
+            user_id,
+            'RECOVERY_ROADMAP_ASSIGNED',
+            f"PlacementOS: 7-Day Precision Recovery Roadmap Activated — Scheduled Retest: {due.isoformat()}",
+            f"Your 7-day personalized recovery roadmap for {c_name} has been activated.\nIdentified focus areas: {weak_str}.\nScheduled Final Retest Date: {due.isoformat()}.\n\nAccess your roadmap: http://localhost:5173/app/roadmap?mode=recovery",
+            datetime.now(UTC).isoformat()
+        )
+        remind_due = (due - timedelta(days=1)).isoformat()
+        queue_email(
+            user_id,
+            'RECOVERY_RETEST_REMINDER',
+            f"PlacementOS Retest Reminder: Your Final Assessment is Scheduled for Tomorrow ({due.isoformat()})",
+            f"Reminder: You have completed your structured 6-day revision for {c_name}.\nYour Day 7 Final Retest Assessment is scheduled for tomorrow ({due.isoformat()}).\n\nTake your retest: http://localhost:5173/app/roadmap?mode=recovery",
+            remind_due
+        )
+        deliver_due()
+    except Exception:
+        pass
     return plan
 
 def complete_plan_day(user_id: str, plan_id: str, day_number: int) -> dict:

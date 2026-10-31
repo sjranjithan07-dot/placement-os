@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Compass,
@@ -38,6 +38,7 @@ import Button from '../../components/ui/Button';
 import ProgressBar from '../../components/ui/ProgressBar';
 import api from '../../services/api';
 import { useUserStore } from '../../store/userStore';
+import { MOCK_COMPANIES } from '../../data/companies';
 
 interface TopicScore {
   topic: string;
@@ -170,7 +171,24 @@ const ALL_COMPANIES = [
 
 export const RoadmapPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { targetRole, profile } = useUserStore();
+
+  const requestedMode = searchParams.get('mode') === 'recovery' ? 'RECOVERY' : 'COMPANY';
+  const [roadmapMode, setRoadmapMode] = useState<'COMPANY' | 'RECOVERY'>(requestedMode);
+
+  // Sync mode with query params
+  useEffect(() => {
+    if (searchParams.get('mode') === 'recovery') {
+      setRoadmapMode('RECOVERY');
+    }
+  }, [searchParams]);
+
+  // Company selection for Standard Company Placement Roadmap
+  const candidateCompanies = (profile?.targetCompanies && profile.targetCompanies.length > 0)
+    ? profile.targetCompanies
+    : ['Google', 'Microsoft', 'Amazon', 'Zoho', 'TCS', 'Accenture'];
+  const [activeCompanyForRoadmap, setActiveCompanyForRoadmap] = useState<string>(candidateCompanies[0] || 'Google');
 
   const [roadmap, setRoadmap] = useState<RecoveryRoadmap | null>(null);
   const [loading, setLoading] = useState(true);
@@ -327,13 +345,330 @@ export const RoadmapPage: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto font-sans selection:bg-[#0070AD]/30 selection:text-white pb-20">
-      {/* ================= HERO HEADER ================= */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-white/95 dark:bg-gradient-to-br dark:from-[#0B1528] dark:via-[#0F1E3A] dark:to-[#091122] border border-slate-200/90 dark:border-white/10 shadow-xl"
-      >
+      {/* ── TOP-LEVEL 2 ROADMAP MODES SWITCHER ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-2 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200/90 dark:border-white/10 shadow-sm">
+        <div className="flex items-center gap-2 p-1 rounded-xl bg-slate-100 dark:bg-[#070D18] border border-slate-200/80 dark:border-white/5 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setRoadmapMode('COMPANY');
+              setSearchParams({});
+            }}
+            className={`flex-1 sm:flex-none px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              roadmapMode === 'COMPANY'
+                ? 'bg-[#0070AD] text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Building2 className="w-4 h-4" />
+            <span>Target Company Placement Roadmap</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setRoadmapMode('RECOVERY');
+              setSearchParams({ mode: 'recovery' });
+            }}
+            className={`flex-1 sm:flex-none px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              roadmapMode === 'RECOVERY'
+                ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Flame className="w-4 h-4 text-amber-300 animate-pulse" />
+            <span>7-Day Precision Retest Recovery Roadmap</span>
+            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-rose-500/20 text-rose-200 border border-rose-500/30">
+              Retest Sprint
+            </span>
+          </button>
+        </div>
+
+        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 px-3 hidden md:block">
+          {roadmapMode === 'COMPANY'
+            ? 'Curated recruitment tracks for your selected target companies'
+            : 'Structured 7-day remediation sprint with scheduled retest date'}
+        </div>
+      </div>
+
+      {/* ── MODE 1: TARGET COMPANY PLACEMENT ROADMAP ── */}
+      {roadmapMode === 'COMPANY' && (
+        <div className="space-y-6">
+          {/* Company Switcher Tabs */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            <span className="text-xs font-mono font-bold uppercase text-slate-500 dark:text-slate-400 px-2 flex items-center gap-1.5 shrink-0">
+              <Building2 className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
+              Select Target Recruiter:
+            </span>
+            {candidateCompanies.map((cName) => {
+              const isSelected = activeCompanyForRoadmap.toLowerCase() === cName.toLowerCase();
+              return (
+                <button
+                  key={cName}
+                  type="button"
+                  onClick={() => setActiveCompanyForRoadmap(cName)}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-2 ${
+                    isSelected
+                      ? 'bg-gradient-to-r from-[#0070AD] to-[#00C2FF] text-white shadow-md'
+                      : 'bg-white/80 dark:bg-[#0B1528] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:border-[#0070AD]/50'
+                  }`}
+                >
+                  <span>🏢 {cName}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Company Placement Blueprint Hero Card */}
+          {(() => {
+            const comp = MOCK_COMPANIES.find(
+              (c) => c.name.toLowerCase() === activeCompanyForRoadmap.toLowerCase() || c.id === activeCompanyForRoadmap.toLowerCase()
+            ) || MOCK_COMPANIES[0];
+
+            return (
+              <>
+                <motion.div
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-white/95 dark:bg-gradient-to-br dark:from-[#0B1528] dark:via-[#0F1E3A] dark:to-[#091122] border border-slate-200/90 dark:border-white/10 shadow-xl"
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+                    <div className="space-y-3 max-w-3xl">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="primary" size="sm">
+                          {comp.tier || 'Tier-1 Recruiter'}
+                        </Badge>
+                        <Badge variant="outline" size="sm">
+                          {comp.difficulty || 'Medium - Hard'} Difficulty
+                        </Badge>
+                        <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
+                          Avg Package: {comp.avgPackage || '₹12 - 24 LPA'}
+                        </span>
+                      </div>
+
+                      <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                        {comp.name} Comprehensive Placement Roadmap
+                      </h1>
+
+                      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {comp.about}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
+                        <span className="font-bold text-slate-500 dark:text-slate-400">Target Role:</span>
+                        <strong className="text-slate-900 dark:text-white font-mono">{comp.role || targetRole}</strong>
+                        <span className="text-slate-400">•</span>
+                        <span className="font-bold text-slate-500 dark:text-slate-400">Hiring Season:</span>
+                        <span className="text-slate-700 dark:text-slate-300 font-mono">{comp.hiringSeason || 'Active Season'}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-2.5 shrink-0">
+                      <Link
+                        to="/app/assessment"
+                        className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0070AD] to-[#00C2FF] hover:shadow-lg hover:shadow-cyan-500/20 text-white text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-95"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Take {comp.name} Round 1 Test</span>
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRoadmapMode('RECOVERY');
+                          setSearchParams({ mode: 'recovery' });
+                        }}
+                        className="px-4 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <Flame className="w-3.5 h-3.5 text-rose-500" />
+                        <span>Switch to 7-Day Retest Recovery</span>
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+
+                {/* 4-Round Recruitment Curriculum */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <Layers className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
+                      <span>{comp.name} 4-Round Placement Hiring Sequence &amp; Syllabus</span>
+                    </h2>
+                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400">Sequential clearance required</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {/* Round 1 */}
+                    <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                            Round 01
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-400 font-bold">Cutoff: 75%</span>
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Online Technical Assessment (OA)</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                          Quantitative Aptitude, Logical Sequencing, and Automata foundation drills.
+                        </p>
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {['Probability', 'Time & Work', 'Logic Sequences', 'Core CS'].map((t) => (
+                            <span key={t} className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300">
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <Link
+                        to="/app/assessment"
+                        className="w-full py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#0070AD] hover:text-white text-xs font-bold text-slate-800 dark:text-slate-200 text-center transition-all flex items-center justify-center gap-1.5"
+                      >
+                        <span>Start OA Mock</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    </div>
+
+                    {/* Round 2 */}
+                    <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
+                            Round 02
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-400 font-bold">2 Problems</span>
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Data Structures &amp; Coding Sandbox</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                          Monaco code execution with unit test suites, time complexity, and edge cases.
+                        </p>
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {(comp.commonTopics?.slice(0, 3) || ['Arrays', 'Graphs', 'Dynamic Programming']).map((t) => (
+                            <span key={t} className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300">
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <Link
+                        to="/app/coding"
+                        className="w-full py-2 rounded-xl bg-purple-500/10 hover:bg-purple-600 hover:text-white text-xs font-bold text-purple-600 dark:text-purple-300 text-center transition-all flex items-center justify-center gap-1.5"
+                      >
+                        <span>Open Coding Sandbox</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    </div>
+
+                    {/* Round 3 */}
+                    <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20">
+                            Round 03
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-400 font-bold">Deep Dive</span>
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Technical Architecture &amp; CS Core</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                          OS threads, ACID transactions, database indexing, caching &amp; high-level system trade-offs.
+                        </p>
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {['Indexing', 'Concurrency', 'Normalization', 'REST API'].map((t) => (
+                            <span key={t} className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300">
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <Link
+                        to="/app/practice"
+                        className="w-full py-2 rounded-xl bg-teal-500/10 hover:bg-teal-600 hover:text-white text-xs font-bold text-teal-600 dark:text-teal-300 text-center transition-all flex items-center justify-center gap-1.5"
+                      >
+                        <span>Core CS Practice</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    </div>
+
+                    {/* Round 4 */}
+                    <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                            Round 04
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-400 font-bold">STAR Loop</span>
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">AI Technical &amp; HR Mock Interview</h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                          Real-time webcam face mesh telemetry, voice responses, WPM pacing &amp; recruiter rubric.
+                        </p>
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {['STAR Stories', 'WPM Pacing', 'Leadership', 'Culture Fit'].map((t) => (
+                            <span key={t} className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300">
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <Link
+                        to="/app/interview"
+                        className="w-full py-2 rounded-xl bg-amber-500/10 hover:bg-amber-600 hover:text-white text-xs font-bold text-amber-600 dark:text-amber-300 text-center transition-all flex items-center justify-center gap-1.5"
+                      >
+                        <span>Launch Mock Interview</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4-Week Comprehensive Strategy */}
+                <div className="p-6 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <Target className="w-4 h-4 text-emerald-500" />
+                      <span>{comp.name} 4-Week Milestone Preparation Schedule</span>
+                    </h3>
+                    <Badge variant="outline" size="xs">Recommended Pace</Badge>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
+                      <span className="text-[10px] font-mono text-[#0070AD] dark:text-[#00C2FF] font-bold uppercase">Week 01</span>
+                      <h4 className="font-bold text-slate-900 dark:text-white">Foundations &amp; Speed Math</h4>
+                      <p className="text-[11px] text-slate-500">Quantitative problem-solving, number systems, and basic complexity analysis.</p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
+                      <span className="text-[10px] font-mono text-purple-600 dark:text-purple-400 font-bold uppercase">Week 02</span>
+                      <h4 className="font-bold text-slate-900 dark:text-white">DSA &amp; LeetCode Patterns</h4>
+                      <p className="text-[11px] text-slate-500">Sliding window, binary search, tree traversals, and dynamic programming drills.</p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
+                      <span className="text-[10px] font-mono text-teal-600 dark:text-teal-400 font-bold uppercase">Week 03</span>
+                      <h4 className="font-bold text-slate-900 dark:text-white">Core CS &amp; System Concepts</h4>
+                      <p className="text-[11px] text-slate-500">OS processes, SQL query optimization, OOP design patterns and API design.</p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
+                      <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400 font-bold uppercase">Week 04</span>
+                      <h4 className="font-bold text-slate-900 dark:text-white">Full Mock Loop &amp; Retest</h4>
+                      <p className="text-[11px] text-slate-500">Timed full-length mock OA tests and behavioral speech analysis.</p>
+                    </div>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* ── MODE 2: 7-DAY PRECISION RETEST RECOVERY ROADMAP ── */}
+      {roadmapMode === 'RECOVERY' && (
+        <>
+          {/* ================= HERO HEADER ================= */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+            className="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-white/95 dark:bg-gradient-to-br dark:from-[#0B1528] dark:via-[#0F1E3A] dark:to-[#091122] border border-slate-200/90 dark:border-white/10 shadow-xl"
+          >
         <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-[#0070AD]/15 to-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
@@ -1020,6 +1355,8 @@ export const RoadmapPage: React.FC = () => {
             </div>
           )}
         </motion.div>
+      )}
+        </>
       )}
 
       {/* ================= MODAL: MULTI-COMPANY SELECTION ================= */}

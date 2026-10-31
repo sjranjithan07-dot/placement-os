@@ -57,18 +57,30 @@ class CompanyCreateIn(BaseModel):
     id: str = Field(min_length=2, max_length=50)
     name: str = Field(min_length=2, max_length=100)
     tier: str = Field(pattern='^(TIER_1|TIER_2|TIER_3)$')
+    company_type: str = Field(default='Product', pattern='^(Product|Service|GCC / Finance|Startup|Other)$')
+    blueprint_confidence: str = Field(default='Medium', pattern='^(High|Medium|Low)$')
+    research_status: str = Field(default='Partially researched', pattern='^(Verified|Partially researched|Needs verification)$')
+    research_date: str | None = None
     description: str = Field(default='', max_length=2000)
     official_career_url: str = Field(max_length=500)
     source_url: str = Field(default='', max_length=500)
     data_notice: str = Field(default='', max_length=1000)
+    compensation: str | None = None
+    unresolved_conflicts: str | None = None
 
 class CompanyUpdateIn(BaseModel):
     name: str | None = None
     tier: str | None = None
+    company_type: str | None = None
+    blueprint_confidence: str | None = None
+    research_status: str | None = None
+    research_date: str | None = None
     description: str | None = None
     official_career_url: str | None = None
     source_url: str | None = None
     data_notice: str | None = None
+    compensation: str | None = None
+    unresolved_conflicts: str | None = None
     is_active: bool | None = None
 
 class JobRoleCreateIn(BaseModel):
@@ -148,7 +160,14 @@ def require_admin(user: dict = Depends(current_user)) -> dict:
         return user
     with connection() as db:
         role_row = db.execute(
-            'SELECT role, department FROM admin_roles WHERE user_id = ? OR LOWER(user_email) = ?',
+            '''SELECT role, department FROM admin_roles
+               WHERE user_id = ? OR LOWER(user_email) = ?
+               ORDER BY CASE UPPER(role)
+                   WHEN 'SUPER_ADMIN' THEN 1
+                   WHEN 'PLACEMENT_OFFICER' THEN 2
+                   WHEN 'DEPT_COORDINATOR' THEN 3
+                   ELSE 4
+               END, created_at DESC, id ASC''',
             (user['id'], user['email'].lower())
         ).fetchone()
         if role_row:
@@ -362,8 +381,9 @@ def user_detail(user_id: str, _: dict = Depends(require_admin)):
     }
 
 @router.post('/users/{user_id}/message')
-def send_user_message(user_id: str, payload: CandidateDirectMessage, _: dict = Depends(require_admin)):
+def send_user_message(user_id: str, payload: CandidateDirectMessage, admin: dict = Depends(require_admin)):
     now = datetime.now(UTC).isoformat()
+    admin_email = admin.get('email') or (settings.admin_emails[0] if settings.admin_emails else settings.email_from)
     with connection() as db:
         user_row = db.execute('SELECT id, email, name FROM users WHERE id=? OR email=?', (user_id, user_id)).fetchone()
         if not user_row:
@@ -373,7 +393,7 @@ def send_user_message(user_id: str, payload: CandidateDirectMessage, _: dict = D
         full_body = (
             f"{payload.body.strip()}\n\n"
             f"—\n"
-            f"From Platform Administrator: s.j.ranjithan.07@gmail.com\n"
+            f"From Platform Administrator: {admin_email}\n"
             f"PlacementOS Team"
         )
         db.execute(
@@ -386,7 +406,7 @@ def send_user_message(user_id: str, payload: CandidateDirectMessage, _: dict = D
         deliver_due()
     except Exception:
         pass
-    return {'data': {'message': f'Message delivered from s.j.ranjithan.07@gmail.com to candidate {user_row["email"]}.', 'id': msg_id}, 'status': 200}
+    return {'data': {'message': f'Message delivered from {admin_email} to candidate {user_row["email"]}.', 'id': msg_id}, 'status': 200}
 
 @router.get('/suggestions')
 def list_suggestions(status: str = Query(default='', max_length=50), _: dict = Depends(require_admin)):
@@ -418,8 +438,9 @@ def list_suggestions(status: str = Query(default='', max_length=50), _: dict = D
     return {'data': results, 'status': 200}
 
 @router.patch('/suggestions/{suggestion_id}')
-def update_suggestion(suggestion_id: str, payload: SuggestionStatusUpdate, _: dict = Depends(require_admin)):
+def update_suggestion(suggestion_id: str, payload: SuggestionStatusUpdate, admin: dict = Depends(require_admin)):
     now = datetime.now(UTC).isoformat()
+    admin_email = admin.get('email') or (settings.admin_emails[0] if settings.admin_emails else settings.email_from)
     with connection() as db:
         sug = db.execute('SELECT s.*, u.name AS user_name FROM suggestions s JOIN users u ON u.id=s.user_id WHERE s.id=?', (suggestion_id,)).fetchone()
         if not sug:
@@ -439,7 +460,7 @@ def update_suggestion(suggestion_id: str, payload: SuggestionStatusUpdate, _: di
                 f"{payload.admin_reply}\n\n"
                 f"Status: {payload.status}\n\n"
                 f"—\n"
-                f"From Platform Administrator: s.j.ranjithan.07@gmail.com\n"
+                f"From Platform Administrator: {admin_email}\n"
                 f"PlacementOS Team",
                 now,
             )
@@ -950,10 +971,22 @@ def add_company(payload: CompanyCreateIn, admin: dict = Depends(require_admin)):
         if db.execute('SELECT 1 FROM companies WHERE id = ?', (cid,)).fetchone():
             raise HTTPException(400, f"Company '{cid}' already exists.")
 
+        comp_type = payload.company_type or 'Product'
+        conf = payload.blueprint_confidence or 'Medium'
+        res_st = payload.research_status or 'Partially researched'
+        res_dt = payload.research_date or now
+
         db.execute(
-            '''INSERT INTO companies (id, name, official_career_url, tier, description, is_active, last_verified_at, source_url, data_notice, created_at)
-               VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)''',
-            (cid, payload.name, payload.official_career_url, payload.tier, payload.description, now, payload.source_url, payload.data_notice, now)
+            '''INSERT INTO companies (
+                   id, name, official_career_url, tier, company_type, blueprint_confidence,
+                   research_status, research_date, description, is_active, last_verified_at,
+                   source_url, data_notice, compensation, unresolved_conflicts, created_at
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)''',
+            (
+                cid, payload.name, payload.official_career_url, payload.tier, comp_type,
+                conf, res_st, res_dt, payload.description, now, payload.source_url,
+                payload.data_notice, payload.compensation, payload.unresolved_conflicts, now
+            )
         )
 
         # Seed default 3 rounds
@@ -973,7 +1006,7 @@ def add_company(payload: CompanyCreateIn, admin: dict = Depends(require_admin)):
             (f"{cid}_round_3", cid, json.dumps(['Architecture', 'Behavioral Leadership', 'Problem Solving']), payload.source_url, now, now)
         )
 
-    log_audit(admin, 'CREATE_COMPANY', 'company', cid, {'name': payload.name, 'tier': payload.tier})
+    log_audit(admin, 'CREATE_COMPANY', 'company', cid, {'name': payload.name, 'tier': payload.tier, 'company_type': comp_type})
     return {'data': {'id': cid, 'name': payload.name}, 'status': 201}
 
 @router.put('/companies/{company_id}')
@@ -987,17 +1020,25 @@ def update_company(company_id: str, payload: CompanyUpdateIn, admin: dict = Depe
 
         name = payload.name if payload.name is not None else c['name']
         tier = payload.tier if payload.tier is not None else c['tier']
+        comp_type = payload.company_type if payload.company_type is not None else (c['company_type'] if 'company_type' in c.keys() else 'Product')
+        conf = payload.blueprint_confidence if payload.blueprint_confidence is not None else (c['blueprint_confidence'] if 'blueprint_confidence' in c.keys() else 'Medium')
+        res_st = payload.research_status if payload.research_status is not None else (c['research_status'] if 'research_status' in c.keys() else 'Partially researched')
+        res_dt = payload.research_date if payload.research_date is not None else (c['research_date'] if 'research_date' in c.keys() else now)
         desc = payload.description if payload.description is not None else c['description']
         url = payload.official_career_url if payload.official_career_url is not None else c['official_career_url']
         src = payload.source_url if payload.source_url is not None else c['source_url']
         notice = payload.data_notice if payload.data_notice is not None else c['data_notice']
+        comp_val = payload.compensation if payload.compensation is not None else (c['compensation'] if 'compensation' in c.keys() else None)
+        unresolved = payload.unresolved_conflicts if payload.unresolved_conflicts is not None else (c['unresolved_conflicts'] if 'unresolved_conflicts' in c.keys() else None)
         active = int(payload.is_active) if payload.is_active is not None else c['is_active']
 
         db.execute(
             '''UPDATE companies 
-               SET name=?, tier=?, description=?, official_career_url=?, source_url=?, data_notice=?, is_active=?, last_verified_at=?
+               SET name=?, tier=?, company_type=?, blueprint_confidence=?, research_status=?, research_date=?,
+                   description=?, official_career_url=?, source_url=?, data_notice=?, compensation=?,
+                   unresolved_conflicts=?, is_active=?, last_verified_at=?
                WHERE id=?''',
-            (name, tier, desc, url, src, notice, active, now, company_id)
+            (name, tier, comp_type, conf, res_st, res_dt, desc, url, src, notice, comp_val, unresolved, active, now, company_id)
         )
 
     log_audit(admin, 'UPDATE_COMPANY', 'company', company_id, {'name': name})

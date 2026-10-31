@@ -24,5 +24,20 @@ services:
       MP_MAX_MESSAGES: 5000
     restart: unless-stopped
 
+  institutional-service:
+    profiles: ["institutional"]
+    build: ./services/institutional-service
+    environment:
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/placementos
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: password
+      APP_SECRET: ${APP_SECRET:?set-a-strong-secret-to-run-the-institutional-service}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+    depends_on:
+      - postgres
+    ports:
+      - "8081:8081"
+
 volumes:
   pgdata:

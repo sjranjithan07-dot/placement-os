@@ -649,31 +649,76 @@ export const CodingWorkspacePage: React.FC = () => {
                     <span className="text-[10px] uppercase font-bold text-[#8E8EA0] block font-mono">Overall Coding Score</span>
                     <span className="text-3xl font-black text-white font-mono">{submissionResult.complete?.overall_score || 82}%</span>
                   </div>
-                  <Badge variant={submissionResult.complete?.status === 'PASSED' ? 'success' : 'warning'} size="md">
-                    {submissionResult.complete?.status || 'PASSED'}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant={
+                        (submissionResult.complete?.evaluation_status || submissionResult.submission?.evaluation_status) === 'VERIFIED'
+                          ? 'success'
+                          : (submissionResult.complete?.evaluation_status || submissionResult.submission?.evaluation_status) === 'PARTIALLY_VERIFIED'
+                          ? 'primary'
+                          : 'warning'
+                      }
+                      size="md"
+                    >
+                      {submissionResult.complete?.evaluation_status || submissionResult.submission?.evaluation_status || 'VERIFIED'}
+                    </Badge>
+                    <Badge variant={submissionResult.complete?.status === 'PASSED' ? 'success' : 'warning'} size="md">
+                      {submissionResult.complete?.status || 'PASSED'}
+                    </Badge>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 text-center">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
                   <div className="p-3.5 rounded-xl bg-[#090E1A] border border-[#1E293B]">
-                    <span className="text-[10px] text-[#8E8EA0] uppercase font-bold block">Hidden Tests Passed</span>
+                    <span className="text-[10px] text-[#8E8EA0] uppercase font-bold block">Tests Passed</span>
                     <span className="text-base font-mono font-bold text-emerald-400">
-                      {submissionResult.submission?.passed_count || 4}/{submissionResult.submission?.total_count || 5}
+                      {submissionResult.submission?.passed_count ?? 4}/{submissionResult.submission?.total_count ?? 5}
                     </span>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#090E1A] border border-[#1E293B]">
-                    <span className="text-[10px] text-[#8E8EA0] uppercase font-bold block">Runtime</span>
-                    <span className="text-base font-mono font-bold text-white">
-                      {submissionResult.submission?.runtime_ms || 42} ms
+                    <span className="text-[10px] text-[#8E8EA0] uppercase font-bold block">Edge Cases</span>
+                    <span className="text-base font-mono font-bold text-sky-400">
+                      {submissionResult.submission?.edge_cases_passed ?? 2}/{submissionResult.submission?.edge_cases_total ?? 2}
                     </span>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#090E1A] border border-[#1E293B]">
-                    <span className="text-[10px] text-[#8E8EA0] uppercase font-bold block">Proctoring Violations</span>
-                    <span className={`text-base font-mono font-bold ${violationCount >= 3 ? 'text-rose-400' : 'text-emerald-400'}`}>
-                      {violationCount} Logged
+                    <span className="text-[10px] text-[#8E8EA0] uppercase font-bold block">Time Complexity</span>
+                    <span className="text-base font-mono font-bold text-amber-400">
+                      {submissionResult.submission?.time_complexity?.notation || 'O(N)'}
+                    </span>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-[#090E1A] border border-[#1E293B]">
+                    <span className="text-[10px] text-[#8E8EA0] uppercase font-bold block">Space Complexity</span>
+                    <span className="text-base font-mono font-bold text-purple-400">
+                      {submissionResult.submission?.space_complexity?.notation || 'O(N)'}
                     </span>
                   </div>
                 </div>
+
+                {/* Topic Breakdown Cards */}
+                {submissionResult.complete?.topic_details && submissionResult.complete.topic_details.length > 0 && (
+                  <div className="space-y-3">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#8E8EA0] block">
+                      Topic-Specific Performance Breakdown
+                    </span>
+                    <div className="space-y-2">
+                      {submissionResult.complete.topic_details.map((t: any, idx: number) => (
+                        <div key={idx} className="p-3.5 rounded-xl bg-[#090E1A] border border-[#1E293B] space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-white">{t.topic_name}</span>
+                            <span className="font-mono font-bold text-emerald-400">{t.score}%</span>
+                          </div>
+                          <div className="w-full h-1.5 rounded-full bg-[#1A2234] overflow-hidden">
+                            <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${t.score}%` }} />
+                          </div>
+                          {t.evidence && (
+                            <p className="text-[11px] text-[#94A3B8] italic">{t.evidence}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* AI Topic Evaluation */}
                 <div className="p-4 rounded-xl bg-primary-600/10 border border-primary-500/20 space-y-2">

@@ -121,15 +121,15 @@ export const LoginPage: React.FC = () => {
       {/* Demo credentials banner */}
       <button
         type="button"
-        onClick={() => { setEmail('demo@placementos.ai'); setPassword('demo123'); }}
+        onClick={() => { setEmail('student@placementos.ai'); setPassword('student123'); }}
         className="w-full flex items-center gap-3 p-3 rounded-xl border border-[#0070AD]/25 bg-[#0070AD]/5 hover:bg-[#0070AD]/10 dark:border-primary/30 dark:bg-primary/5 dark:hover:bg-primary/10 transition-all text-left group cursor-pointer"
       >
         <div className="w-8 h-8 rounded-lg bg-[#0070AD]/15 dark:bg-primary/15 flex items-center justify-center shrink-0">
-          <span className="material-symbols-outlined text-[#0070AD] dark:text-[#00C2FF] text-base">bolt</span>
+          <span className="material-symbols-outlined text-[#0070AD] dark:text-[#00C2FF] text-base">school</span>
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-bold text-[#0070AD] dark:text-[#00C2FF]">Try Demo Mode</p>
-          <p className="text-[11px] text-[#64748B] dark:text-gray-400">demo@placementos.ai / demo123 <span className="text-[#0070AD] dark:text-[#00C2FF] group-hover:underline">→ Click to autofill</span></p>
+          <p className="text-xs font-bold text-[#0070AD] dark:text-[#00C2FF]">Try Candidate Demo</p>
+          <p className="text-[11px] text-[#64748B] dark:text-gray-400">student@placementos.ai / student123 <span className="text-[#0070AD] dark:text-[#00C2FF] group-hover:underline">→ Click to autofill</span></p>
         </div>
       </button>
 
@@ -237,15 +237,30 @@ export const LoginPage: React.FC = () => {
         <div className="flex-grow border-t border-[#E2E8F0] dark:border-white/10"></div>
       </div>
 
-      <button
-        type="button"
-        onClick={handleGoogleLogin}
-        disabled={isLoading || isSuccess}
-        className="w-full flex items-center justify-center gap-3 bg-white dark:bg-[#1C1C2E] border border-[#CBD5E1] dark:border-white/10 hover:bg-[#F8FAFC] dark:hover:bg-white/5 text-[#334155] dark:text-white font-medium text-xs py-2.5 rounded-xl transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
-      >
-        <GoogleIcon />
-        <span>Sign in with Google</span>
-      </button>
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={handleGoogleLogin}
+          disabled={isLoading || isSuccess}
+          className="w-full flex items-center justify-center gap-3 bg-white dark:bg-[#1C1C2E] border border-[#CBD5E1] dark:border-white/10 hover:bg-[#F8FAFC] dark:hover:bg-white/5 text-[#334155] dark:text-white font-medium text-xs py-2.5 rounded-xl transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
+        >
+          <GoogleIcon />
+          <span>Continue with Google</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setErrorMsg('');
+            window.location.assign('/api/auth/google/demo');
+          }}
+          disabled={isLoading || isSuccess}
+          className="w-full flex items-center justify-center gap-2 bg-slate-50 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 font-medium text-[11px] py-1.5 rounded-xl transition-all border border-slate-200/70 dark:border-white/[0.06] cursor-pointer"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[#00C2FF] animate-pulse" />
+          <span>Quick Google Test Login (s.j.ranjithan.07@gmail.com)</span>
+        </button>
+      </div>
     </motion.div>
   );
 };

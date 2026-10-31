@@ -1,0 +1,55 @@
+server:
+  port: ${SERVER_PORT:8081}
+  shutdown: graceful
+
+spring:
+  application:
+    name: placementos-institutional-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:5432/placementos}
+    username: ${SPRING_DATASOURCE_USERNAME:placementos}
+    password: ${SPRING_DATASOURCE_PASSWORD:placementos}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 3000
+  flyway:
+    schemas: institutional
+    default-schema: institutional
+    create-schemas: true
+  mail:
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+placement:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  auth:
+    secret: ${APP_SECRET:development-only-change-before-deploying}
+    admin-emails: ${ADMIN_EMAILS:admin@placementos.ai,demo@placementos.ai}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8081/api/auth/google/callback}
+  mail:
+    from: ${EMAIL_FROM:${SMTP_FROM:noreply@placementos.ai}}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never

@@ -29,7 +29,7 @@ class Settings:
     groq_api_key: str | None = os.getenv('GROQ_API_KEY')
     groq_model: str = os.getenv('GROQ_MODEL', 'llama-3.1-8b-instant')
     gemini_api_key: str | None = os.getenv('GEMINI_API_KEY')
-    gemini_model: str = os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite')
+    gemini_model: str = os.getenv('GEMINI_MODEL', 'gemini-flash-lite-latest')
     ollama_url: str = os.getenv('OLLAMA_URL', 'http://127.0.0.1:11434/api/chat')
     ollama_model: str = os.getenv('OLLAMA_MODEL', 'placementos-assistant')
     ai_daily_request_limit: int = int(os.getenv('AI_DAILY_REQUEST_LIMIT', '10'))
@@ -41,7 +41,7 @@ class Settings:
     smtp_port: int = int(os.getenv('SMTP_PORT', '587'))
     smtp_username: str | None = os.getenv('SMTP_USERNAME')
     smtp_password: str | None = os.getenv('SMTP_PASSWORD')
-    smtp_from: str = os.getenv('SMTP_FROM', 's.j.ranjithan.07@gmail.com')
+    smtp_from: str = os.getenv('SMTP_FROM', 'noreply@placementos.dev')
     resend_api_key: str | None = os.getenv('RESEND_API_KEY')
     brevo_api_key: str | None = os.getenv('BREVO_API_KEY')
     sendgrid_api_key: str | None = os.getenv('SENDGRID_API_KEY')
@@ -49,9 +49,14 @@ class Settings:
     password_reset_ttl_minutes: int = int(os.getenv('PASSWORD_RESET_TTL_MINUTES', '30'))
     admin_emails: tuple[str, ...] = tuple(
         dict.fromkeys(
-            [item.strip().lower() for item in os.getenv('ADMIN_EMAILS', 's.j.ranjithan.07@gmail.com').split(',') if item.strip()]
-            + ['s.j.ranjithan.07@gmail.com']
+            [item.strip().lower() for item in os.getenv('ADMIN_EMAILS', '').split(',') if item.strip()]
         ).keys()
     )
+    trusted_proxies: tuple[str, ...] = tuple(
+        dict.fromkeys(
+            [item.strip().lower() for item in os.getenv('TRUSTED_PROXIES', '127.0.0.1,::1,localhost').split(',') if item.strip()]
+        ).keys()
+    )
+    trust_all_proxies: bool = os.getenv('TRUST_ALL_PROXIES', 'false').lower() in ('true', '1')
 
 settings = Settings()

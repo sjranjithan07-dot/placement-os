@@ -29,6 +29,7 @@ services:
   api:
     build: ./backend
     environment:
+      ENV: production
       APP_SECRET: ${APP_SECRET:?set-a-long-random-secret}
       DATABASE_URL: postgresql://placementos:${POSTGRES_PASSWORD}@postgres:5432/placementos
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
@@ -39,32 +40,85 @@ services:
       GROQ_MODEL: ${GROQ_MODEL:-llama-3.1-8b-instant}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
-      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:?set-an-authorized-admin-email}
+      SANDBOX_RUNNER_URL: http://sandbox-runner:8090
+      SANDBOX_RUNNER_TOKEN: ${SANDBOX_RUNNER_TOKEN:?set-a-long-random-sandbox-runner-token}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    ports:
-      - "8000:8000"
+      sandbox-runner:
+        condition: service_healthy
+    expose:
+      - "8000"
+    networks:
+      - default
+      - sandbox-network
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
       interval: 15s
       timeout: 5s
       retries: 3
 
+  sandbox-runner:
+    build: ./services/sandbox-runner
+    environment:
+      SANDBOX_RUNNER_TOKEN: ${SANDBOX_RUNNER_TOKEN:?set-a-long-random-sandbox-runner-token}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    expose:
+      - "8090"
+    networks:
+      - sandbox-network
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 2
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10m
+
+  institutional-service:
+    build: ./services/institutional-service
+    environment:
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/placementos
+      SPRING_DATASOURCE_USERNAME: placementos
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?set-a-strong-password}
+      APP_SECRET: ${APP_SECRET:?set-a-long-random-secret}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:?set-an-authorized-admin-email}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8081/actuator/health/readiness >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
   web:
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+        VITE_API_URL: ${VITE_API_URL:-}
+        VITE_INSTITUTIONAL_API_URL: ${VITE_INSTITUTIONAL_API_URL:-}
     ports:
       - "3000:80"
     depends_on:
       - api
+      - institutional-service
     restart: unless-stopped
 
 volumes:
   placementos_postgres:
   placementos_redis:
+
+networks:
+  sandbox-network:
+    internal: true

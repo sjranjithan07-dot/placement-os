@@ -36,9 +36,46 @@ def confidence(evidence_count: int, source_type: str, year: int, role_relevance:
 
 
 @router.get('')
-def list_companies():
+def list_companies(
+    tier: Optional[str] = Query(None, description="Filter by company tier (TIER_1, TIER_2, TIER_3)"),
+    company_type: Optional[str] = Query(None, description="Filter by company type (Product, Service, GCC / Finance, Startup, Other)"),
+    confidence: Optional[str] = Query(None, description="Filter by blueprint confidence (High, Medium, Low)"),
+    research_status: Optional[str] = Query(None, description="Filter by research status (Verified, Partially researched, Needs verification)"),
+    search: Optional[str] = Query(None, description="Case-insensitive search in company name, description, or roles")
+):
     companies = get_all_companies_with_tiers()
-    return {'data': companies, 'status': 200}
+
+    # Apply filters
+    if tier:
+        clean_tier = tier.strip().upper()
+        if not clean_tier.startswith('TIER_') and clean_tier in ['1', '2', '3']:
+            clean_tier = f"TIER_{clean_tier}"
+        companies = [c for c in companies if c.get('tier', '').upper() == clean_tier]
+
+    if company_type:
+        clean_type = company_type.strip().lower()
+        companies = [c for c in companies if c.get('company_type', '').lower() == clean_type]
+
+    if confidence:
+        clean_conf = confidence.strip().lower()
+        companies = [c for c in companies if c.get('blueprint_confidence', '').lower() == clean_conf]
+
+    if research_status:
+        clean_st = research_status.strip().lower()
+        companies = [c for c in companies if c.get('research_status', '').lower() == clean_st]
+
+    if search:
+        q = search.strip().lower()
+        filtered = []
+        for c in companies:
+            c_name = c.get('name', '').lower()
+            c_desc = c.get('description', '').lower()
+            role_names = " ".join([r.get('role_name', '') or r.get('name', '') for r in c.get('roles', [])]).lower()
+            if q in c_name or q in c_desc or q in role_names:
+                filtered.append(c)
+        companies = filtered
+
+    return {'data': companies, 'total': len(companies), 'status': 200}
 
 
 @router.get('/tiers')
@@ -49,55 +86,60 @@ def get_company_tiers():
     tier_2 = [c for c in companies if c['tier'] == 'TIER_2']
     tier_3 = [c for c in companies if c['tier'] == 'TIER_3']
 
+    type_counts = {}
+    for c in companies:
+        ct = c.get('company_type', 'Product')
+        type_counts[ct] = type_counts.get(ct, 0) + 1
+
     return {
         'status': 200,
         'data': {
             'tiers': {
                 'TIER_1': {
                     'tier_key': 'TIER_1',
-                    'title': 'Tier 1 — Highly Competitive Companies',
-                    'goal': 'Advanced technical preparation + problem-solving skills.',
+                    'title': 'Tier 1 — Elite Global Product & Technology Companies',
+                    'goal': 'Advanced algorithmic problem-solving, clean architecture, time/space proofs, and role-specific system design.',
                     'badge': '🥇 Tier 1',
-                    'focus': 'Advanced DSA, algorithms, problem-solving, role-specific system design',
+                    'focus': 'Advanced DSA, Dynamic Programming, Graphs, Concurrency, Machine Coding, Core Systems',
                     'platform_modules': [
-                        'Advanced DSA practice',
-                        'Coding assessments',
-                        'Technical mock interviews',
-                        'Project deep-dive questions',
-                        'Role-specific system design',
-                        'Advanced problem-solving roadmap'
+                        'Advanced Algorithmic Practice',
+                        'System Design & Microservices',
+                        'Technical Mock Interviews',
+                        'Project Architecture Deep-Dive',
+                        'Concurrency & Memory Models',
+                        'Executive Culture & Leadership'
                     ],
                     'companies': tier_1
                 },
                 'TIER_2': {
                     'tier_key': 'TIER_2',
-                    'title': 'Tier 2 — Strong IT and Product/Service Companies',
-                    'goal': 'Strong programming fundamentals + technical interview preparation.',
+                    'title': 'Tier 2 — Product Companies & Technology Businesses',
+                    'goal': 'Solid programming fundamentals, clean code, machine coding, and transactional system knowledge.',
                     'badge': '🥈 Tier 2',
-                    'focus': 'Easy-to-medium DSA, Java/C/Python programming, Aptitude & logical reasoning, OOP, DBMS, OS, Networks',
+                    'focus': 'Intermediate-to-advanced DSA, Java/Go/Python, Low Level Design, DBMS Indexing & Transactions, Core CS',
                     'platform_modules': [
-                        'Easy-to-medium DSA',
-                        'Java/C/Python programming',
-                        'Aptitude and logical reasoning',
-                        'OOP, DBMS, OS, and computer networks',
-                        'HR and technical mock interviews',
-                        'Company- and role-specific practice'
+                        'Data Structures & Algorithms',
+                        'Machine Coding & Clean Code',
+                        'Relational Databases & SQL Optimization',
+                        'REST API Architecture',
+                        'Techno-Managerial Mock Interviews',
+                        'Company-Specific Technical Practice'
                     ],
                     'companies': tier_2
                 },
                 'TIER_3': {
                     'tier_key': 'TIER_3',
-                    'title': 'Tier 3 — Entry-Level and Foundation-Focused Opportunities',
-                    'goal': 'Build fundamentals and prepare for entry-level hiring assessments.',
+                    'title': 'Tier 3 — IT Services & Mainstream Fresher Hiring',
+                    'goal': 'Build strong foundational aptitude, reasoning, core programming, and communication proficiency.',
                     'badge': '🥉 Tier 3',
-                    'focus': 'Programming fundamentals, basic-to-medium coding, Aptitude and reasoning, verbal ability, core CS',
+                    'focus': 'Quantitative aptitude, logical reasoning, verbal ability, programming basics (C/Java/Python), pseudocode',
                     'platform_modules': [
-                        'Programming fundamentals',
-                        'Basic-to-medium coding questions',
-                        'Aptitude and reasoning',
-                        'Verbal ability',
-                        'Core CS fundamentals',
-                        'Beginner-friendly mock interviews'
+                        'Quantitative Aptitude & Logic',
+                        'Verbal & Business Communication',
+                        'Foundation Programming & Pseudocode',
+                        'Core CS Basics (OOP, DBMS, OS)',
+                        'Company National Qualifier Tests (NQT, InfyTQ, Exceller)',
+                        'Entry-Level Technical & HR Mocks'
                     ],
                     'companies': tier_3
                 }
@@ -107,7 +149,8 @@ def get_company_tiers():
                 'tier_1_count': len(tier_1),
                 'tier_2_count': len(tier_2),
                 'tier_3_count': len(tier_3),
-                'verified_date': '2026-10-15'
+                'company_type_breakdown': type_counts,
+                'verified_date': '2026-10-20'
             }
         }
     }

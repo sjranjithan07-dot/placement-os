@@ -4,32 +4,27 @@
 
 The Groq key previously shared in chat must not be used for deployment. Revoke it in the Groq console, create a new key, and add the replacement only to your deployment provider's secret settings. Never put it in frontend code, Git, screenshots, or a `.env.production` file committed to the repository.
 
-## 2. Choose the public URLs
+## 2. Choose the public URL
 
-Use two HTTPS addresses:
-
-- `https://your-domain.com` for the Vite frontend
-- `https://api.your-domain.com` for FastAPI
-
-Set `VITE_API_URL` to the API URL at frontend build time. Set `ALLOWED_ORIGINS` and `FRONTEND_URL` to the frontend URL in the API environment.
+The production Compose stack serves the frontend and proxies `/api` through Nginx to FastAPI. Publish the web service behind your HTTPS reverse proxy and leave `VITE_API_URL` empty for this same-origin setup. Set `ALLOWED_ORIGINS` and `FRONTEND_URL` to the public frontend URL.
 
 ## 3. Create production secrets
 
-Copy `.env.production.example` into your hosting provider's secret manager and replace every placeholder. Generate long, unique values for `APP_SECRET`, the PostgreSQL password, and the Redis password.
+Copy `.env.production.example` into your hosting provider's secret manager and replace every placeholder. Generate long, unique values for `APP_SECRET`, `SANDBOX_RUNNER_TOKEN`, the PostgreSQL password, and the Redis password.
 
 ## 4. Start the backend stack
 
-The repository includes `docker-compose.production.yml` for PostgreSQL, Redis, and the API. In a secure server environment, set the required variables in the shell or secret manager, then run:
+The repository includes `docker-compose.production.yml` for PostgreSQL, Redis, FastAPI, Spring Boot, the web proxy, and the isolated sandbox runner. In a secure server environment, set the required variables in the shell or secret manager, then run:
 
 ```bash
 docker compose -f docker-compose.production.yml up -d --build
 ```
 
-Do not expose PostgreSQL or Redis ports to the public internet. Only expose the API through an HTTPS reverse proxy or your hosting provider.
+Do not expose PostgreSQL, Redis, FastAPI, Spring Boot, or the sandbox runner ports to the public internet. Expose the web service through an HTTPS reverse proxy. The Docker daemon socket is mounted only in the sandbox runner; run that service on a dedicated, disposable VM because access to a Docker daemon carries host-level privileges.
 
 ## 5. Deploy the frontend
 
-Build the frontend with `VITE_API_URL=https://api.your-domain.com`, then serve the generated `dist/` folder from your frontend host. Verify that the browser can call `https://api.your-domain.com/api/health`.
+For the Compose deployment, Nginx serves the built frontend and proxies API requests on the same origin. Verify that the browser can call `https://your-domain.com/api/health`.
 
 ## 6. Configure email delivery
 

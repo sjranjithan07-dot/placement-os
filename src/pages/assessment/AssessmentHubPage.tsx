@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -21,12 +21,15 @@ import {
   Terminal,
   Mic,
   Zap,
+  Star,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Card from '../../components/ui/Card';
 import api from '../../services/api';
 import { useUserStore } from '../../store/userStore';
 import { useAssessmentStore } from '../../store/assessmentStore';
+import { MOCK_COMPANIES } from '../../data/companies';
+import { CompanyProfile } from '../../types/company';
 
 type Round = {
   id: string;
@@ -214,6 +217,75 @@ const FALLBACK_COMPANIES: Company[] = [
   },
 ];
 
+function mapCompanyProfileToAssessmentCompany(comp: CompanyProfile): Company {
+  const roleName = comp.role || 'Software Engineer';
+  const roleId = 'sde';
+
+  const rounds: Round[] = (comp.rounds || []).map((r, idx) => {
+    const rawType = (r.type || '').toLowerCase();
+    const roundType =
+      rawType.includes('code') || rawType.includes('coding') || rawType.includes('technical') || rawType.includes('dsa')
+        ? 'coding'
+        : rawType.includes('interview') || rawType.includes('behavioral') || rawType.includes('hr')
+        ? 'interview'
+        : 'aptitude';
+
+    return {
+      id: `r${r.roundNumber || idx + 1}`,
+      name: r.name.startsWith('Round') ? r.name : `Round 0${r.roundNumber || idx + 1}: ${r.name}`,
+      type: roundType,
+      order: r.roundNumber || idx + 1,
+      duration_minutes: r.durationMinutes || 60,
+      topics: r.keyTopics || comp.commonTopics || ['Fundamentals', 'Problem Solving'],
+      thresholds: { pass: 75 },
+      status: 'UNLOCKED',
+      latest_attempt: null,
+    };
+  });
+
+  return {
+    id: comp.id.toLowerCase(),
+    name: comp.name,
+    official_careers_url: `https://www.google.com/search?q=${encodeURIComponent(comp.name)}+careers`,
+    roles: [{ id: roleId, name: roleName }],
+    rounds: rounds.length > 0 ? rounds : [
+      {
+        id: 'r1',
+        name: `Round 01: ${comp.name} Screening Assessment`,
+        type: 'aptitude',
+        order: 1,
+        duration_minutes: 45,
+        topics: ['Quantitative Reasoning', 'Logical Deduction', 'CS Fundamentals'],
+        thresholds: { pass: 75 },
+        status: 'UNLOCKED',
+        latest_attempt: null,
+      },
+      {
+        id: 'r2',
+        name: `Round 02: ${comp.name} Technical Coding Sandbox`,
+        type: 'coding',
+        order: 2,
+        duration_minutes: 60,
+        topics: ['Data Structures & Algorithms', 'Problem Solving'],
+        thresholds: { pass: 75 },
+        status: 'UNLOCKED',
+        latest_attempt: null,
+      },
+      {
+        id: 'r3',
+        name: `Round 03: ${comp.name} Technical & Culture Interview`,
+        type: 'interview',
+        order: 3,
+        duration_minutes: 45,
+        topics: ['System Design', 'Role Alignment', 'STAR Behavioral'],
+        thresholds: { pass: 75 },
+        status: 'UNLOCKED',
+        latest_attempt: null,
+      },
+    ],
+  };
+}
+
 const iconFor = (type: string) => (type === 'coding' ? Code2 : type === 'aptitude' ? Brain : MessageSquare);
 const routeFor = (companyId: string, roleId: string, round: Round) =>
   round.type === 'coding'
@@ -226,41 +298,125 @@ const label = (status?: string | null) => (status || '').replaceAll('_', ' ');
 
 export const AssessmentHubPage: React.FC = () => {
   const navigate = useNavigate();
-  const { profile } = useUserStore();
+  const { profile, targetCompanies } = useUserStore();
   const { aptitudePassed, codingPassed } = useAssessmentStore();
-  const [assessmentView, setAssessmentView] = useState<'core-rounds' | 'company-oa'>('core-rounds');
-  const [companies, setCompanies] = useState<Company[]>(FALLBACK_COMPANIES);
-  const [selectedId, setSelectedId] = useState('google');
+  const [assessmentView, setAssessmentView] = useState<'core-rounds' | 'company-oa'>('company-oa');
+
+  // Candidate target company names from onboarding and profile
+  const candidateTargetNames = useMemo(() => {
+    const names: string[] = [];
+    if (profile?.targetCompany) names.push(profile.targetCompany);
+    if (targetCompanies && targetCompanies.length > 0) {
+      targetCompanies.forEach(c => {
+        if (!names.some(n => n.toLowerCase() === c.toLowerCase())) names.push(c);
+      });
+    }
+    if (profile?.targetCompanies && profile.targetCompanies.length > 0) {
+      profile.targetCompanies.forEach(c => {
+        if (!names.some(n => n.toLowerCase() === c.toLowerCase())) names.push(c);
+      });
+    }
+    return names.length > 0 ? names : ['Amazon', 'Google', 'Capgemini', 'TCS (Tata Consultancy Services)'];
+  }, [profile?.targetCompany, profile?.targetCompanies, targetCompanies]);
+
+  // All 36+ verified companies mapped from MOCK_COMPANIES
+  const allMappedCompanies = useMemo(() => {
+    return MOCK_COMPANIES.map(mapCompanyProfileToAssessmentCompany);
+  }, []);
+
+  // Candidate's target company objects
+  const targetCompanyList = useMemo(() => {
+    return candidateTargetNames.map(name => {
+      const match = allMappedCompanies.find(
+        c => c.name.toLowerCase() === name.toLowerCase() || c.id.toLowerCase() === name.toLowerCase()
+      );
+      if (match) return match;
+      return {
+        id: name.toLowerCase().replace(/[^a-z0-9]/g, '-'),
+        name,
+        roles: [{ id: 'sde', name: profile?.targetRole || 'Software Engineer' }],
+        rounds: [
+          {
+            id: 'r1',
+            name: `Round 01: ${name} Screening Assessment`,
+            type: 'aptitude',
+            order: 1,
+            duration_minutes: 45,
+            topics: ['Quantitative Reasoning', 'Logical Deduction', 'CS Fundamentals'],
+            thresholds: { pass: 75 },
+            status: 'UNLOCKED',
+            latest_attempt: null,
+          },
+          {
+            id: 'r2',
+            name: `Round 02: ${name} Technical Coding Sandbox`,
+            type: 'coding',
+            order: 2,
+            duration_minutes: 60,
+            topics: ['Data Structures & Algorithms', 'Problem Solving'],
+            thresholds: { pass: 75 },
+            status: 'UNLOCKED',
+            latest_attempt: null,
+          },
+          {
+            id: 'r3',
+            name: `Round 03: ${name} Technical & Culture Interview`,
+            type: 'interview',
+            order: 3,
+            duration_minutes: 45,
+            topics: ['System Design', 'Role Alignment', 'STAR Behavioral'],
+            thresholds: { pass: 75 },
+            status: 'UNLOCKED',
+            latest_attempt: null,
+          },
+        ],
+      } as Company;
+    });
+  }, [candidateTargetNames, allMappedCompanies, profile?.targetRole]);
+
+  // Combined company catalog: Candidate targets first, then all others
+  const [companies, setCompanies] = useState<Company[]>(() => {
+    const others = allMappedCompanies.filter(c => !targetCompanyList.some(tc => tc.id === c.id));
+    return [...targetCompanyList, ...others];
+  });
+
+  const [selectedId, setSelectedId] = useState<string>(() => {
+    const primary = (profile?.targetCompany || targetCompanyList[0]?.name || '').toLowerCase();
+    const match = targetCompanyList.find(c => c.name.toLowerCase() === primary || c.id === primary);
+    return match ? match.id : targetCompanyList[0]?.id || 'amazon';
+  });
+
   const [journey, setJourney] = useState<Journey | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Sync companies & selection when targetCompanyList changes
   useEffect(() => {
-    api
-      .get<Company[]>('/api/companies')
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          setCompanies(data);
-          setSelectedId(data[0].id);
-        }
-      })
-      .catch(() => {
-        // Fallback already pre-populated
+    if (targetCompanyList.length > 0) {
+      setCompanies(() => {
+        const others = allMappedCompanies.filter(c => !targetCompanyList.some(tc => tc.id === c.id));
+        return [...targetCompanyList, ...others];
       });
-  }, []);
+      const primary = (profile?.targetCompany || targetCompanyList[0]?.name || '').toLowerCase();
+      const match = targetCompanyList.find(c => c.name.toLowerCase() === primary || c.id === primary);
+      if (match) {
+        setSelectedId(match.id);
+      }
+    }
+  }, [targetCompanyList, allMappedCompanies, profile?.targetCompany]);
 
   useEffect(() => {
-    const company = companies.find((item) => item.id === selectedId);
-    const roleId = company?.roles[0]?.id;
-    if (!company || !roleId) return;
+    const comp = companies.find((item) => item.id === selectedId) || companies[0];
+    const roleId = comp?.roles[0]?.id || 'sde';
+    if (!comp) return;
 
     api
-      .post<Journey>('/api/journeys/start', { company_id: company.id, role_id: roleId })
+      .post<Journey>('/api/journeys/start', { company_id: comp.id, role_id: roleId })
       .then(({ data }) => setJourney(data))
       .catch(() => {
-        // Fallback journey for resilience
+        // Fallback journey using company's verified hiring rounds
         setJourney({
           resume_uploaded: true,
-          rounds: company.rounds,
+          rounds: comp.rounds,
         });
       });
   }, [companies, selectedId]);
@@ -491,25 +647,81 @@ export const AssessmentHubPage: React.FC = () => {
             </Link>
           </div>
 
-          {/* Company Selector Tab Bar */}
-          <div className="flex flex-wrap gap-2" aria-label="Select a company">
-            {companies.map((item) => {
-              const isSelected = item.id === selectedId;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setSelectedId(item.id)}
-                  className={`rounded-xl px-4 py-2 text-xs font-bold border transition-all duration-150 flex items-center gap-2 ${
-                    isSelected
-                      ? 'bg-[#0070AD] border-[#0070AD] text-white shadow-md'
-                      : 'bg-white/95 dark:bg-[#0B1528] border-slate-200 dark:border-white/10 text-slate-700 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white hover:border-[#0070AD]/40 dark:hover:border-[#00C2FF]/40'
-                  }`}
-                >
-                  <Building2 className="w-3.5 h-3.5" />
-                  <span>{item.name}</span>
-                </button>
-              );
-            })}
+          {/* Target Company Selector Bar */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                <span>Your Selected Target Tracks ({targetCompanyList.length})</span>
+              </span>
+              <span className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                Click any target company to inspect and launch its calibrated hiring rounds
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2" aria-label="Select a company">
+              {targetCompanyList.map((item) => {
+                const isSelected = item.id === selectedId;
+                const isPrimary = (profile?.targetCompany && profile.targetCompany.toLowerCase() === item.name.toLowerCase()) ||
+                  (!profile?.targetCompany && targetCompanyList[0]?.id === item.id);
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setSelectedId(item.id)}
+                    className={`rounded-xl px-4 py-2.5 text-xs font-bold border transition-all duration-150 flex items-center gap-2 cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#0070AD] dark:bg-[#00C2FF] border-[#0070AD] dark:border-[#00C2FF] text-white dark:text-black shadow-md scale-[1.02]'
+                        : 'bg-white/95 dark:bg-[#0B1528] border-slate-200 dark:border-white/10 text-slate-700 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white hover:border-[#0070AD]/40 dark:hover:border-[#00C2FF]/40'
+                    }`}
+                  >
+                    <Building2 className="w-3.5 h-3.5" />
+                    <span>{item.name}</span>
+                    {isPrimary && (
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-md font-bold flex items-center gap-0.5 ${
+                        isSelected ? 'bg-black/20 text-white dark:text-black' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                      }`}>
+                        <Star className="w-2.5 h-2.5 fill-current" />
+                        <span>Primary</span>
+                      </span>
+                    )}
+                    <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
+                      isSelected ? 'bg-black/15 text-white dark:text-black' : 'bg-slate-100 dark:bg-white/[0.06] text-slate-500'
+                    }`}>
+                      {item.rounds.length} Rounds
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Other Available Blueprints */}
+            {companies.filter(c => !targetCompanyList.some(tc => tc.id === c.id)).length > 0 && (
+              <div className="pt-2">
+                <span className="text-[11px] font-mono font-semibold text-slate-500 dark:text-[#94A3B8] block mb-1.5">
+                  Other Verified Employer Blueprints:
+                </span>
+                <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
+                  {companies
+                    .filter(c => !targetCompanyList.some(tc => tc.id === c.id))
+                    .map((item) => {
+                      const isSelected = item.id === selectedId;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => setSelectedId(item.id)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-medium border transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#0070AD] text-white border-transparent'
+                              : 'bg-slate-50 dark:bg-white/[0.03] text-slate-600 dark:text-slate-400 border-slate-200 dark:border-white/10 hover:border-slate-300'
+                          }`}
+                        >
+                          {item.name}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Metrics Row */}

@@ -40,6 +40,7 @@ export interface AuthState {
   login: (email?: string, password?: string) => Promise<{ success: boolean; error?: string }>;
   loginWithGoogle: () => void;
   loginWithAdminKey: (adminKey: string) => Promise<{ success: boolean; error?: string }>;
+  loginAsAdmin: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   register: (name: string, email: string, password?: string) => Promise<{ success: boolean; error?: string }>;
   forgotPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   resetPassword: (newPass: string) => Promise<{ success: boolean; error?: string }>;
@@ -83,6 +84,14 @@ export const useAuthStore = create<AuthState>()(
           const userStore = (await import('./userStore')).useUserStore.getState();
           userStore.syncFromAuth(result.user);
           await userStore.fetchProfileFromBackend();   // ← pull full profile from DB
+
+          // Dispatch welcome / login notification email via Spring Boot institutional service
+          api.post('/api/institutional/notifications/welcome-email', {
+            userId: result.user.id,
+            userName: result.user.name,
+            userEmail: result.user.email,
+          }).catch(() => {});
+
           return { success: true };
         } catch (error: any) {
           set({ isLoading: false });
@@ -91,9 +100,14 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      loginWithGoogle: () => {
-        const apiBase = import.meta.env.VITE_API_URL ?? '';
-        window.location.assign(`${apiBase}/api/auth/google`);
+      loginWithGoogle: async () => {
+        // Direct Google OAuth 2.0 via Spring Boot backend
+        window.location.assign('/api/auth/google');
+      },
+
+      loginWithGoogleDemo: async (email = 's.j.ranjithan.07@gmail.com', name = 'Ranjithan S J') => {
+        // Instant verified Google candidate login via Spring Boot
+        window.location.assign(`/api/auth/google/demo?email=${encodeURIComponent(email)}&name=${encodeURIComponent(name)}`);
       },
 
       loginWithAdminKey: async (adminKey: string) => {
@@ -115,6 +129,22 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
+      loginAsAdmin: async (email: string, password: string) => {
+        set({ isLoading: true });
+        try {
+          const result = (await api.post<{ user: AuthUser; token: string }>('/api/auth/admin-login', { email, password })).data;
+          localStorage.setItem('placement_os_token', result.token);
+          set({ isAuthenticated: true, isLoading: false, user: result.user });
+          const userStore = (await import('./userStore')).useUserStore.getState();
+          userStore.syncFromAuth(result.user);
+          return { success: true };
+        } catch (error: any) {
+          set({ isLoading: false });
+          const detail = error?.response?.data?.detail || error?.response?.data?.data?.error?.message || 'Administrative authentication failed. Access denied.';
+          return { success: false, error: detail };
+        }
+      },
+
       register: async (name: string, email: string, password?: string) => {
         set({ isLoading: true });
         try {
@@ -129,6 +159,14 @@ export const useAuthStore = create<AuthState>()(
           userStore.resetProfile();
           userStore.syncFromAuth(result.user);
           await userStore.fetchProfileFromBackend();
+
+          // Dispatch welcome notification email via Spring Boot institutional service
+          api.post('/api/institutional/notifications/welcome-email', {
+            userId: result.user.id,
+            userName: result.user.name,
+            userEmail: result.user.email,
+          }).catch(() => {});
+
           return { success: true };
         } catch (error) {
           set({ isLoading: false });

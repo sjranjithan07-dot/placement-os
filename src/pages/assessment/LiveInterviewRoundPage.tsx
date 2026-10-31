@@ -16,7 +16,10 @@ import {
   ShieldCheck,
   RotateCcw,
   User,
-  MessageSquareQuote
+  MessageSquareQuote,
+  History,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
@@ -24,10 +27,41 @@ import Button from '../../components/ui/Button';
 import api from '../../services/api';
 import { useBrowserSpeech } from '../../hooks/useBrowserSpeech';
 
-type Turn = { response: string };
+export type ChatMessage = {
+  role: 'interviewer' | 'candidate';
+  content: string;
+  feedback?: string;
+};
+
+type Turn = {
+  response: string;
+  provider?: string;
+  resolved_company_id?: string;
+  resolved_role_id?: string;
+  resolved_round_id?: string;
+};
+export type TopicDetail = {
+  topic_name: string;
+  score: number | null;
+  status?: 'ASSESSED' | 'UNANSWERED' | 'NOT_ASSESSED' | string;
+  is_eligible?: boolean;
+  strengths: string[];
+  improvements: string[];
+  evidence: string;
+  questions_attempted: number;
+  questions_answered: number;
+};
+
 type Complete = {
   score: number;
-  attempt: { outcome: string };
+  topic_scores?: Record<string, number>;
+  topic_details?: TopicDetail[];
+  assessed_topics?: TopicDetail[];
+  unanswered_topics?: TopicDetail[];
+  unassessed_topics?: TopicDetail[];
+  evaluation_method?: string;
+  round_type?: string;
+  attempt: { outcome: string; breakdown?: any };
   rubric: {
     clarity: number;
     structure: number;
@@ -79,6 +113,9 @@ export default function LiveInterviewRoundPage() {
   const [answer, setAnswer] = useState('');
   const [answers, setAnswers] = useState<string[]>([]);
   const [feedback, setFeedback] = useState<string[]>([]);
+  const [transcript, setTranscript] = useState<ChatMessage[]>([]);
+  const [activeProvider, setActiveProvider] = useState<string>('');
+  const [isHistoryExpanded, setIsHistoryExpanded] = useState<boolean>(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<Complete | null>(null);
@@ -102,61 +139,77 @@ export default function LiveInterviewRoundPage() {
 
   const companyQuestionPool = MOCK_INTERVIEW_QUESTIONS[companyId.toLowerCase()] || MOCK_INTERVIEW_QUESTIONS.default;
 
-  const fetchNextQuestion = async (previousAnswer = '') => {
+  const fetchNextQuestion = async (
+    previousAnswer = '',
+    currentTranscript: ChatMessage[] = transcript
+  ) => {
     setLoading(true);
     setError('');
 
     try {
+      const historyPayload = currentTranscript.map((item) => ({
+        role: item.role,
+        content: item.content
+      }));
+
       const { data } = await api.post<Turn>('/api/ai-interview/next-turn', {
         company_id: companyId,
         role_id: roleId,
         round_id: roundId,
-        previous_answer: previousAnswer
+        previous_answer: previousAnswer,
+        conversation_history: historyPayload
       });
 
       if (data?.response) {
+        let coachNote = '';
+        let nextQ = data.response;
         const parts = data.response.split('NEXT_QUESTION:');
         if (parts[0]?.includes('FEEDBACK:')) {
-          const coachNote = parts[0].replace('FEEDBACK:', '').trim();
+          coachNote = parts[0].replace('FEEDBACK:', '').trim();
           if (coachNote) setFeedback((prev) => [...prev, coachNote]);
         }
-        setQuestion((parts[1] ?? data.response).trim());
+        nextQ = (parts[1] ?? data.response).trim();
+        setQuestion(nextQ);
+        if (data.provider) {
+          setActiveProvider(data.provider);
+        }
+
+        const interviewerTurn: ChatMessage = {
+          role: 'interviewer',
+          content: nextQ,
+          feedback: coachNote || undefined
+        };
+        setTranscript([...currentTranscript, interviewerTurn]);
+
+        if (previousAnswer) {
+          setQuestionIndex((prev) => prev + 1);
+        }
         setLoading(false);
         return;
       }
-    } catch {
-      // Offline fallback: intelligent scripted interview simulator
-    }
-
-    // Fallback turn handling
-    setTimeout(() => {
-      if (previousAnswer) {
-        const wordCount = previousAnswer.trim().split(/\s+/).length;
-        let note = '';
-        if (wordCount < 30) {
-          note = "💡 AI Coaching Tip: Good start, but try elaborating further using the STAR method (Situation, Task, Action, Result) with specific metric outcomes.";
-        } else {
-          note = "✅ Excellent depth and structure! You clearly articulated the technical approach and concrete impact.";
-        }
-        setFeedback((prev) => [...prev, note]);
-      }
-
-      const nextIdx = previousAnswer ? questionIndex + 1 : 0;
-      setQuestionIndex(nextIdx);
-
-      if (nextIdx < companyQuestionPool.length) {
-        setQuestion(companyQuestionPool[nextIdx]);
-      } else {
-        // Complete interview
-        void completeInterview([...answers, previousAnswer]);
-      }
+    } catch (err: any) {
+      const detail =
+        err?.response?.data?.detail ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'AI Interview engine is currently unreachable. Please verify your network or cloud AI provider status.';
+      setError(detail);
       setLoading(false);
-    }, 400);
+      return;
+    }
   };
 
   useEffect(() => {
-    fetchNextQuestion('');
-  }, []);
+    setQuestionIndex(0);
+    setQuestion('');
+    setAnswer('');
+    setAnswers([]);
+    setFeedback([]);
+    setTranscript([]);
+    setResult(null);
+    setError('');
+    void fetchNextQuestion('', []);
+  }, [companyId, roleId, roundId]);
 
   useEffect(() => {
     if (voiceEnabled && question) {
@@ -233,12 +286,22 @@ export default function LiveInterviewRoundPage() {
   };
 
   const handleNextTurn = async () => {
+    if (loading) return; // Prevent duplicate submissions while request is in-flight
+
     if (answer.trim().length < 15) {
       setError('Please provide a complete answer with technical details before continuing.');
       return;
     }
 
     const submitted = answer.trim();
+    // Add candidate turn exactly once
+    const candidateTurn: ChatMessage = {
+      role: 'candidate',
+      content: submitted
+    };
+    const updatedTranscript = [...transcript, candidateTurn];
+    setTranscript(updatedTranscript);
+
     const updatedAnswers = [...answers, submitted];
     setAnswers(updatedAnswers);
     setAnswer('');
@@ -247,18 +310,24 @@ export default function LiveInterviewRoundPage() {
     if (questionIndex + 1 >= companyQuestionPool.length) {
       await completeInterview(updatedAnswers);
     } else {
-      await fetchNextQuestion(submitted);
+      await fetchNextQuestion(submitted, updatedTranscript);
     }
   };
 
   const completeInterview = async (allAnswers: string[]) => {
     setLoading(true);
     try {
+      const questionsAsked = transcript
+        .filter((item) => item.role === 'interviewer')
+        .map((item) => item.content);
+      const finalQuestions = questionsAsked.length > 0 ? questionsAsked : (question ? [question] : []);
+
       const { data } = await api.post<Complete>('/api/ai-interview/complete', {
         company_id: companyId,
         role_id: roleId,
         round_id: roundId,
         answers: allAnswers,
+        questions: finalQuestions,
         time_seconds: 600
       });
       setResult(data);
@@ -299,50 +368,208 @@ export default function LiveInterviewRoundPage() {
           </div>
 
           <Badge variant={isPassed ? 'success' : 'warning'} size="md" className="mb-2">
-            {isPassed ? 'INTERVIEW CLEARED' : 'NEEDS ADDITIONAL POLISH'}
+            {isPassed ? 'ROUND CLEARED' : 'NEEDS ADDITIONAL PRACTICE'}
           </Badge>
 
           <h1 className="mt-2 text-3xl font-black text-white tracking-tight">
-            {companyId.toUpperCase()} Behavioral & AI Evaluation Complete
+            {companyId.toUpperCase()} {result.round_type === 'coding' || result.evaluation_method?.startsWith('coding_sandbox') ? 'Coding Assessment & Sandbox Evaluation' : 'Interview Evaluation'} Complete
           </h1>
           <p className="mt-1 text-sm text-[#8E8EA0]">
             Evaluated against {companyId.toUpperCase()} Campus Engineering Rubric
           </p>
 
-          <div className="my-6 inline-flex flex-col items-center justify-center p-6 rounded-2xl bg-[#141420] border border-[#242436] min-w-[200px]">
-            <span className="text-5xl font-black text-white tracking-tight">{result.score}%</span>
-            <span className="text-xs text-[#8E8EA0] uppercase font-mono mt-1">Rubric Overall Score</span>
+          <div className="my-6 flex flex-wrap items-center justify-center gap-4">
+            <div className="inline-flex flex-col items-center justify-center p-6 rounded-2xl bg-[#141420] border border-[#242436] min-w-[180px]">
+              <span className="text-5xl font-black text-white tracking-tight">{result.score}%</span>
+              <span className="text-xs text-[#8E8EA0] uppercase font-mono mt-1">Overall Rubric Score</span>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#141420] border border-[#242436] text-left text-xs space-y-2 min-w-[200px]">
+              <div className="flex items-center justify-between gap-3 text-[#A0A0B2]">
+                <span>Evaluation Method:</span>
+                <span className="font-mono text-emerald-400 font-semibold">
+                  {result.evaluation_method?.startsWith('coding_sandbox')
+                    ? (result.evaluation_method.includes('unverified') ? 'Unverified Sandbox (Fail-Closed)' : 'Verified Code Sandbox')
+                    : result.evaluation_method === 'ai' ? 'Live Cloud AI' : 'PlacementOS Rubric'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 text-[#A0A0B2]">
+                <span>{result.round_type === 'coding' ? 'Challenges Evaluated:' : 'Questions Attempted:'}</span>
+                <span className="font-mono text-primary-300 font-semibold">
+                  {answers.length} of {companyQuestionPool.length}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-3 text-[#A0A0B2]">
+                <span>Weighted Topics:</span>
+                <span className="font-mono text-white font-semibold">
+                  {result.topic_details?.length || Object.keys(result.topic_scores || {}).length || 4} evaluated
+                </span>
+              </div>
+            </div>
           </div>
+
+          {/* Topic-Specific Score Breakdown */}
+          {result.topic_details && result.topic_details.length > 0 && (
+            <div className="text-left rounded-2xl bg-[#12121C] border border-[#242436] p-5 mb-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#8E8EA0]">
+                  Topic-Specific Evaluation Breakdown
+                </h2>
+                <span className="text-[11px] text-[#707084] font-mono">Evidence-Based</span>
+              </div>
+
+              <div className="space-y-3">
+                {result.topic_details.map((item, idx) => {
+                  const isNotAssessed = item.status === 'NOT_ASSESSED' || item.score === null;
+                  const isUnanswered = item.status === 'UNANSWERED';
+
+                  const scoreColor = isNotAssessed
+                    ? 'text-slate-400 border-slate-500/30 bg-slate-500/10'
+                    : isUnanswered
+                    ? 'text-rose-400 border-rose-500/30 bg-rose-500/10'
+                    : item.score! >= 80
+                    ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
+                    : item.score! >= 70
+                    ? 'text-primary-300 border-primary-500/30 bg-primary-500/10'
+                    : item.score! >= 50
+                    ? 'text-amber-300 border-amber-500/30 bg-amber-500/10'
+                    : 'text-rose-400 border-rose-500/30 bg-rose-500/10';
+
+                  const barColor = isNotAssessed
+                    ? 'bg-slate-700'
+                    : isUnanswered
+                    ? 'bg-rose-600'
+                    : item.score! >= 80
+                    ? 'bg-emerald-500'
+                    : item.score! >= 70
+                    ? 'bg-primary-500'
+                    : item.score! >= 50
+                    ? 'bg-amber-500'
+                    : 'bg-rose-500';
+
+                  return (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-xl bg-[#161622] border border-[#252538] space-y-2.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-white text-sm">{item.topic_name}</span>
+                        <span className={`px-2.5 py-0.5 rounded-lg border font-mono font-bold text-xs ${scoreColor}`}>
+                          {isNotAssessed ? 'Not Assessed (No Penalty)' : isUnanswered ? '0% (Unanswered)' : `${item.score}%`}
+                        </span>
+                      </div>
+
+                      {/* Progress bar */}
+                      <div className="w-full h-1.5 rounded-full bg-[#202030] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                          style={{ width: isNotAssessed ? '0%' : `${item.score ?? 0}%` }}
+                        />
+                      </div>
+
+                      {/* Evidence quote */}
+                      {item.evidence && (
+                        <p className={`text-[11px] italic border-l-2 pl-2.5 my-1 ${isNotAssessed ? 'text-slate-500 border-slate-600' : 'text-[#9A9AB0] border-primary-500/40'}`}>
+                          "{item.evidence}"
+                        </p>
+                      )}
+
+                      {/* Strengths & Improvements */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
+                        {item.strengths?.length > 0 && (
+                          <div className="space-y-1">
+                            <span className="font-mono text-emerald-400 font-semibold block text-[10px] uppercase">
+                              Demonstrated Strengths
+                            </span>
+                            <ul className="space-y-0.5 text-[#C0C0D4]">
+                              {item.strengths.map((s, sIdx) => (
+                                <li key={sIdx} className="flex items-start gap-1">
+                                  <span className="text-emerald-400">•</span>
+                                  <span>{s}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {item.improvements?.length > 0 && (
+                          <div className="space-y-1">
+                            <span className="font-mono text-amber-400 font-semibold block text-[10px] uppercase">
+                              Improvement Focus
+                            </span>
+                            <ul className="space-y-0.5 text-[#A8A8BC]">
+                              {item.improvements.map((imp, iIdx) => (
+                                <li key={iIdx} className="flex items-start gap-1">
+                                  <span className="text-amber-400">•</span>
+                                  <span>{imp}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="text-left rounded-2xl bg-[#12121C] border border-[#242436] p-5 mb-6">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-[#8E8EA0] mb-3">
-              Diagnostic Rubric Breakdown
+              {result.round_type === 'coding' || result.evaluation_method?.startsWith('coding_sandbox')
+                ? 'Evaluation Rubric Weights'
+                : 'Diagnostic Rubric Breakdown'}
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
-                <span className="text-[#C4C4D4]">Technical Clarity:</span>
-                <span className="font-mono font-bold text-emerald-400">{result.rubric.clarity}%</span>
+            {result.round_type === 'coding' || result.evaluation_method?.startsWith('coding_sandbox') ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
+                  <span className="text-[#C4C4D4]">Functional Correctness:</span>
+                  <span className="font-mono font-bold text-emerald-400">60%</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
+                  <span className="text-[#C4C4D4]">Edge-Case Resilience:</span>
+                  <span className="font-mono font-bold text-primary-400">15%</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
+                  <span className="text-[#C4C4D4]">Time Complexity:</span>
+                  <span className="font-mono font-bold text-amber-400">10%</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
+                  <span className="text-[#C4C4D4]">Space Complexity:</span>
+                  <span className="font-mono font-bold text-purple-400">10%</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center sm:col-span-2">
+                  <span className="text-[#C4C4D4]">Code Quality & Modularity:</span>
+                  <span className="font-mono font-bold text-sky-400">5%</span>
+                </div>
               </div>
-              <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
-                <span className="text-[#C4C4D4]">STAR Structure:</span>
-                <span className="font-mono font-bold text-primary-400">{result.rubric.structure}%</span>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
+                  <span className="text-[#C4C4D4]">Technical Clarity:</span>
+                  <span className="font-mono font-bold text-emerald-400">{result.rubric.clarity}%</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
+                  <span className="text-[#C4C4D4]">STAR Structure:</span>
+                  <span className="font-mono font-bold text-primary-400">{result.rubric.structure}%</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
+                  <span className="text-[#C4C4D4]">Question Relevance:</span>
+                  <span className="font-mono font-bold text-emerald-400">{result.rubric.relevance}%</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
+                  <span className="text-[#C4C4D4]">Delivery & Confidence:</span>
+                  <span className="font-mono font-bold text-primary-400">{result.rubric.delivery}%</span>
+                </div>
               </div>
-              <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
-                <span className="text-[#C4C4D4]">Question Relevance:</span>
-                <span className="font-mono font-bold text-emerald-400">{result.rubric.relevance}%</span>
-              </div>
-              <div className="p-3 rounded-xl bg-[#171724] border border-[#252536] flex justify-between items-center">
-                <span className="text-[#C4C4D4]">Delivery & Confidence:</span>
-                <span className="font-mono font-bold text-primary-400">{result.rubric.delivery}%</span>
-              </div>
-            </div>
+            )}
           </div>
 
           {result.recovery_plan && (
             <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs mb-6 text-left flex items-start gap-3">
               <Sparkles className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <div>
-                <strong>Coaching Recommendation:</strong> Expand on quantifiable business metrics and avoid passive phrasing. Retake available after scheduled practice.
+                <strong>Coaching Recommendation:</strong> Focus preparation on lower scoring topics identified above. Retake available after scheduled practice.
               </div>
             </div>
           )}
@@ -402,9 +629,24 @@ export default function LiveInterviewRoundPage() {
       </header>
 
       {error && (
-        <div className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-200 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-          <span>{error}</span>
+        <div className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-200 flex items-center justify-between gap-3 shadow-sm">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <Button
+            size="xs"
+            variant="secondary"
+            onClick={() => {
+              if (loading) return;
+              const lastAnswer = answers[answers.length - 1] || '';
+              void fetchNextQuestion(lastAnswer, transcript);
+            }}
+            disabled={loading}
+            leftIcon={<RotateCcw className="w-3 h-3" />}
+          >
+            Retry Turn
+          </Button>
         </div>
       )}
 
@@ -414,10 +656,67 @@ export default function LiveInterviewRoundPage() {
           Question <strong>{Math.min(questionIndex + 1, companyQuestionPool.length)}</strong> of{' '}
           <strong>{companyQuestionPool.length}</strong>
         </span>
-        <span className="text-primary-400 font-mono">
-          {answers.length} Responses Submitted
-        </span>
+        <div className="flex items-center gap-3">
+          {activeProvider && (
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[#161624] border border-[#2B2B40] text-emerald-400 flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              {activeProvider === 'groq' ? 'Groq LLaMA' : activeProvider === 'gemini' ? 'Gemini AI' : activeProvider}
+            </span>
+          )}
+          <span className="text-primary-400 font-mono">
+            {answers.length} Responses Submitted
+          </span>
+        </div>
       </div>
+
+      {/* Real-Time Conversation History Transcript */}
+      {transcript.length > 1 && (
+        <div className="rounded-2xl border border-[#242436] bg-[#0C0C12] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setIsHistoryExpanded(!isHistoryExpanded)}
+            className="w-full px-5 py-3.5 flex items-center justify-between text-xs font-semibold text-[#A0A0B4] hover:text-white bg-[#101018] border-b border-[#1E1E2C] transition-colors"
+          >
+            <div className="flex items-center gap-2">
+              <History className="w-4 h-4 text-primary-400" />
+              <span>Conversation Transcript ({transcript.length} turns recorded)</span>
+            </div>
+            <div className="flex items-center gap-2 text-[#707084]">
+              <span>{isHistoryExpanded ? 'Collapse' : 'Expand'}</span>
+              {isHistoryExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </div>
+          </button>
+
+          {isHistoryExpanded && (
+            <div className="p-4 space-y-3 max-h-96 overflow-y-auto">
+              {transcript.slice(0, -1).map((msg, idx) => (
+                <div
+                  key={idx}
+                  className={`p-3.5 rounded-xl text-xs space-y-1.5 ${
+                    msg.role === 'candidate'
+                      ? 'bg-[#141422] border border-primary-500/20 text-[#D8D8E8] ml-4 sm:ml-8'
+                      : 'bg-[#0E0E18] border border-[#222234] text-[#B0B0C4] mr-4 sm:mr-8'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-mono text-[11px]">
+                    <span className={msg.role === 'candidate' ? 'text-primary-300 font-bold' : 'text-emerald-400 font-bold'}>
+                      {msg.role === 'candidate' ? 'Candidate (You)' : 'AI Interviewer'}
+                    </span>
+                    <span className="text-[#606076]">Turn #{idx + 1}</span>
+                  </div>
+                  <p className="leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                  {msg.feedback && (
+                    <div className="mt-2 pt-2 border-t border-[#1C1C2C] text-amber-300/90 text-[11px] flex items-start gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                      <span>Coaching note: {msg.feedback}</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* AI Interviewer Speech Bubble */}
       <Card className="p-6 md:p-7 bg-[#0F0F16] border border-[#242436] shadow-xl relative overflow-hidden">

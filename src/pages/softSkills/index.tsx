@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
 import {
   Smile,
   Sparkles,
   Award,
   Mic,
+  MicOff,
   Play,
   X,
   Volume2,
@@ -17,6 +18,10 @@ import {
   Send,
   Loader2,
   Check,
+  Gauge,
+  Zap,
+  Radio,
+  AlertCircle,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -35,6 +40,9 @@ const DRILL_QUESTIONS: Record<string, string> = {
   'Leadership Presence': 'Describe a situation where you took the initiative to guide a project team to deliver results on time.',
 };
 
+const COMMON_FILLERS = ['um', 'uh', 'like', 'basically', 'actually', 'you know', 'sort of', 'kind of', 'literally'];
+const POWER_VERBS_LIST = ['architected', 'engineered', 'optimized', 'spearheaded', 'refactored', 'streamlined', 'deployed', 'resolved', 'delivered'];
+
 export const SoftSkillsPage: React.FC = () => {
   const { profile, updateProfile } = useUserStore();
   const [activeDrillModal, setActiveDrillModal] = useState<any | null>(null);
@@ -42,15 +50,125 @@ export const SoftSkillsPage: React.FC = () => {
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [evaluationResult, setEvaluationResult] = useState<any | null>(null);
 
+  // Live Speech & Delivery Diagnostics State
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const recognitionRef = useRef<any>(null);
+  const timerRef = useRef<any>(null);
+
   const rawScore = profile.scores?.softSkillsScore ?? 0;
   const hasData = rawScore > 0;
   const softScore = hasData ? rawScore : 78;
+
+  // Real-time computed speech telemetry
+  const words = drillAnswer.trim().split(/\s+/).filter(Boolean);
+  const wordCount = words.length;
+  const currentWpm = recordingSeconds > 3
+    ? Math.round((wordCount / (recordingSeconds / 60)))
+    : (wordCount > 10 ? 135 : 0);
+
+  // Real-time filler detection
+  const detectedFillers: Record<string, number> = {};
+  COMMON_FILLERS.forEach((filler) => {
+    const reg = new RegExp(`\\b${filler}\\b`, 'gi');
+    const matches = drillAnswer.match(reg);
+    if (matches && matches.length > 0) {
+      detectedFillers[filler] = matches.length;
+    }
+  });
+  const totalFillers = Object.values(detectedFillers).reduce((a, b) => a + b, 0);
+
+  // Real-time STAR breakdown
+  const starStatus = {
+    s: /(situation|context|background|problem|scenario|when I was)/i.test(drillAnswer),
+    t: /(task|goal|objective|needed to|assigned|responsibility)/i.test(drillAnswer),
+    a: /(action|implemented|designed|built|architected|resolved|developed|created)/i.test(drillAnswer),
+    r: /(result|impact|outcome|increased|reduced|decreased|improved|%|latency)/i.test(drillAnswer),
+  };
+  const starCoverage = [starStatus.s, starStatus.t, starStatus.a, starStatus.r].filter(Boolean).length * 25;
+
+  // Real-time power verbs
+  const detectedPowerVerbs = POWER_VERBS_LIST.filter((pv) => new RegExp(`\\b${pv}\\b`, 'i').test(drillAnswer));
+
+  // Toggle Live Speech Recording
+  const toggleRecording = () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  };
+
+  const startRecording = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert('Speech recognition is not supported in this browser. You can type your response directly into the diagnostic prompt.');
+      return;
+    }
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+
+      recognition.onresult = (event: any) => {
+        let transcript = '';
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript + ' ';
+        }
+        setDrillAnswer(transcript.trim());
+      };
+
+      recognition.onerror = () => {
+        setIsRecording(false);
+        if (timerRef.current) clearInterval(timerRef.current);
+      };
+
+      recognition.onend = () => {
+        setIsRecording(false);
+        if (timerRef.current) clearInterval(timerRef.current);
+      };
+
+      recognition.start();
+      recognitionRef.current = recognition;
+      setIsRecording(true);
+      setRecordingSeconds(0);
+      timerRef.current = setInterval(() => {
+        setRecordingSeconds((prev) => prev + 1);
+      }, 1000);
+    } catch {
+      setIsRecording(false);
+    }
+  };
+
+  const stopRecording = () => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {}
+    }
+    setIsRecording(false);
+    if (timerRef.current) clearInterval(timerRef.current);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {}
+      }
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   const handleStartDrill = (skill: any) => {
     setActiveDrillModal(skill);
     setDrillAnswer('');
     setEvaluationResult(null);
     setIsEvaluating(false);
+    setIsRecording(false);
+    setRecordingSeconds(0);
   };
 
   const handleEvaluateDrill = async () => {
@@ -269,21 +387,122 @@ export const SoftSkillsPage: React.FC = () => {
               </p>
             </div>
 
-            {/* Input Area */}
+            {/* Live Speech Telemetry & Input Area */}
             {!evaluationResult ? (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
+                {/* Speech Telemetry Bar */}
+                <div className="p-3 rounded-xl bg-[#08080E] border border-[#20202E] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={toggleRecording}
+                        className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-sm ${
+                          isRecording
+                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/50 animate-pulse'
+                            : 'bg-pink-500/15 text-pink-300 border border-pink-500/30 hover:bg-pink-500/25'
+                        }`}
+                      >
+                        {isRecording ? (
+                          <>
+                            <Radio className="w-3.5 h-3.5 text-rose-400 animate-spin" />
+                            <span>Recording ({Math.floor(recordingSeconds / 60)}:{recordingSeconds % 60 < 10 ? '0' : ''}{recordingSeconds % 60}) — Click to Stop</span>
+                          </>
+                        ) : (
+                          <>
+                            <Mic className="w-3.5 h-3.5 text-pink-400" />
+                            <span>Start Speech Telemetry (Live Mic)</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Cadence Display */}
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#13131D] border border-white/5 text-[11px] font-mono">
+                        <Gauge className="w-3 h-3 text-cyan-400" />
+                        <span className="text-[#8E8EA0]">Cadence:</span>
+                        <span className={`font-bold ${currentWpm >= 120 && currentWpm <= 165 ? 'text-emerald-400' : 'text-amber-400'}`}>
+                          {currentWpm > 0 ? `${currentWpm} WPM` : '-- WPM'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#13131D] border border-white/5 text-[11px] font-mono">
+                        <AlertCircle className={`w-3 h-3 ${totalFillers > 0 ? 'text-amber-400' : 'text-emerald-400'}`} />
+                        <span className="text-[#8E8EA0]">Fillers:</span>
+                        <span className={`font-bold ${totalFillers > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                          {totalFillers}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Real-Time STAR Coverage & Fillers breakdown */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-white/5 text-[11px]">
+                    {/* STAR Structural Tracker */}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[#8E8EA0] font-mono text-[10px] uppercase">STAR:</span>
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${starStatus.s ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-[#14141E] text-[#555]'}`}>
+                        S {starStatus.s && '✓'}
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${starStatus.t ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-[#14141E] text-[#555]'}`}>
+                        T {starStatus.t && '✓'}
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${starStatus.a ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-[#14141E] text-[#555]'}`}>
+                        A {starStatus.a && '✓'}
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${starStatus.r ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-[#14141E] text-[#555]'}`}>
+                        R {starStatus.r && '✓'}
+                      </span>
+                      <span className="font-mono text-[10px] text-cyan-400 font-bold ml-auto">{starCoverage}% structure</span>
+                    </div>
+
+                    {/* Detected Fillers or Power Verbs */}
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                      {totalFillers > 0 ? (
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <span className="text-[10px] text-amber-400 font-mono">Fillers:</span>
+                          {Object.entries(detectedFillers).map(([f, count]) => (
+                            <span key={f} className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[10px] font-mono">
+                              "{f}" ({count})
+                            </span>
+                          ))}
+                        </div>
+                      ) : detectedPowerVerbs.length > 0 ? (
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <span className="text-[10px] text-emerald-400 font-mono">Action Verbs:</span>
+                          {detectedPowerVerbs.slice(0, 3).map((pv) => (
+                            <span key={pv} className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 text-[10px] font-mono">
+                              {pv}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-[10px] text-[#8E8EA0] italic">Speak or type response below</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <label className="text-[#8E8EA0]">Your Spoken or Written Response:</label>
+                    <label className="text-[#8E8EA0] flex items-center gap-1.5">
+                      <span>Speech / Answer Transcription:</span>
+                      {isRecording && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 text-[10px] font-mono">
+                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
+                          Streaming Audio
+                        </span>
+                      )}
+                    </label>
                     <span className="font-mono text-[11px] text-[#8E8EA0]">
-                      {drillAnswer.split(/\s+/).filter(Boolean).length} words
+                      {wordCount} words
                     </span>
                   </div>
                   <textarea
                     rows={5}
                     value={drillAnswer}
                     onChange={(e) => setDrillAnswer(e.target.value)}
-                    placeholder="Structure your answer using the STAR method: Situation (context), Task (goal), Action (what you did), Result (quantified impact)..."
+                    placeholder="Structure your answer using the STAR method: Situation (context), Task (goal), Action (what you did), Result (quantified impact)... You can speak via microphone above or type."
                     className="w-full p-3 rounded-xl bg-[#0A0A0F] border border-[#1E1E28] text-xs text-white placeholder-[#5A5A6E] focus:outline-none focus:border-pink-500/60 leading-relaxed resize-none"
                   />
                 </div>

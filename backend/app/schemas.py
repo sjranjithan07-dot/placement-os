@@ -7,6 +7,7 @@ class LoginIn(BaseModel): email: str = Field(pattern=r'^\S+@\S+\.\S+$'); passwor
 class ForgotPasswordIn(BaseModel): email: str = Field(pattern=r'^\S+@\S+\.\S+$')
 class ResetPasswordIn(BaseModel): token: str = Field(min_length=32, max_length=256); password: str = Field(min_length=8, max_length=128)
 class AdminKeyLoginIn(BaseModel): admin_key: str = Field(min_length=1, max_length=128)
+class SupabaseSyncIn(BaseModel): access_token: str = Field(min_length=10)
 class AuthOut(BaseModel): user: dict; token: str
 class ProfileUpdate(BaseModel):
     name: str | None = Field(None, max_length=100)

@@ -12,17 +12,125 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import json
+import threading
+import urllib.error
+import urllib.request
 from typing import Any, Dict, List
+
+MAX_CAPTURE_BYTES = 65_536  # Cap process output at 64 KiB to prevent runner memory exhaustion
+
+
+def run_process_capped(args: List[str], input_str: str = '', timeout: float = 6.0, max_bytes: int = MAX_CAPTURE_BYTES, cwd: str | None = None) -> tuple[int, str, str]:
+    """Execute command with strict timeout and output size cap to prevent OOM."""
+    proc = subprocess.Popen(
+        args,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        cwd=cwd,
+    )
+    stdout_chunks = []
+    stderr_chunks = []
+    stdout_size = 0
+    stderr_size = 0
+
+    def read_stream(stream, chunks, is_stdout):
+        nonlocal stdout_size, stderr_size
+        try:
+            while True:
+                chunk = stream.read(4096)
+                if not chunk:
+                    break
+                current_size = stdout_size if is_stdout else stderr_size
+                if current_size < max_bytes:
+                    allowed = max_bytes - current_size
+                    chunks.append(chunk[:allowed])
+                    if is_stdout:
+                        stdout_size += len(chunk[:allowed])
+                    else:
+                        stderr_size += len(chunk[:allowed])
+        except Exception:
+            pass
+        finally:
+            try:
+                stream.close()
+            except Exception:
+                pass
+
+    t_out = threading.Thread(target=read_stream, args=(proc.stdout, stdout_chunks, True))
+    t_err = threading.Thread(target=read_stream, args=(proc.stderr, stderr_chunks, False))
+    t_out.daemon = True
+    t_err.daemon = True
+    t_out.start()
+    t_err.start()
+
+    if input_str:
+        try:
+            proc.stdin.write(input_str.encode('utf-8'))
+            proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass
+    try:
+        proc.stdin.close()
+    except Exception:
+        pass
+
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        proc.wait()
+        raise
+
+    t_out.join(timeout=1.0)
+    t_err.join(timeout=1.0)
+
+    stdout_text = b''.join(stdout_chunks).decode('utf-8', errors='replace')
+    stderr_text = b''.join(stderr_chunks).decode('utf-8', errors='replace')
+    if stdout_size >= max_bytes:
+        stdout_text += '\n[Output truncated: exceeded 64 KiB]'
+    if stderr_size >= max_bytes:
+        stderr_text += '\n[Error output truncated: exceeded 64 KiB]'
+
+    return proc.returncode, stdout_text, stderr_text
+
 
 # Container images for production Docker execution
 DOCKER_IMAGES = {
     'python': ('python:3.12-alpine', ['python', '-I', '-c']),
     'javascript': ('node:22-alpine', ['node', '-e']),
     'typescript': ('node:22-alpine', ['node', '-e']),
-    'java': ('openjdk:21-alpine', None),
+    'java': ('openjdk:21-alpine', ['sh', '-c', 'printf "%s" "$1" > /tmp/Main.java && javac /tmp/Main.java && java -XX:+UseSerialGC -Xmx128m -cp /tmp Main', '_']),
+    'cpp': ('gcc:14-alpine', ['sh', '-c', 'printf "%s" "$1" > /tmp/solution.cpp && g++ -O2 /tmp/solution.cpp -o /tmp/solution && /tmp/solution', '_']),
+    'c': ('gcc:14-alpine', ['sh', '-c', 'printf "%s" "$1" > /tmp/solution.c && gcc -O2 /tmp/solution.c -o /tmp/solution && /tmp/solution', '_']),
 }
 
 _DOCKER_AVAILABLE = None
+MAX_TEST_CASES = 10
+MAX_TEST_VALUE_BYTES = 16_384
+
+
+def _run_remote_runner(base_url: str, token: str, lang_key: str, code: str,
+                       tests: List[Dict[str, Any]]) -> Dict[str, Any]:
+    payload = json.dumps({'language': lang_key, 'code': code, 'tests': tests}, ensure_ascii=False).encode('utf-8')
+    request = urllib.request.Request(
+        f"{base_url.rstrip('/')}/execute",
+        data=payload,
+        headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {token}'},
+        method='POST',
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=95) as response:
+            result = json.loads(response.read(512_000))
+            if not isinstance(result, dict):
+                raise ValueError('Invalid runner response')
+            return result
+    except (urllib.error.URLError, TimeoutError, ValueError, json.JSONDecodeError) as error:
+        return {'status': 'SANDBOX_UNAVAILABLE', 'message': f'Secure code runner is unavailable: {error}', 'tests': []}
 
 
 def is_docker_available() -> bool:
@@ -60,6 +168,32 @@ def run(language: str, code: str, tests: List[Dict[str, Any]]) -> Dict[str, Any]
             'tests': []
         }
 
+    if not isinstance(tests, list) or not tests or len(tests) > MAX_TEST_CASES:
+        return {'status': 'INVALID_TEST_CASES', 'message': f'Provide between 1 and {MAX_TEST_CASES} test cases.', 'tests': []}
+    normalized_tests = []
+    total_test_bytes = 0
+    for test in tests:
+        if not isinstance(test, dict):
+            return {'status': 'INVALID_TEST_CASES', 'message': 'Each test case must be an object.', 'tests': []}
+        inp = test.get('input', '')
+        expected = test.get('expected', test.get('expected_output', ''))
+        if not isinstance(inp, str) or not isinstance(expected, str):
+            return {'status': 'INVALID_TEST_CASES', 'message': 'Test input and expected output must be text.', 'tests': []}
+        total_test_bytes += len(inp.encode('utf-8')) + len(expected.encode('utf-8'))
+        if len(inp.encode('utf-8')) > MAX_TEST_VALUE_BYTES or len(expected.encode('utf-8')) > MAX_TEST_VALUE_BYTES:
+            return {'status': 'INVALID_TEST_CASES', 'message': 'Each test input and expected output must be at most 16 KiB.', 'tests': []}
+        normalized_tests.append({'input': inp, 'expected': expected})
+    if total_test_bytes > 64_000:
+        return {'status': 'INVALID_TEST_CASES', 'message': 'Combined test data must be at most 64 KiB.', 'tests': []}
+    tests = normalized_tests
+
+    runner_url = os.getenv('SANDBOX_RUNNER_URL', '').strip()
+    runner_token = os.getenv('SANDBOX_RUNNER_TOKEN', '').strip()
+    if runner_url:
+        if len(runner_token) < 32:
+            return {'status': 'SANDBOX_UNAVAILABLE', 'message': 'Secure code runner authentication is not configured.', 'tests': []}
+        return _run_remote_runner(runner_url, runner_token, lang_key, code, tests)
+
     # Strict Docker Isolation: If Docker daemon is active, execute inside container
     if is_docker_available():
         if lang_key in DOCKER_IMAGES and DOCKER_IMAGES[lang_key][1]:
@@ -85,28 +219,29 @@ def run(language: str, code: str, tests: List[Dict[str, Any]]) -> Dict[str, Any]
 def _run_docker(lang_key: str, code: str, tests: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Execute within read-only, non-networked Docker container."""
     image, command = DOCKER_IMAGES[lang_key]
+    memory_limit = '256m' if lang_key == 'java' else '128m'
     outcomes = []
     for test in tests:
         inp = test.get('input', '')
         exp = str(test.get('expected') or test.get('expected_output', '')).strip()
         cmd = [
             'docker', 'run', '--rm', '--network', 'none',
-            '--memory', '128m', '--memory-swap', '128m',
+            '--memory', memory_limit, '--memory-swap', memory_limit,
             '--cpus', '0.5', '--pids-limit', '64',
             '--read-only', '--cap-drop=ALL', '--security-opt', 'no-new-privileges',
-            '--user', '65534:65534', '--tmpfs', '/tmp:rw,noexec,nosuid,size=16m',
+            '--user', '65534:65534', '--tmpfs', '/tmp:rw,nosuid,size=32m,mode=1777',
             image, *command, code
         ]
         try:
-            proc = subprocess.run(cmd, input=inp, text=True, capture_output=True, timeout=6)
-            actual = proc.stdout.strip()
-            passed = (proc.returncode == 0) and (actual == exp)
+            res = subprocess.run(cmd, input=inp, capture_output=True, text=True, timeout=6)
+            actual = (res.stdout or '')[:MAX_CAPTURE_BYTES].strip()
+            passed = (res.returncode == 0) and (actual == exp)
             outcomes.append({
                 'input': inp,
                 'passed': passed,
                 'expected': exp,
                 'actual': actual[:500],
-                'message': proc.stderr.strip()[:500]
+                'message': (res.stderr or '')[:MAX_CAPTURE_BYTES].strip()[:500]
             })
         except subprocess.TimeoutExpired:
             outcomes.append({'input': inp, 'passed': False, 'expected': exp, 'actual': '', 'message': 'Time limit exceeded (6s)'})
@@ -136,21 +271,19 @@ def _execute_python(code: str, tests: List[Dict[str, Any]]) -> Dict[str, Any]:
         exp = str(test.get('expected') or test.get('expected_output', '')).strip()
         try:
             # -I: isolated mode (no site packages, no user directory, no env vars)
-            proc = subprocess.run(
+            retcode, stdout_str, stderr_str = run_process_capped(
                 [py_exec, '-I', '-c', code],
-                input=inp,
-                text=True,
-                capture_output=True,
+                input_str=inp,
                 timeout=4
             )
-            actual = proc.stdout.strip()
-            passed = (proc.returncode == 0) and (actual == exp)
+            actual = stdout_str.strip()
+            passed = (retcode == 0) and (actual == exp)
             outcomes.append({
                 'input': inp,
                 'passed': passed,
                 'expected': exp,
                 'actual': actual[:500],
-                'message': proc.stderr.strip()[:500]
+                'message': stderr_str.strip()[:500]
             })
         except subprocess.TimeoutExpired:
             outcomes.append({'input': inp, 'passed': False, 'expected': exp, 'actual': '', 'message': 'Time limit exceeded (4s)'})
@@ -168,21 +301,19 @@ def _execute_node(code: str, tests: List[Dict[str, Any]]) -> Dict[str, Any]:
         inp = test.get('input', '')
         exp = str(test.get('expected') or test.get('expected_output', '')).strip()
         try:
-            proc = subprocess.run(
+            retcode, stdout_str, stderr_str = run_process_capped(
                 [node_bin, '-e', code],
-                input=inp,
-                text=True,
-                capture_output=True,
+                input_str=inp,
                 timeout=4
             )
-            actual = proc.stdout.strip()
-            passed = (proc.returncode == 0) and (actual == exp)
+            actual = stdout_str.strip()
+            passed = (retcode == 0) and (actual == exp)
             outcomes.append({
                 'input': inp,
                 'passed': passed,
                 'expected': exp,
                 'actual': actual[:500],
-                'message': proc.stderr.strip()[:500]
+                'message': stderr_str.strip()[:500]
             })
         except subprocess.TimeoutExpired:
             outcomes.append({'input': inp, 'passed': False, 'expected': exp, 'actual': '', 'message': 'Time limit exceeded (4s)'})
@@ -218,21 +349,20 @@ def _execute_java(code: str, tests: List[Dict[str, Any]]) -> Dict[str, Any]:
             inp = test.get('input', '')
             exp = str(test.get('expected') or test.get('expected_output', '')).strip()
             try:
-                proc = subprocess.run(
+                retcode, stdout_str, stderr_str = run_process_capped(
                     [java, '-cp', temp_dir, 'Main'],
-                    input=inp,
-                    text=True,
-                    capture_output=True,
-                    timeout=4
+                    input_str=inp,
+                    timeout=4,
+                    cwd=temp_dir
                 )
-                actual = proc.stdout.strip()
-                passed = (proc.returncode == 0) and (actual == exp)
+                actual = stdout_str.strip()
+                passed = (retcode == 0) and (actual == exp)
                 outcomes.append({
                     'input': inp,
                     'passed': passed,
                     'expected': exp,
                     'actual': actual[:500],
-                    'message': proc.stderr.strip()[:500]
+                    'message': stderr_str.strip()[:500]
                 })
             except subprocess.TimeoutExpired:
                 outcomes.append({'input': inp, 'passed': False, 'expected': exp, 'actual': '', 'message': 'Time limit exceeded (4s)'})
@@ -269,15 +399,15 @@ def _execute_cpp(code: str, tests: List[Dict[str, Any]]) -> Dict[str, Any]:
             inp = test.get('input', '')
             exp = str(test.get('expected') or test.get('expected_output', '')).strip()
             try:
-                proc = subprocess.run([bin_file], input=inp, text=True, capture_output=True, timeout=4)
-                actual = proc.stdout.strip()
-                passed = (proc.returncode == 0) and (actual == exp)
+                retcode, stdout_str, stderr_str = run_process_capped([bin_file], input_str=inp, timeout=4)
+                actual = stdout_str.strip()
+                passed = (retcode == 0) and (actual == exp)
                 outcomes.append({
                     'input': inp,
                     'passed': passed,
                     'expected': exp,
                     'actual': actual[:500],
-                    'message': proc.stderr.strip()[:500]
+                    'message': stderr_str.strip()[:500]
                 })
             except subprocess.TimeoutExpired:
                 outcomes.append({'input': inp, 'passed': False, 'expected': exp, 'actual': '', 'message': 'Time limit exceeded (4s)'})

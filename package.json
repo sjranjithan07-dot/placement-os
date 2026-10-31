@@ -20,6 +20,7 @@
     "@monaco-editor/react": "^4.7.0",
     "@remotion/cli": "^4.0.534",
     "@remotion/player": "^4.0.534",
+    "@supabase/supabase-js": "^2.118.0",
     "autoprefixer": "^10.5.5",
     "framer-motion": "^13.2.0",
     "gsap": "^3.15.0",

@@ -20,9 +20,16 @@ class PostgresCursor:
     def fetchone(self) -> Row | None:
         row = self._cursor.fetchone()
         return Row(row) if row is not None else None
-
     def fetchall(self) -> list[Row]:
         return [Row(row) for row in self._cursor.fetchall()]
+
+    @property
+    def rowcount(self) -> int:
+        return getattr(self._cursor, "rowcount", -1)
+
+    @property
+    def lastrowid(self) -> Any:
+        return getattr(self._cursor, "lastrowid", None)
 
 
 class PostgresConnection:
@@ -31,11 +38,33 @@ class PostgresConnection:
 
     def execute(self, query: str, params: Any = None) -> PostgresCursor:
         query = re.sub(r'(?<!:):([A-Za-z_]\w*)', r'%(\1)s', query)
-        # SQLite's INSERT OR IGNORE syntax is used for idempotent question
-        # exposure writes. PostgreSQL expresses the same intent with ON CONFLICT.
+        # SQLite's INSERT OR IGNORE syntax is used for idempotent writes.
+        # PostgreSQL expresses the same intent with ON CONFLICT DO NOTHING.
         if re.match(r'^\s*INSERT\s+OR\s+IGNORE\s+INTO\s+', query, flags=re.IGNORECASE):
             query = re.sub(r'^\s*INSERT\s+OR\s+IGNORE\s+INTO\s+', 'INSERT INTO ', query, flags=re.IGNORECASE)
             query = query.rstrip().rstrip(';') + ' ON CONFLICT DO NOTHING'
+
+        # Translate SQLite INSERT OR REPLACE INTO table (col1, col2, ...) VALUES (...) to PostgreSQL ON CONFLICT DO UPDATE
+        replace_match = re.match(r'^\s*INSERT\s+OR\s+REPLACE\s+INTO\s+([a-zA-Z_]\w*)\s*\(([^)]+)\)\s*VALUES', query, flags=re.IGNORECASE)
+        if replace_match:
+            table_name = replace_match.group(1).lower()
+            cols = [c.strip() for c in replace_match.group(2).split(',') if c.strip()]
+            pk_map = {
+                'profiles': ['user_id'],
+                'admin_roles': ['user_id', 'role'],
+                'ai_quota_counters': ['user_id', 'requested_on'],
+                'admin_user_settings': ['user_id'],
+                'company_best_scores': ['user_id', 'company_id', 'assessment_type'],
+            }
+            pk_cols = pk_map.get(table_name, ['id'])
+            update_cols = [c for c in cols if c.lower() not in [p.lower() for p in pk_cols]]
+            query = re.sub(r'^\s*INSERT\s+OR\s+REPLACE\s+INTO\s+', 'INSERT INTO ', query, flags=re.IGNORECASE)
+            clean_query = query.rstrip().rstrip(';')
+            if update_cols:
+                set_clause = ", ".join(f"{c} = EXCLUDED.{c}" for c in update_cols)
+                query = f"{clean_query} ON CONFLICT ({', '.join(pk_cols)}) DO UPDATE SET {set_clause}"
+            else:
+                query = f"{clean_query} ON CONFLICT ({', '.join(pk_cols)}) DO NOTHING"
         query = query.replace('?', '%s')
         cursor = self._connection.execute(query, params) if params is not None else self._connection.execute(query)
         return PostgresCursor(cursor)
@@ -50,6 +79,7 @@ class PostgresConnection:
 import os
 import queue
 import threading
+import time
 
 class PostgresConnectionPool:
     def __init__(self, dsn: str, max_connections: int = 20, timeout: float = 3.0):
@@ -60,45 +90,82 @@ class PostgresConnectionPool:
         self._active_count = 0
         self._lock = threading.Lock()
 
-    def get_connection(self):
-        try:
-            conn = self._pool.get_nowait()
-            conn.execute("SELECT 1")
-            return conn
-        except (queue.Empty, Exception):
-            pass
+    def _create_raw(self):
+        from psycopg import connect
+        from psycopg.rows import dict_row
+        return connect(self.dsn, row_factory=dict_row, connect_timeout=self.timeout)
 
+    def _is_healthy(self, conn) -> bool:
+        try:
+            conn.execute("SELECT 1")
+            return True
+        except Exception:
+            return False
+
+    def _destroy_connection(self, conn):
+        try:
+            conn.close()
+        except Exception:
+            pass
+        with self._lock:
+            self._active_count = max(0, self._active_count - 1)
+
+    def get_connection(self):
+        # 1. Drain and test idle connections from the pool
+        while True:
+            try:
+                conn = self._pool.get_nowait()
+            except queue.Empty:
+                break
+
+            if self._is_healthy(conn):
+                return conn
+            # Stale connection detected: clean up and properly decrement active count!
+            self._destroy_connection(conn)
+
+        # 2. If under capacity, spawn a fresh connection
         with self._lock:
             if self._active_count < self.max_connections:
-                from psycopg import connect
-                from psycopg.rows import dict_row
-                raw_conn = connect(self.dsn, row_factory=dict_row, connect_timeout=self.timeout)
+                conn = self._create_raw()
                 self._active_count += 1
-                return raw_conn
+                return conn
 
-        conn = self._pool.get(timeout=self.timeout)
-        conn.execute("SELECT 1")
-        return conn
+        # 3. Pool is at capacity: wait for an available connection within timeout
+        deadline = time.time() + self.timeout
+        while time.time() < deadline:
+            wait_time = max(0.05, deadline - time.time())
+            try:
+                conn = self._pool.get(timeout=wait_time)
+                if self._is_healthy(conn):
+                    return conn
+                self._destroy_connection(conn)
+                # Slot has now opened up; create a fresh connection
+                with self._lock:
+                    if self._active_count < self.max_connections:
+                        conn = self._create_raw()
+                        self._active_count += 1
+                        return conn
+            except queue.Empty:
+                break
+
+        # Final check if slot became available
+        with self._lock:
+            if self._active_count < self.max_connections:
+                conn = self._create_raw()
+                self._active_count += 1
+                return conn
+
+        raise TimeoutError(f"PostgreSQL connection pool exhausted ({self.max_connections} active connections)")
 
     def release_connection(self, conn, discard: bool = False):
         if discard:
-            try:
-                conn.close()
-            except Exception:
-                pass
-            with self._lock:
-                self._active_count = max(0, self._active_count - 1)
+            self._destroy_connection(conn)
             return
 
         try:
             self._pool.put_nowait(conn)
         except queue.Full:
-            try:
-                conn.close()
-            except Exception:
-                pass
-            with self._lock:
-                self._active_count = max(0, self._active_count - 1)
+            self._destroy_connection(conn)
 
 
 _pg_pool: PostgresConnectionPool | None = None
@@ -185,7 +252,26 @@ def init_db() -> None:
         CREATE INDEX IF NOT EXISTS idx_company_selections_user ON company_selections(user_id);
         CREATE TABLE IF NOT EXISTS recovery_roadmaps (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, status TEXT NOT NULL, selected_companies TEXT NOT NULL, target_role TEXT NOT NULL, previous_score REAL NOT NULL, new_score REAL, weak_topics TEXT NOT NULL, start_date TEXT NOT NULL, assessment_date TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, FOREIGN KEY(user_id) REFERENCES users(id));
         CREATE INDEX IF NOT EXISTS idx_recovery_roadmaps_user ON recovery_roadmaps(user_id, created_at DESC);
-        CREATE TABLE IF NOT EXISTS companies (id TEXT PRIMARY KEY, name TEXT NOT NULL, official_career_url TEXT NOT NULL, tier TEXT NOT NULL, description TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1, last_verified_at TEXT NOT NULL, source_url TEXT NOT NULL, data_notice TEXT NOT NULL, created_at TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS companies (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            official_career_url TEXT NOT NULL,
+            tier TEXT NOT NULL,
+            company_type TEXT NOT NULL DEFAULT 'Product',
+            blueprint_confidence TEXT NOT NULL DEFAULT 'Medium',
+            research_status TEXT NOT NULL DEFAULT 'Partially researched',
+            research_date TEXT,
+            description TEXT NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            last_verified_at TEXT NOT NULL,
+            source_url TEXT NOT NULL,
+            data_notice TEXT NOT NULL,
+            compensation TEXT,
+            unresolved_conflicts TEXT,
+            evaluation_weights TEXT,
+            hiring_tracks TEXT,
+            created_at TEXT NOT NULL
+        );
         CREATE INDEX IF NOT EXISTS idx_companies_tier ON companies(tier);
         CREATE TABLE IF NOT EXISTS job_roles (id TEXT PRIMARY KEY, company_id TEXT NOT NULL, role_name TEXT NOT NULL, hiring_program TEXT NOT NULL, difficulty_level TEXT NOT NULL, required_skills TEXT NOT NULL, eligibility TEXT NOT NULL, location TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY(company_id) REFERENCES companies(id));
         CREATE INDEX IF NOT EXISTS idx_job_roles_company ON job_roles(company_id);
@@ -220,6 +306,35 @@ def init_db() -> None:
             db.executescript(schema)
         try:
             db.execute('ALTER TABLE email_outbox ADD COLUMN read_at TEXT')
+        except Exception:
+            pass
+        for col_stmt in [
+            "ALTER TABLE companies ADD COLUMN company_type TEXT NOT NULL DEFAULT 'Product'",
+            "ALTER TABLE companies ADD COLUMN blueprint_confidence TEXT NOT NULL DEFAULT 'Medium'",
+            "ALTER TABLE companies ADD COLUMN research_status TEXT NOT NULL DEFAULT 'Partially researched'",
+            "ALTER TABLE companies ADD COLUMN research_date TEXT",
+            "ALTER TABLE companies ADD COLUMN compensation TEXT",
+            "ALTER TABLE companies ADD COLUMN unresolved_conflicts TEXT",
+            "ALTER TABLE companies ADD COLUMN evaluation_weights TEXT",
+            "ALTER TABLE companies ADD COLUMN hiring_tracks TEXT",
+            "ALTER TABLE admin_user_settings ADD COLUMN ai_daily_limit INTEGER",
+            "ALTER TABLE admin_user_settings ADD COLUMN updated_at TEXT",
+            "ALTER TABLE admin_roles ADD COLUMN assigned_by TEXT NOT NULL DEFAULT 'system'",
+            "ALTER TABLE admin_roles ADD COLUMN created_at TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN created_at TEXT NOT NULL DEFAULT ''",
+            "ALTER TABLE users ADD COLUMN last_login_at TEXT",
+        ]:
+            try:
+                db.execute(col_stmt)
+            except Exception:
+                pass
+        try:
+            db.execute('CREATE INDEX IF NOT EXISTS idx_companies_type ON companies(company_type)')
+        except Exception:
+            pass
+        try:
+            db.execute('CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_roles_user_role ON admin_roles(user_id, role)')
         except Exception:
             pass
 

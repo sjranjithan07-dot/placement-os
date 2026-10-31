@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   CheckCircle2,
@@ -27,6 +27,8 @@ import {
   HelpCircle,
   Briefcase,
   Layers,
+  Star,
+  Trophy,
 } from 'lucide-react';
 
 import Card from '../../components/ui/Card';
@@ -35,9 +37,9 @@ import Button from '../../components/ui/Button';
 import ProgressBar from '../../components/ui/ProgressBar';
 import ProgressRing from '../../components/ui/ProgressRing';
 import Modal from '../../components/ui/Modal';
-import { useEffect } from 'react';
 import { useJourneyStore, TargetCompanyInfo } from '../../store/useJourneyStore';
 import { useUserStore } from '../../store/userStore';
+import MasterAssessmentLogView from '../../components/journey/MasterAssessmentLog';
 
 const MOCK_COMPANIES: TargetCompanyInfo[] = [
   { name: 'Google', role: 'Software Engineer', ctc: '₹36 - 48 LPA', tier: 'Tier-1 Product', driveDays: 18, location: 'Bangalore / Hyderabad' },
@@ -80,6 +82,16 @@ export const JourneyPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'overview' | 'sections' | 'aiFeedback'>('overview');
   const [showCelebrationNotice, setShowCelebrationNotice] = useState(false);
 
+  // Top View Toggle: 10-Company Master Log vs Active 6-Stage Roadmap
+  const [searchParams, setSearchParams] = useSearchParams();
+  const defaultTab = searchParams.get('tab') === 'pipeline' ? 'companyPipeline' : 'masterLog';
+  const [journeyViewMode, setJourneyViewMode] = useState<'masterLog' | 'companyPipeline'>(defaultTab);
+
+  const handleSwitchTab = (tab: 'masterLog' | 'companyPipeline') => {
+    setJourneyViewMode(tab);
+    setSearchParams(tab === 'companyPipeline' ? { tab: 'pipeline' } : {});
+  };
+
   // Sync journey milestones with verified assessment telemetry
   useEffect(() => {
     if (profile?.scores) {
@@ -103,15 +115,25 @@ export const JourneyPage: React.FC = () => {
       })
     : MOCK_COMPANIES;
 
-  // Initialize store with first interested company if not already set to one of them
+  // Initialize store with candidate's primary company first, or first selected company
   useEffect(() => {
     if (availableCompanies.length > 0) {
+      const preferred = profile?.targetCompany || targetCompanies?.[0];
+      if (preferred) {
+        const match = availableCompanies.find(
+          c => c.name.toLowerCase() === preferred.toLowerCase()
+        );
+        if (match && match.name !== targetCompany) {
+          setTargetCompany(match);
+          return;
+        }
+      }
       const isCurrentInList = availableCompanies.some(c => c.name === targetCompany);
       if (!isCurrentInList) {
         setTargetCompany(availableCompanies[0]);
       }
     }
-  }, [targetCompany, setTargetCompany, targetCompanies]);
+  }, [profile?.targetCompany, targetCompanies, availableCompanies, setTargetCompany, targetCompany]);
 
   // Handle Mock Solving of Problem 3
   const handleSolveProblem = () => {
@@ -123,7 +145,7 @@ export const JourneyPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto font-sans selection:bg-primary-500/30 selection:text-white pb-12">
+    <div className="space-y-6 max-w-5xl mx-auto font-sans selection:bg-primary-500/30 selection:text-white pb-12">
       {/* Toast / Celebration Notification */}
       <AnimatePresence>
         {showCelebrationNotice && (
@@ -154,6 +176,102 @@ export const JourneyPage: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* View Switcher: 10-Company Master Log vs Active Target Pipeline */}
+      <div className="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200 dark:border-white/10 shadow-xs backdrop-blur-md flex-wrap">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => handleSwitchTab('masterLog')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              journeyViewMode === 'masterLog'
+                ? 'bg-gradient-to-r from-[#0070AD] to-[#00C2FF] text-white shadow-md shadow-sky-500/25 scale-[1.01]'
+                : 'bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-white/5'
+            }`}
+          >
+            <Trophy className="w-4 h-4 text-amber-300" />
+            <span>10-Company Master Assessment Log</span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-black/20 text-white font-mono">All Rounds</span>
+          </button>
+
+          <button
+            onClick={() => handleSwitchTab('companyPipeline')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              journeyViewMode === 'companyPipeline'
+                ? 'bg-gradient-to-r from-[#0070AD] to-[#00C2FF] text-white shadow-md shadow-sky-500/25 scale-[1.01]'
+                : 'bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-white/5'
+            }`}
+          >
+            <Compass className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
+            <span>Target Company 6-Stage Roadmap</span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-500/15 text-[#0070AD] dark:text-[#00C2FF] font-mono">
+              {targetCompany}
+            </span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="font-mono text-[11px]">Best-Score Retention Engine Active</span>
+        </div>
+      </div>
+
+      {journeyViewMode === 'masterLog' ? (
+        <MasterAssessmentLogView
+          onSelectCompanyForPipeline={(compName) => {
+            if (compName) {
+              const match = availableCompanies.find(c => c.name.toLowerCase() === compName.toLowerCase());
+              if (match) setTargetCompany(match);
+            }
+            handleSwitchTab('companyPipeline');
+          }}
+        />
+      ) : (
+        <>
+          {/* Target Companies Interactive Switcher Tabs */}
+          {availableCompanies.length > 0 && (
+            <div className="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200 dark:border-white/10 shadow-xs flex-wrap">
+              <div className="flex items-center gap-2 overflow-x-auto py-1 px-1">
+                <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
+              <span>Target Tracks ({availableCompanies.length}):</span>
+            </span>
+            {availableCompanies.map((comp) => {
+              const isActive = comp.name.toLowerCase() === targetCompany.toLowerCase();
+              const isPrimary = (profile?.targetCompany && profile.targetCompany.toLowerCase() === comp.name.toLowerCase()) ||
+                (!profile?.targetCompany && targetCompanies?.[0]?.toLowerCase() === comp.name.toLowerCase());
+              return (
+                <button
+                  key={comp.name}
+                  onClick={() => setTargetCompany(comp)}
+                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'bg-[#0070AD] dark:bg-[#00C2FF] text-white dark:text-black shadow-sm font-bold scale-[1.02]'
+                      : 'bg-slate-100 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
+                  }`}
+                >
+                  {isPrimary && <Star className={`w-3.5 h-3.5 ${isActive ? 'fill-amber-300 text-amber-300 dark:fill-amber-900 dark:text-amber-900' : 'fill-amber-400 text-amber-400'}`} />}
+                  <span>{comp.name}</span>
+                  {isPrimary && (
+                    <span className={`text-[10px] px-1 py-0.2 rounded font-bold ${
+                      isActive ? 'bg-black/20 text-white dark:text-black' : 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
+                    }`}>
+                      Primary
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            onClick={() => setIsCompanyModalOpen(true)}
+            className="text-xs font-semibold text-[#0070AD] dark:text-[#00C2FF] hover:underline px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.05] transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer ml-auto"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Manage All Companies</span>
+          </button>
+        </div>
+      )}
 
       {/* ==========================================
           1. TARGET HEADER BANNER
@@ -1043,6 +1161,8 @@ export const JourneyPage: React.FC = () => {
 
         </div>
       </div>
+      </>
+      )}
 
       {/* ==========================================
           MODAL 1: VIEW RESULT (ROUND 01 APTITUDE)

@@ -510,27 +510,29 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         {/* Company Selector Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {companies.slice(0, 3).map((c) => {
+        <div className="flex items-center gap-2 overflow-x-auto pb-1.5 scrollbar-thin">
+          {companies.map((c) => {
             const cId = c.toLowerCase();
             const isActive = activeCompany.toLowerCase() === cId;
             const isPrimary = primaryCompany.toLowerCase() === cId;
 
             return (
-              <button
+              <div
                 key={c}
-                type="button"
                 onClick={() => handleSwitchCompany(cId)}
-                className={`group flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                role="button"
+                tabIndex={0}
+                className={`group flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap select-none ${
                   isActive
-                    ? 'bg-[#0070AD] text-white shadow-md scale-100 ring-2 ring-[#0070AD]/30'
+                    ? 'bg-[#0070AD] text-white shadow-md ring-2 ring-[#0070AD]/40'
                     : 'bg-slate-100 dark:bg-[#121A2D] text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-[#1a253f] border border-slate-200 dark:border-white/5'
                 }`}
               >
-                <span
+                <button
+                  type="button"
                   title={isPrimary ? 'Primary target company' : 'Click to set as primary target company'}
                   onClick={(e) => handleSetPrimary(e, cId)}
-                  className="cursor-pointer p-0.5 rounded hover:bg-black/10 dark:hover:bg-white/10 transition-colors inline-flex items-center"
+                  className="p-1 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors inline-flex items-center justify-center cursor-pointer"
                 >
                   <Star
                     className={`w-3.5 h-3.5 transition-transform group-hover:scale-110 ${
@@ -539,16 +541,28 @@ export const DashboardPage: React.FC = () => {
                         : 'text-slate-400 hover:text-amber-400'
                     }`}
                   />
-                </span>
-                <span>{c.toUpperCase()}</span>
-                {isPrimary && (
-                  <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded font-extrabold ${isActive ? 'bg-white/20 text-white' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'}`}>
+                </button>
+                <span className="tracking-wide uppercase font-extrabold">{c}</span>
+                {isPrimary ? (
+                  <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded font-extrabold tracking-wider ${isActive ? 'bg-white/20 text-white' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'}`}>
                     PRIMARY
                   </span>
+                ) : (
+                  <span className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${isActive ? 'text-blue-100' : 'text-slate-400'}`}>
+                    TARGET
+                  </span>
                 )}
-              </button>
+              </div>
             );
           })}
+
+          <button
+            type="button"
+            onClick={() => setIsTargetModalOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-[#0070AD] dark:hover:text-[#00C2FF] bg-slate-100/60 dark:bg-[#10172A] border border-dashed border-slate-300 dark:border-white/10 hover:border-[#0070AD]/50 transition-all cursor-pointer whitespace-nowrap"
+          >
+            <span>+ Add Target</span>
+          </button>
         </div>
 
         {/* Live Skill Gap & Formula Breakdown Box or Loading Skeleton */}

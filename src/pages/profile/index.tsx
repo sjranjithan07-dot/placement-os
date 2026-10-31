@@ -26,20 +26,54 @@ export const ProfilePage: React.FC = () => {
   const { profile, updateProfile, addSkill, removeSkill } = useUserStore();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
+  // Safe extractions to prevent undefined errors
+  const technicalSkills: string[] = Array.isArray(profile?.skills)
+    ? (profile.skills as unknown as string[])
+    : Array.isArray(profile?.skills?.technical)
+    ? profile.skills.technical
+    : [];
+
+  const coreCSSkills: string[] = Array.isArray(profile?.skills)
+    ? []
+    : Array.isArray(profile?.skills?.coreCS)
+    ? profile.skills.coreCS
+    : [];
+
+  const toolsSkills: string[] = Array.isArray(profile?.skills)
+    ? []
+    : Array.isArray(profile?.skills?.tools)
+    ? profile.skills.tools
+    : [];
+
+  const hasAnySkills = technicalSkills.length > 0 || coreCSSkills.length > 0 || toolsSkills.length > 0;
+
+  const experience = Array.isArray(profile?.experience) ? profile.experience : [];
+  const projects = Array.isArray(profile?.projects) ? profile.projects : [];
+  const education = Array.isArray(profile?.education) ? profile.education : [];
+  const achievements = Array.isArray(profile?.achievements) ? profile.achievements : [];
+  const targetCompanies = Array.isArray(profile?.targetCompanies) && profile.targetCompanies.length > 0
+    ? profile.targetCompanies
+    : profile?.targetCompany ? [profile.targetCompany] : ['Google', 'Microsoft', 'TCS'];
+
+  const candidateId = profile?.id ? `POS-${profile.id.slice(0, 8).toUpperCase()}` : 'POS-IN-2026-CAND';
+  const readinessScore = profile?.scores?.readiness ?? Math.round(
+    ((profile?.scores?.aptitudeScore || 70) + (profile?.scores?.codingScore || 75) + (profile?.scores?.interviewScore || 72)) / 3
+  );
+
   // Edit Form State
-  const [editName, setEditName] = useState(profile.name);
-  const [editCollege, setEditCollege] = useState(profile.college);
-  const [editDegree, setEditDegree] = useState(profile.degree);
-  const [editGradYear, setEditGradYear] = useState(profile.graduationYear);
-  const [editTargetRole, setEditTargetRole] = useState(profile.targetRole);
+  const [editName, setEditName] = useState(profile?.name || '');
+  const [editCollege, setEditCollege] = useState(profile?.college || '');
+  const [editDegree, setEditDegree] = useState(profile?.degree || '');
+  const [editGradYear, setEditGradYear] = useState(profile?.graduationYear || '2026');
+  const [editTargetRole, setEditTargetRole] = useState(profile?.targetRole || 'Software Development Engineer');
   const [newSkillInput, setNewSkillInput] = useState('');
 
   const handleOpenEdit = () => {
-    setEditName(profile.name);
-    setEditCollege(profile.college);
-    setEditDegree(profile.degree);
-    setEditGradYear(profile.graduationYear);
-    setEditTargetRole(profile.targetRole);
+    setEditName(profile?.name || '');
+    setEditCollege(profile?.college || '');
+    setEditDegree(profile?.degree || '');
+    setEditGradYear(profile?.graduationYear || '2026');
+    setEditTargetRole(profile?.targetRole || 'Software Development Engineer');
     setIsEditModalOpen(true);
   };
 
@@ -67,15 +101,17 @@ export const ProfilePage: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Hero Profile Header Card */}
+      {/* Hero Profile Header Card / Digital Candidate Passport */}
       <div className="p-6 md:p-8 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200/90 dark:border-white/10 cg-card-shadow relative overflow-hidden transition-colors">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-[#0070AD]/15 via-[#00C2FF]/10 to-transparent blur-2xl pointer-events-none" />
+
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 relative z-10">
           <div className="flex items-center gap-5">
             {/* Avatar */}
             <div className="relative group">
               <div className="w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-gradient-to-br from-[#0070AD] via-purple-600 to-teal-500 p-0.5 shadow-md">
                 <div className="w-full h-full rounded-2xl bg-slate-100 dark:bg-[#070D18] overflow-hidden flex items-center justify-center font-bold text-2xl text-[#0070AD] dark:text-[#00C2FF]">
-                  {profile.name.charAt(0)}
+                  {profile?.name?.charAt(0) || 'C'}
                 </div>
               </div>
               <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 border-2 border-white dark:border-[#0D0D12] flex items-center justify-center shadow-sm" title="Ready for Campus Hiring">
@@ -85,31 +121,39 @@ export const ProfilePage: React.FC = () => {
 
             <div>
               <div className="flex items-center gap-3 flex-wrap">
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">{profile.name}</h1>
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">{profile?.name || 'Candidate'}</h1>
                 <Badge variant="success" size="sm" dot>
                   Placement Ready
                 </Badge>
                 <Badge variant="primary" size="sm">
-                  Class of {profile.graduationYear}
+                  Class of {profile?.graduationYear || '2026'}
                 </Badge>
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-[#94A3B8] border border-slate-200 dark:border-white/10">
+                  Passport: {candidateId}
+                </span>
               </div>
 
               <p className="text-xs text-[#0070AD] dark:text-[#00C2FF] font-medium mt-1 flex items-center gap-2">
                 <GraduationCap className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
-                <span>{profile.degree}</span>
+                <span>{profile?.degree || 'B.Tech / B.E. Computer Science'}</span>
                 <span>•</span>
-                <span className="text-slate-900 dark:text-white font-semibold">{profile.college || 'College Uncalibrated'}</span>
+                <span className="text-slate-900 dark:text-white font-semibold">{profile?.college || 'College of Engineering'}</span>
               </p>
 
               <div className="flex items-center gap-4 mt-2 text-xs text-slate-600 dark:text-[#94A3B8] flex-wrap">
                 <span className="flex items-center gap-1.5">
                   <Target className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-                  Target Role: <strong className="text-slate-900 dark:text-white">{profile.targetRole}</strong>
+                  Target Role: <strong className="text-slate-900 dark:text-white">{profile?.targetRole || 'Software Development Engineer'}</strong>
                 </span>
                 <span>•</span>
                 <span className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  Graduating: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{profile.graduationYear}</strong>
+                  Graduating: <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{profile?.graduationYear || '2026'}</strong>
+                </span>
+                <span>•</span>
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  Verified Readiness: <strong className="text-emerald-600 dark:text-emerald-400 font-mono font-bold">{readinessScore}%</strong>
                 </span>
               </div>
             </div>
@@ -131,12 +175,12 @@ export const ProfilePage: React.FC = () => {
         <div className="mt-6 pt-4 border-t border-slate-200/80 dark:border-white/10 flex items-center gap-3 flex-wrap">
           <span className="text-[11px] font-mono uppercase text-slate-500 dark:text-[#94A3B8] flex items-center gap-1.5">
             <Building2 className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-            Target Companies:
+            Target Recruiter Sequence:
           </span>
-          {profile.targetCompanies.map((comp) => (
+          {targetCompanies.map((comp) => (
             <span
               key={comp}
-              className="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#070D18] text-slate-800 dark:text-white border border-slate-200 dark:border-white/10"
+              className="text-xs font-mono px-3 py-1 rounded-lg bg-slate-100 dark:bg-[#070D18] text-slate-800 dark:text-[#00C2FF] border border-slate-200 dark:border-white/10 font-bold"
             >
               {comp}
             </span>
@@ -155,19 +199,19 @@ export const ProfilePage: React.FC = () => {
                 <Briefcase className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
                 <span>Experience &amp; Internships</span>
               </h2>
-              <span className="text-xs text-slate-500 dark:text-[#94A3B8]">{profile.experience.length} Positions</span>
+              <span className="text-xs text-slate-500 dark:text-[#94A3B8]">{experience.length} Positions</span>
             </div>
 
-            {profile.experience.length === 0 ? (
+            {experience.length === 0 ? (
               <div className="py-8 text-center space-y-2">
                 <Briefcase className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
                 <p className="text-xs text-slate-500 dark:text-[#94A3B8]">No experience added yet.</p>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500">Add internships or work experience after completing onboarding.</p>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">Internships or work experience can be managed in profile calibration.</p>
               </div>
             ) : (
               <div className="space-y-4">
-                {profile.experience.map((exp) => (
-                  <div key={exp.id} className="p-4 rounded-xl bg-slate-50/80 dark:bg-[#070D18] border border-slate-200/80 dark:border-white/10">
+                {experience.map((exp: any) => (
+                  <div key={exp.id || exp.role} className="p-4 rounded-xl bg-slate-50/80 dark:bg-[#070D18] border border-slate-200/80 dark:border-white/10">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <h3 className="text-sm font-bold text-slate-900 dark:text-white">{exp.role}</h3>
                       <span className="text-[11px] font-mono text-slate-500 dark:text-[#94A3B8]">{exp.period}</span>
@@ -188,20 +232,20 @@ export const ProfilePage: React.FC = () => {
                 <span>Featured Technical Projects</span>
               </h2>
             </div>
-            {profile.projects.length === 0 ? (
+            {projects.length === 0 ? (
               <div className="py-8 text-center space-y-2">
                 <Code2 className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
                 <p className="text-xs text-slate-500 dark:text-[#94A3B8]">No projects added yet.</p>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500">Add your GitHub projects via the profile edit form.</p>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">Your GitHub repositories and technical projects are verified here.</p>
               </div>
             ) : (
               <div className="space-y-4">
-                {profile.projects.map((proj) => (
-                  <div key={proj.id} className="p-4 rounded-xl bg-slate-50/80 dark:bg-[#070D18] border border-slate-200/80 dark:border-white/10">
+                {projects.map((proj: any) => (
+                  <div key={proj.id || proj.title} className="p-4 rounded-xl bg-slate-50/80 dark:bg-[#070D18] border border-slate-200/80 dark:border-white/10">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <h3 className="text-sm font-bold text-slate-900 dark:text-white">{proj.title}</h3>
                       <div className="flex gap-1.5 flex-wrap">
-                        {proj.stack.map((st) => (
+                        {Array.isArray(proj.stack) && proj.stack.map((st: string) => (
                           <span key={st} className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-[#0B1528] text-[#0070AD] dark:text-[#00C2FF] border border-slate-200 dark:border-white/10">
                             {st}
                           </span>
@@ -221,15 +265,15 @@ export const ProfilePage: React.FC = () => {
               <GraduationCap className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
               <span>Academic Education</span>
             </h2>
-            {profile.education.length === 0 ? (
+            {education.length === 0 ? (
               <div className="py-8 text-center space-y-2">
                 <GraduationCap className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
-                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">No education entries yet.</p>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500">Fill in your academic details during onboarding.</p>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">No formal education records listed.</p>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">Degree details: {profile?.degree || 'B.E. Computer Science'}, {profile?.college || 'University'}</p>
               </div>
             ) : (
               <div className="space-y-3">
-                {profile.education.map((edu, idx) => (
+                {education.map((edu: any, idx: number) => (
                   <div key={idx} className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-[#070D18] border border-slate-200/80 dark:border-white/10 flex items-center justify-between">
                     <div>
                       <h4 className="text-xs font-bold text-slate-900 dark:text-white">{edu.institution}</h4>
@@ -255,7 +299,7 @@ export const ProfilePage: React.FC = () => {
               <span>Skills &amp; Competencies</span>
             </h2>
 
-            {profile.skills.technical.length === 0 && profile.skills.coreCS.length === 0 && profile.skills.tools.length === 0 ? (
+            {!hasAnySkills ? (
               <div className="py-6 text-center space-y-2">
                 <Sparkles className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
                 <p className="text-xs text-slate-500 dark:text-[#94A3B8]">No skills added yet.</p>
@@ -263,31 +307,31 @@ export const ProfilePage: React.FC = () => {
               </div>
             ) : (
               <>
-                {profile.skills.technical.length > 0 && (
+                {technicalSkills.length > 0 && (
                   <div>
-                    <span className="text-[11px] font-mono text-slate-500 dark:text-[#94A3B8] uppercase block mb-2">Technical &amp; Frontend</span>
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-[#94A3B8] uppercase block mb-2">Technical &amp; Core Stack</span>
                     <div className="flex flex-wrap gap-1.5">
-                      {profile.skills.technical.map((sk) => (
+                      {technicalSkills.map((sk) => (
                         <span key={sk} className="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#070D18] text-slate-800 dark:text-[#00C2FF] border border-slate-200 dark:border-white/10">{sk}</span>
                       ))}
                     </div>
                   </div>
                 )}
-                {profile.skills.coreCS.length > 0 && (
+                {coreCSSkills.length > 0 && (
                   <div className="pt-3 border-t border-slate-200/80 dark:border-white/10">
                     <span className="text-[11px] font-mono text-slate-500 dark:text-[#94A3B8] uppercase block mb-2">Core CS &amp; Algorithms</span>
                     <div className="flex flex-wrap gap-1.5">
-                      {profile.skills.coreCS.map((sk) => (
+                      {coreCSSkills.map((sk) => (
                         <span key={sk} className="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#070D18] text-teal-800 dark:text-teal-300 border border-slate-200 dark:border-white/10">{sk}</span>
                       ))}
                     </div>
                   </div>
                 )}
-                {profile.skills.tools.length > 0 && (
+                {toolsSkills.length > 0 && (
                   <div className="pt-3 border-t border-slate-200/80 dark:border-white/10">
                     <span className="text-[11px] font-mono text-slate-500 dark:text-[#94A3B8] uppercase block mb-2">Tools &amp; Cloud</span>
                     <div className="flex flex-wrap gap-1.5">
-                      {profile.skills.tools.map((sk) => (
+                      {toolsSkills.map((sk) => (
                         <span key={sk} className="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#070D18] text-purple-800 dark:text-purple-300 border border-slate-200 dark:border-white/10">{sk}</span>
                       ))}
                     </div>
@@ -303,7 +347,7 @@ export const ProfilePage: React.FC = () => {
               <Trophy className="w-4 h-4 text-yellow-500 dark:text-yellow-400" />
               <span>Key Achievements</span>
             </h2>
-            {profile.achievements.length === 0 ? (
+            {achievements.length === 0 ? (
               <div className="py-6 text-center space-y-2">
                 <Trophy className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
                 <p className="text-xs text-slate-500 dark:text-[#94A3B8]">No achievements yet.</p>
@@ -311,12 +355,12 @@ export const ProfilePage: React.FC = () => {
               </div>
             ) : (
               <div className="space-y-3">
-                {profile.achievements.map((ach) => (
-                  <div key={ach.id} className="p-3 rounded-xl bg-slate-50/80 dark:bg-[#070D18] border border-slate-200/80 dark:border-white/10">
+                {achievements.map((ach: any) => (
+                  <div key={ach.id || ach.title} className="p-3 rounded-xl bg-slate-50/80 dark:bg-[#070D18] border border-slate-200/80 dark:border-white/10">
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-bold text-slate-900 dark:text-white">{ach.title}</h4>
                       <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border border-yellow-500/30">
-                        {ach.badge}
+                        {ach.badge || 'Verified'}
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-[#94A3B8] mt-1">

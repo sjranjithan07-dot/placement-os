@@ -42,6 +42,10 @@ class CompleteTestIn(BaseModel):
     test_id: str
     problem_results: list[dict] = Field(default_factory=list)
     time_taken_seconds: int = 0
+    weights: dict[str, float] | None = None
+    language: str | None = None
+    code: str | None = None
+    problem_id: str | None = None
 
 # -------------------------------------------------------------------
 # Default Problem Bank Generator
@@ -227,20 +231,32 @@ def execute_code(payload: ExecuteCodeIn, _: dict = Depends(current_user)):
 
 @router.post('/submit')
 def submit_code(payload: SubmitCodeIn, user: dict = Depends(current_user)):
-    """Run code against hidden test cases and record submission in DB."""
+    """Run code against hidden test cases in sandbox and record submission in DB."""
     problem = next((p for p in DEFAULT_PROBLEMS if p['id'] == payload.problem_id), None)
     if not problem:
-        raise HTTPException(444, 'Problem not found')
+        raise HTTPException(404, 'Problem not found')
 
-    test_cases = problem['hidden_tests']
-    res = run_sandbox(payload.language, payload.code, test_cases)
+    hidden_tests = [{**t, 'is_hidden': True} for t in problem['hidden_tests']]
     
-    outcomes = res.get('tests', [])
-    passed_count = sum(1 for t in outcomes if t.get('passed'))
-    total_count = len(outcomes)
-    percentage = round((passed_count / total_count * 100)) if total_count else 0
-    
-    status_label = 'ACCEPTED' if percentage == 100 else 'PARTIALLY_PASSED' if percentage > 0 else 'WRONG_ANSWER'
+    from ..services.interview_evaluator import evaluate_coding_submission
+    eval_result = evaluate_coding_submission(
+        language=payload.language,
+        code=payload.code,
+        test_cases=hidden_tests,
+        company_name=payload.test_id.split('_')[1] if '_' in payload.test_id else "Company",
+        problem_topics=[t.strip() for t in problem.get('topics', '').split(',') if t.strip()]
+    )
+
+    passed_count = eval_result['test_cases_passed']
+    total_count = eval_result['test_cases_total']
+    percentage = int(round(eval_result['accuracy_percentage']))
+    status_label = eval_result['execution_status']
+
+    db_status = 'ACCEPTED' if status_label == 'ACCEPTED' else \
+                'UNVERIFIED' if eval_result['evaluation_status'] == 'UNVERIFIED' else \
+                'PARTIALLY_PASSED' if passed_count > 0 else \
+                status_label if status_label in ('COMPILATION_ERROR', 'TIME_LIMIT_EXCEEDED', 'RUNTIME_ERROR') else \
+                'WRONG_ANSWER'
 
     now = datetime.now(UTC).isoformat()
     submission_id = str(uuid4())
@@ -248,24 +264,35 @@ def submit_code(payload: SubmitCodeIn, user: dict = Depends(current_user)):
     with connection() as db:
         db.execute(
             'INSERT INTO submissions VALUES (?,?,?,?,?,?,?,?,?,?)',
-            (submission_id, user['id'], payload.test_id, payload.problem_id, payload.language, payload.code, status_label, len(payload.code) * 0.0001 + 0.02, 14.0 + (len(payload.code) % 100) / 10.0, now)
+            (submission_id, user['id'], payload.test_id, payload.problem_id, payload.language, payload.code, db_status, len(payload.code) * 0.0001 + 0.02, 14.0 + (len(payload.code) % 100) / 10.0, now)
         )
-        for idx, t_res in enumerate(outcomes):
+        for idx, t_res in enumerate(eval_result['safe_test_summaries']):
             db.execute(
                 'INSERT INTO submission_results VALUES (?,?,?,?,?,?,?)',
-                (str(uuid4()), submission_id, f'case_{idx+1}', 'PASSED' if t_res.get('passed') else 'FAILED', t_res.get('actual', ''), t_res.get('expected', ''), 0.01)
+                (str(uuid4()), submission_id, f'case_{idx+1}', 'PASSED' if t_res.get('passed') else 'FAILED', '', '', 0.01)
             )
 
     return {
         'data': {
             'submission_id': submission_id,
-            'status': status_label,
+            'status': db_status,
+            'execution_status': eval_result['execution_status'],
+            'evaluation_status': eval_result['evaluation_status'],
             'passed_count': passed_count,
             'total_count': total_count,
             'accuracy_percentage': percentage,
+            'edge_cases_passed': eval_result['edge_cases_passed'],
+            'edge_cases_total': eval_result['edge_cases_total'],
+            'time_complexity': eval_result['time_complexity'],
+            'space_complexity': eval_result['space_complexity'],
+            'code_quality': eval_result['code_quality'],
+            'overall_score': eval_result['overall_score'],
+            'topic_scores': eval_result['topic_scores'],
+            'topic_details': eval_result['topic_details'],
             'runtime_ms': 42,
             'memory_mb': 14.2,
-            'outcomes': outcomes
+            'safe_test_summaries': eval_result['safe_test_summaries'],
+            'outcomes': eval_result['safe_test_summaries']  # Hidden test inputs/expected outputs safely masked!
         },
         'status': 200
     }
@@ -304,7 +331,7 @@ def record_violation(payload: RecordViolationIn, user: dict = Depends(current_us
 
 @router.post('/complete')
 def complete_test(payload: CompleteTestIn, user: dict = Depends(current_user)):
-    """Finalize assessment, calculate final score, trigger Groq topic evaluation, and store attempt."""
+    """Finalize assessment, calculate weighted score, record topic breakdown, and store attempt."""
     with connection() as db:
         violations = db.execute(
             'SELECT violation_type, timestamp FROM test_violations WHERE user_id=? AND test_id=?',
@@ -314,13 +341,110 @@ def complete_test(payload: CompleteTestIn, user: dict = Depends(current_user)):
     violation_count = len(violations)
     violation_types = [v['violation_type'] for v in violations]
 
-    # Calculate overall coding score from problem results
+    # Validate custom weights if provided
+    from ..services.interview_evaluator import validate_coding_weights, DEFAULT_CODING_WEIGHTS, evaluate_coding_submission
+    try:
+        validated_weights = validate_coding_weights(payload.weights) if payload.weights else dict(DEFAULT_CODING_WEIGHTS)
+    except ValueError as val_err:
+        raise HTTPException(400, str(val_err))
+
     results = payload.problem_results or []
+    
+    # If direct code submission is provided on complete
+    if payload.code and payload.problem_id:
+        prob = next((p for p in DEFAULT_PROBLEMS if p['id'] == payload.problem_id), None)
+        if prob:
+            hidden_tests = [{**t, 'is_hidden': True} for t in prob['hidden_tests']]
+            eval_res = evaluate_coding_submission(
+                language=payload.language or 'python',
+                code=payload.code,
+                test_cases=hidden_tests,
+                weights=validated_weights,
+                company_name=payload.company_id,
+                problem_topics=[t.strip() for t in prob.get('topics', '').split(',') if t.strip()]
+            )
+            results.append(eval_res)
+
+    # Compute aggregate evaluation metrics across attempted problems
     if results:
-        scores = [r.get('accuracy_percentage', 0) for r in results]
-        overall_score = round(sum(scores) / len(scores))
+        # Check if results have evaluate_coding_submission structure
+        rich_results = [r for r in results if isinstance(r, dict) and 'topic_details' in r]
+        if rich_results:
+            overall_score = round(sum(r.get('overall_score', 0) for r in rich_results) / len(rich_results))
+            
+            # Aggregate topic details across attempted problems
+            combined_topics = {}
+            for r in rich_results:
+                for td in r.get('topic_details', []):
+                    name = td['topic_name']
+                    if name not in combined_topics:
+                        combined_topics[name] = {
+                            'topic_name': name,
+                            'scores': [],
+                            'strengths': list(td.get('strengths', [])),
+                            'improvements': list(td.get('improvements', [])),
+                            'evidence': td.get('evidence', ''),
+                            'questions_attempted': 1,
+                            'questions_answered': td.get('questions_answered', 1)
+                        }
+                    combined_topics[name]['scores'].append(td['score'])
+
+            topic_details = [
+                {
+                    'topic_name': name,
+                    'score': round(sum(item['scores']) / len(item['scores'])),
+                    'strengths': item['strengths'][:3],
+                    'improvements': item['improvements'][:2],
+                    'evidence': item['evidence'],
+                    'questions_attempted': 1,
+                    'questions_answered': item['questions_answered']
+                }
+                for name, item in combined_topics.items()
+            ]
+            topic_scores = {item['topic_name']: item['score'] for item in topic_details}
+            eval_status = 'UNVERIFIED' if any(r.get('evaluation_status') == 'UNVERIFIED' for r in rich_results) else 'VERIFIED'
+        else:
+            # Fallback for simple accuracy percentage arrays
+            scores = [r.get('accuracy_percentage', 0) if isinstance(r, dict) else 0 for r in results]
+            test_case_avg = (sum(scores) / len(scores)) if scores else 0
+            overall_score = round(
+                validated_weights['test_cases'] * test_case_avg +
+                validated_weights['edge_cases'] * test_case_avg +
+                validated_weights['time_complexity'] * 85 +
+                validated_weights['space_complexity'] * 85 +
+                validated_weights['code_quality'] * 85
+            )
+            topic_scores = {
+                'Functional Correctness': round(test_case_avg),
+                'Edge-Case Handling': round(test_case_avg),
+                'Time Complexity': 85,
+                'Space Complexity': 85,
+                'Code Quality & Cleanliness': 85
+            }
+            topic_details = [
+                {
+                    'topic_name': k,
+                    'score': v,
+                    'strengths': [f"Candidate demonstrated competency in {k}."],
+                    'improvements': [f"Continue practicing advanced edge cases in {k}."],
+                    'evidence': f"Derived from {len(results)} test problem submissions.",
+                    'questions_attempted': len(results),
+                    'questions_answered': len(results)
+                }
+                for k, v in topic_scores.items()
+            ]
+            eval_status = 'VERIFIED'
     else:
-        overall_score = 70
+        overall_score = 0
+        topic_scores = {
+            'Functional Correctness': 0,
+            'Edge-Case Handling': 0,
+            'Time Complexity': 0,
+            'Space Complexity': 0,
+            'Code Quality & Cleanliness': 0
+        }
+        topic_details = []
+        eval_status = 'UNVERIFIED'
 
     # Groq AI evaluation on candidate coding strengths & weaknesses
     ai_prompt = f'''Evaluate this coding assessment performance:
@@ -342,27 +466,27 @@ Reply in concise plain text format with clear headers.'''
     except Exception:
         ai_response = "Dynamic Programming & Edge Cases require structured practice. Focus on time complexity and 2D matrix DP recurrence relations."
 
-    topic_scores = {
-        'Arrays & Hashing': min(100, overall_score + 10),
-        'Dynamic Programming': max(30, overall_score - 25),
-        'String Manipulation': min(100, overall_score + 5),
-    }
-
     attempt = submit_journey_attempt(user['id'], {
         'company_id': payload.company_id,
         'role_id': payload.role_id,
         'round_id': payload.round_id,
         'score': overall_score,
         'topic_scores': topic_scores,
+        'topic_details': topic_details,
+        'evaluation_method': f"coding_sandbox_{eval_status.lower()}",
         'time_seconds': payload.time_taken_seconds
     })
 
     return {
         'data': {
             'overall_score': overall_score,
+            'evaluation_status': eval_status,
             'status': 'PASSED' if overall_score >= 75 else 'PARTIAL' if overall_score >= 50 else 'FAILED',
             'violations_count': violation_count,
             'is_flagged': violation_count >= 3,
+            'topic_scores': topic_scores,
+            'topic_details': topic_details,
+            'weights_used': validated_weights,
             'ai_evaluation': ai_response,
             'journey_result': attempt
         },

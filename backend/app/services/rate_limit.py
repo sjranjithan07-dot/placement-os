@@ -24,6 +24,36 @@ def _redis():
     return _redis_client if _redis_client is not False else None
 
 
+def extract_client_ip(request) -> str:
+    """Extract real client IP, respecting trusted reverse proxies (e.g., Nginx)."""
+    raw_client = request.client.host if request.client else 'unknown'
+
+    # Check if proxy is trusted:
+    # 1. explicit trust_all_proxies
+    # 2. client matches trusted_proxies list
+    # 3. internal/loopback/docker network addresses (127.*, 10.*, 172.16-31.*, 192.168.*, ::1)
+    is_trusted = settings.trust_all_proxies or (raw_client in settings.trusted_proxies)
+    if not is_trusted and raw_client:
+        if raw_client.startswith(('127.', '10.', '192.168.', '::1')) or raw_client == 'localhost':
+            is_trusted = True
+        elif raw_client.startswith('172.'):
+            parts = raw_client.split('.')
+            if len(parts) >= 2 and parts[1].isdigit() and 16 <= int(parts[1]) <= 31:
+                is_trusted = True
+
+    if is_trusted:
+        real_ip = request.headers.get('x-real-ip')
+        if real_ip and real_ip.strip():
+            return real_ip.strip()
+        forwarded = request.headers.get('x-forwarded-for')
+        if forwarded:
+            ips = [ip.strip() for ip in forwarded.split(',') if ip.strip()]
+            if ips:
+                return ips[0]
+
+    return raw_client
+
+
 def enforce_request_limit(client_key: str) -> None:
     """Allow up to the configured number of API requests per minute per client."""
     limit = settings.api_rate_limit_per_minute

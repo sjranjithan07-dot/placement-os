@@ -21,6 +21,7 @@ import {
   Bell,
   ShieldCheck,
   ClipboardList,
+  School,
 } from 'lucide-react';
 import Tooltip from '../components/ui/Tooltip';
 import { useAuthStore } from '../store/authStore';
@@ -42,36 +43,17 @@ interface AdminNavGroup {
 
 const adminNavGroups: AdminNavGroup[] = [
   {
-    title: 'Placement Management',
+    title: 'Candidate Administration',
     items: [
-      { label: 'Dashboard Overview', path: '/app/admin?tab=dashboard', icon: LayoutDashboard, exactTab: 'dashboard' },
-      { label: 'Students Directory', path: '/app/admin?tab=students', icon: Users, badge: 'Live', exactTab: 'students' },
-      { label: 'Companies & Blueprints', path: '/app/admin?tab=companies', icon: Building2, exactTab: 'companies' },
-      { label: 'Question Bank', path: '/app/admin?tab=questions', icon: FileQuestion, exactTab: 'questions' },
-    ],
-  },
-  {
-    title: 'Analytics & Engagement',
-    items: [
-      { label: 'Placement Analytics', path: '/app/admin?tab=analytics', icon: BarChart3, exactTab: 'analytics' },
-      { label: 'Announcements', path: '/app/admin?tab=announcements', icon: Bell, exactTab: 'announcements' },
-    ],
-  },
-  {
-    title: 'Administration & System',
-    items: [
-      { label: 'Admin & Roles', path: '/app/admin?tab=roles', icon: ShieldCheck, exactTab: 'roles' },
-      { label: 'Audit Logs', path: '/app/admin?tab=audit_logs', icon: ClipboardList, exactTab: 'audit_logs' },
-      { label: 'System Settings', path: '/app/admin?tab=settings', icon: Settings, exactTab: 'settings' },
+      { label: 'Candidate Logins & Profiles', path: '/app/admin?tab=students', icon: Users, badge: 'Active', exactTab: 'students' },
+      { label: 'Student Feedback', path: '/app/admin?tab=feedback', icon: MessageSquare, badge: 'Live', exactTab: 'feedback' },
     ],
   },
 ];
 
 const mobileQuickTabs: AdminNavItem[] = [
-  { label: 'Dashboard', path: '/app/admin?tab=dashboard', icon: LayoutDashboard, exactTab: 'dashboard' },
-  { label: 'Students', path: '/app/admin?tab=students', icon: Users, exactTab: 'students' },
-  { label: 'Companies', path: '/app/admin?tab=companies', icon: Building2, exactTab: 'companies' },
-  { label: 'Analytics', path: '/app/admin?tab=analytics', icon: BarChart3, exactTab: 'analytics' },
+  { label: 'Candidate Logins', path: '/app/admin?tab=students', icon: Users, exactTab: 'students' },
+  { label: 'Feedback', path: '/app/admin?tab=feedback', icon: MessageSquare, exactTab: 'feedback' },
 ];
 
 export const AdminLayout: React.FC = () => {
@@ -92,9 +74,9 @@ export const AdminLayout: React.FC = () => {
     }
     if (location.pathname === '/app/admin') {
       const search = location.search;
-      const tabParam = new URLSearchParams(search).get('tab') || 'dashboard';
-      if (item.exactTab === 'dashboard') {
-        return !new URLSearchParams(search).get('tab') || tabParam === 'dashboard';
+      const tabParam = new URLSearchParams(search).get('tab') || 'students';
+      if (item.exactTab === 'students') {
+        return !new URLSearchParams(search).get('tab') || tabParam === 'students' || tabParam === 'dashboard';
       }
       return tabParam === item.exactTab;
     }

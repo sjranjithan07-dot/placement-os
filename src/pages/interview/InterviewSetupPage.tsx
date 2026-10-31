@@ -28,17 +28,57 @@ import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
+import { useUserStore } from '../../store/userStore';
+import { MOCK_COMPANIES } from '../../data/companies';
 
 export type InterviewType = 'HR' | 'Technical' | 'Behavioral' | 'Managerial' | 'Full Interview' | 'Project Deep-Dive';
 
 export const InterviewSetupPage: React.FC = () => {
   const navigate = useNavigate();
+  const { profile, targetRole: userTargetRole, targetCompanies: userTargetCompanies } = useUserStore();
+
+  // Dynamic Company & Role Selection
+  const defaultCompanyId = React.useMemo(() => {
+    const rawTarget = userTargetCompanies?.[0] || profile?.targetCompany || 'google';
+    const found = MOCK_COMPANIES.find(
+      (c) => c.id.toLowerCase() === rawTarget.toLowerCase() || c.name.toLowerCase() === rawTarget.toLowerCase()
+    );
+    return found ? found.id : 'google';
+  }, [userTargetCompanies, profile?.targetCompany]);
+
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>(defaultCompanyId);
+
+  const selectedCompany = React.useMemo(() => {
+    return MOCK_COMPANIES.find((c) => c.id === selectedCompanyId) || MOCK_COMPANIES[0];
+  }, [selectedCompanyId]);
+
+  const targetCompany = selectedCompany.name;
+  const targetRole = selectedCompany.role || userTargetRole || 'Software Engineer';
+  const selectedRoleId = `${selectedCompany.id}_swe`;
 
   // Setup options
   const [selectedType, setSelectedType] = useState<InterviewType>('Full Interview');
-  const [targetCompany] = useState('Google');
-  const [targetRole] = useState('Software Engineer');
   const [estimatedDuration] = useState('20–30 minutes');
+
+  // Map interview track to verified roundId in company blueprint
+  const selectedRoundId = React.useMemo(() => {
+    switch (selectedType) {
+      case 'Technical':
+        return 'round-2';
+      case 'Behavioral':
+        return 'round-4';
+      case 'Managerial':
+      case 'HR':
+        return 'round-4';
+      case 'Project Deep-Dive':
+        return 'round-3';
+      case 'Full Interview':
+      default:
+        return 'round-2';
+    }
+  }, [selectedType]);
+
+  const liveInterviewUrl = `/app/company-interview/${selectedCompany.id}/${selectedRoleId}/${selectedRoundId}`;
 
   // AI Project Deep-Dive State (Module 09)
   const [projectTitle, setProjectTitle] = useState('AI Interview Preparation System');
@@ -163,12 +203,31 @@ export const InterviewSetupPage: React.FC = () => {
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-3">
               <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="text-xs font-mono font-bold text-[#0070AD] dark:text-sky-300 uppercase tracking-wider bg-sky-100/80 dark:bg-sky-950/60 px-2.5 py-0.5 rounded-lg border border-sky-200 dark:border-sky-800/40 flex items-center gap-1.5 shadow-sm">
-                  <Building className="w-3.5 h-3.5" /> Target: {targetCompany}
+                <div className="flex items-center gap-2 bg-sky-100/90 dark:bg-sky-950/70 px-3 py-1.5 rounded-xl border border-sky-300 dark:border-sky-800/60 shadow-sm">
+                  <Building className="w-3.5 h-3.5 text-[#0070AD] dark:text-sky-300" />
+                  <span className="text-[11px] font-mono font-bold text-[#0070AD] dark:text-sky-300 uppercase tracking-wider">
+                    Company:
+                  </span>
+                  <select
+                    id="interview-company-select"
+                    value={selectedCompanyId}
+                    onChange={(e) => setSelectedCompanyId(e.target.value)}
+                    className="bg-transparent text-xs font-bold text-slate-900 dark:text-white focus:outline-none cursor-pointer pr-1"
+                  >
+                    {MOCK_COMPANIES.slice(0, 24).map((c) => (
+                      <option key={c.id} value={c.id} className="bg-white dark:bg-[#0B1528] text-slate-900 dark:text-white">
+                        {c.name} ({c.tier.replace('_', ' ')})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <span className="text-slate-300 dark:text-slate-600">•</span>
+                <span className="text-xs text-emerald-600 dark:text-emerald-400 font-mono font-semibold flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800/40 shadow-sm">
+                  <Briefcase className="w-3.5 h-3.5" /> {targetRole}
                 </span>
                 <span className="text-slate-300 dark:text-slate-600">•</span>
-                <span className="text-xs text-emerald-600 dark:text-emerald-400 font-mono font-semibold flex items-center gap-1">
-                  <Briefcase className="w-3.5 h-3.5" /> {targetRole}
+                <span className="text-xs font-mono text-purple-600 dark:text-purple-400 font-medium">
+                  CTC: {selectedCompany.avgPackage || 'Competitive'}
                 </span>
               </div>
 
@@ -177,7 +236,7 @@ export const InterviewSetupPage: React.FC = () => {
               </h1>
 
               <p className="text-sm text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
-                Conduct an immersive real-time simulated interview with Placement OS AI. Evaluates speech delivery, WPM velocity, STAR structure, body language posture, and technical depth against Google engineering rubrics.
+                Conduct an immersive real-time simulated interview with Placement OS AI. Evaluates speech delivery, WPM velocity, STAR structure, body language posture, and technical depth against {targetCompany} hiring rubrics.
               </p>
             </div>
 
@@ -484,7 +543,7 @@ export const InterviewSetupPage: React.FC = () => {
               Device Check
             </Button>
 
-            <Link to="/app/company-interview/google/swe/technical">
+            <Link to={liveInterviewUrl}>
               <Button
                 variant="primary"
                 size="sm"
@@ -522,7 +581,7 @@ export const InterviewSetupPage: React.FC = () => {
                 size="sm"
                 onClick={() => {
                   setIsDeviceCheckOpen(false);
-                  navigate('/app/company-interview/google/swe/technical');
+                  navigate(liveInterviewUrl);
                 }}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
               >

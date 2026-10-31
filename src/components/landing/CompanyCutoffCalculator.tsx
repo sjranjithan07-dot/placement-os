@@ -204,8 +204,8 @@ export const CompanyCutoffCalculator: React.FC = () => {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/[0.07] pb-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-500/10 border border-primary-500/30 text-[11px] font-mono text-primary-300 font-semibold uppercase tracking-wider">
-              <Sparkles className="w-3 h-3 text-primary-400" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0070AD]/15 border border-[#00C2FF]/40 text-[11px] font-mono text-[#00C2FF] font-bold uppercase tracking-wider shadow-[0_0_15px_rgba(0,194,255,0.2)]">
+              <Sparkles className="w-3.5 h-3.5 text-[#00C2FF] animate-pulse" />
               <span>Interactive Telemetry Simulator</span>
             </div>
             <h3 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">

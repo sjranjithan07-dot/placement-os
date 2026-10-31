@@ -19,14 +19,33 @@ export const GoogleCallbackPage: React.FC = () => {
     const processOAuthCallback = async () => {
       try {
         const params = new URLSearchParams(window.location.search);
-        const token = params.get('token');
-        const error = params.get('error');
+        let token = params.get('token');
+        const error = params.get('error') || params.get('error_description');
 
         if (error) {
           if (!isMounted) return;
           setStatus('error');
           setMessage(decodeURIComponent(error));
           return;
+        }
+
+        // Check hash parameters (Supabase OAuth default)
+        if (!token && window.location.hash) {
+          const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+          token = hashParams.get('access_token');
+        }
+
+        // Check active Supabase session
+        if (!token) {
+          try {
+            const { supabase } = await import('../../services/supabase');
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session?.access_token) {
+              token = session.access_token;
+            }
+          } catch (e) {
+            console.warn('Error reading Supabase session:', e);
+          }
         }
 
         if (!token) {
@@ -39,7 +58,15 @@ export const GoogleCallbackPage: React.FC = () => {
         localStorage.setItem('placement_os_token', token);
         setMessage('Establishing candidate workspace session…');
 
-        const { data: user } = await api.get<AuthUser>('/api/auth/me');
+        let user: AuthUser;
+        if (token.split('.').length === 3) {
+          // Sync Supabase JWT with backend
+          const syncRes = await api.post<{ user: AuthUser; token: string }>('/api/auth/supabase-sync', { access_token: token });
+          user = syncRes.data.user;
+        } else {
+          const { data } = await api.get<AuthUser>('/api/auth/me');
+          user = data;
+        }
         if (!isMounted) return;
 
         setUser(user);
@@ -48,6 +75,13 @@ export const GoogleCallbackPage: React.FC = () => {
         const userStoreState = useUserStore.getState();
         userStoreState.syncFromAuth(user);
         await userStoreState.fetchProfileFromBackend();
+
+        // Dispatch welcome / login notification email via Spring Boot institutional service
+        api.post('/api/institutional/notifications/welcome-email', {
+          userId: user.id,
+          userName: user.name,
+          userEmail: user.email,
+        }).catch(() => {});
 
         const isUserAdmin = isAdminUser(user);
         const hasCompletedOnboarding = isCandidateOnboarded(user, userStoreState.profile);

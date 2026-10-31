@@ -400,24 +400,45 @@ html.dark #main-content [class*="border-[#3"] {
 @keyframes pulseGlow {
   0%, 100% {
     opacity: 0.3;
-    filter: blur(80px);
+    transform: scale(1);
   }
   50% {
-    opacity: 0.6;
-    filter: blur(95px);
+    opacity: 0.55;
+    transform: scale(1.08);
   }
 }
 
 .animate-ambient-1 {
   animation: ambientDrift1 14s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .animate-ambient-2 {
   animation: ambientDrift2 18s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .animate-pulse-glow {
   animation: pulseGlow 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ambient-1,
+  .animate-ambient-2,
+  .animate-pulse-glow {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .animate-ambient-1,
+  .animate-ambient-2,
+  .animate-pulse-glow {
+    /* Freeze heavy background orb drifting on mobile to keep CPU idle */
+    animation: none !important;
+    opacity: 0.35;
+  }
 }
 
 /* Glow Utilities — Capgemini Brand Palette */

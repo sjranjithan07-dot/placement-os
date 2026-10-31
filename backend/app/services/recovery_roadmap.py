@@ -410,5 +410,91 @@ def generate_multi_company_recovery_plan(
         'updated_at': now.isoformat(),
     }
 
-    # Note: 7-day roadmap emails are admin-triggered only via POST /api/admin/roadmap-email
+    # Automated Email Notifications for Candidate (Roadmap Activation & Retest Reminder)
+    try:
+        from ..services.email_outbox import deliver_due
+        c_names_str = ', '.join([get_company_meta(c)['name'] for c in clean_companies])
+        weak_str = ', '.join(weak_topics) if weak_topics else 'Quantitative & Technical Foundations'
+        
+        # 1. Immediate Notification: Roadmap Activated with Scheduled Retest Date
+        assigned_body = f"""Hi {user_name},
+
+🎉 Your 7-Day Placement Recovery Roadmap is now ACTIVE!
+Tagline: Fail. Learn. Improve. Prepare. Attempt Again.
+
+🎯 Target Companies: {c_names_str}
+📌 Role: {target_role}
+⚠️ Priority Weak Areas Identified: {weak_str}
+📅 Scheduled Final Retest Date: {assessment_date}
+
+Daily Structured Plan:
+• Day 1-2: Core Common Quantitative & Algorithmic Foundations
+• Day 3-4: Multi-Company Pattern Drills ({c_names_str})
+• Day 5: High-Impact Targeted Weak Topic Surgery
+• Day 6: Practice Mock Diagnostic & Error Checklist
+• Day 7: Final Retest Mock Assessment (Verification Benchmark >= 75%)
+
+Access your interactive roadmap now:
+http://localhost:5173/app/roadmap?mode=recovery
+
+Best regards,
+Team PlacementOS"""
+
+        # Dispatch via Spring Boot Institutional Notification Service
+        try:
+            import urllib.request
+            spring_payload = json.dumps({
+                'userId': user_id,
+                'userName': user_name,
+                'userEmail': user_email,
+                'targetCompany': c_names_str,
+                'targetRole': target_role,
+                'retestDate': str(assessment_date),
+                'weakTopics': weak_topics,
+                'score': float(assessment_score)
+            }).encode('utf-8')
+            req = urllib.request.Request(
+                'http://127.0.0.1:8081/api/institutional/notifications/exam-recovery-email',
+                data=spring_payload,
+                headers={'Content-Type': 'application/json'}
+            )
+            urllib.request.urlopen(req, timeout=3)
+        except Exception:
+            pass
+
+        queue_email(
+            user_id=user_id,
+            email_type='RECOVERY_ROADMAP_ASSIGNED',
+            subject=f"PlacementOS: 7-Day Precision Recovery Roadmap Activated — Scheduled Retest: {assessment_date}",
+            body=assigned_body,
+            scheduled_for=now.isoformat()
+        )
+
+        # 2. Scheduled Retest Reminder Notification: Sent on Day 6
+        reminder_body = f"""Hi {user_name},
+
+⏰ PlacementOS Final Retest Reminder!
+Your Day 7 Final Recovery Assessment is scheduled for TOMORROW ({assessment_date}).
+
+You have progressed through 6 days of structured recovery drills for {c_names_str}.
+Please complete your Day 6 Revision Checklist today and ensure you are rested for tomorrow's timed retest benchmark.
+
+Retest Portal:
+http://localhost:5173/app/roadmap?mode=recovery
+
+Good luck!
+Team PlacementOS"""
+
+        queue_email(
+            user_id=user_id,
+            email_type='RECOVERY_RETEST_REMINDER',
+            subject=f"PlacementOS Retest Reminder: Your Final Assessment is Scheduled for Tomorrow ({assessment_date})",
+            body=reminder_body,
+            scheduled_for=reminder_date
+        )
+
+        deliver_due()
+    except Exception as exc:
+        pass
+
     return roadmap_data

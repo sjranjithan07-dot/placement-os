@@ -23,7 +23,7 @@ import {
 } from '../../services/placementCopilotService';
 import { useBrowserSpeech } from '../../hooks/useBrowserSpeech';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
-import robotWavingVideo from '../../assets/Robot_waving_hello_20261010182326.gif';
+import robotWavingVideo from '../../assets/robot-waving.webp';
 import robotMascotImg from '../../assets/robot-mascot.png';
 
 interface ChatMessage {
@@ -41,9 +41,9 @@ export const PlacementCopilot: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Show bot ONLY on public landing page ('/') and after-login workspace ('/app/*').
-  // Hide during 6-step calibration ('/onboarding') and auth routes.
-  const isAllowedPage = location.pathname === '/' || location.pathname.startsWith('/app');
+  // Show bot on ALL public pages ('/', '/about', '/features', '/pricing', '/login', '/register', etc.) and workspace ('/app/*').
+  // Only suppress during focused 6-step onboarding calibration or active timed mock interview.
+  const isAllowedPage = !location.pathname.startsWith('/onboarding') && !location.pathname.includes('/live-interview');
 
   const [isOpen, setIsOpen] = useState(false);
   const [showTooltip, setShowTooltip] = useState(true);

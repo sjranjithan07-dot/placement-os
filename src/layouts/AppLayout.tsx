@@ -32,6 +32,7 @@ import {
   MessageSquarePlus,
   Users,
   Mail,
+  GraduationCap,
 } from 'lucide-react';
 import Tooltip from '../components/ui/Tooltip';
 import Badge from '../components/ui/Badge';
@@ -57,6 +58,7 @@ const primaryNavItems: NavItem[] = [
   { label: 'Journey', path: '/app/journey', icon: Compass },
   { label: 'Assessments', path: '/app/assessment', icon: ClipboardList, badge: 'Diagnostic' },
   { label: 'Skill Gaps', path: '/app/skill-gaps', icon: AlertTriangle, badge: 'Focus' },
+  { label: 'Git & LeetCode Analyser', path: '/app/code-intelligence', icon: Code2, badge: 'Git/LC' },
   { label: 'Practice Hub', path: '/app/practice', icon: Code2 },
   { label: 'Adaptive Roadmap', path: '/app/roadmap', icon: Map },
   { label: 'Progress Tracking', path: '/app/progress', icon: LineChart, badge: 'Live' },

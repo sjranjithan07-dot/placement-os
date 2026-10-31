@@ -198,11 +198,28 @@ export const useUserStore = create<UserStoreState>()(
         try {
           const res = await api.get<UserProfile>('/api/profile');
           const remote = res.data;
+          const rawSkills = (remote as any)?.skills;
+          const currentSkills = get().skills;
+          let safeSkills: SkillCategoryGroup = currentSkills;
+          if (Array.isArray(rawSkills)) {
+            safeSkills = {
+              ...currentSkills,
+              technical: rawSkills,
+            };
+          } else if (rawSkills && typeof rawSkills === 'object') {
+            safeSkills = {
+              ...currentSkills,
+              ...rawSkills,
+            };
+          }
+
           set((state) => ({
             isProfileLoaded: true,
+            skills: safeSkills,
             profile: {
               ...state.profile,
               ...remote,
+              skills: safeSkills,
               onboarding_completed: Boolean((remote as any)?.onboarding_completed),
               onboarding_step: (remote as any)?.onboarding_step ?? state.profile.onboarding_step,
               targetCompany: (remote as any)?.targetCompany || state.profile.targetCompany,
@@ -225,10 +242,27 @@ export const useUserStore = create<UserStoreState>()(
         try {
           const res = await api.put<UserProfile>('/api/profile', updates);
           const saved = res.data;
+          const rawSkills = (saved as any)?.skills;
+          const currentSkills = get().skills;
+          let safeSkills: SkillCategoryGroup = currentSkills;
+          if (Array.isArray(rawSkills)) {
+            safeSkills = {
+              ...currentSkills,
+              technical: rawSkills,
+            };
+          } else if (rawSkills && typeof rawSkills === 'object') {
+            safeSkills = {
+              ...currentSkills,
+              ...rawSkills,
+            };
+          }
+
           set((state) => ({
+            skills: safeSkills,
             profile: {
               ...state.profile,
               ...saved,
+              skills: safeSkills,
               targetCompany: (saved as any)?.targetCompany || state.profile.targetCompany,
               targetCompanies: (saved as any)?.targetCompanies?.length
                 ? (saved as any).targetCompanies

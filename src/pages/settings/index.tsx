@@ -674,10 +674,13 @@ export const SettingsPage: React.FC = () => {
               <div className="space-y-4">
                 <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#14141C] border border-[#22222E]">
                   <div>
-                    <label htmlFor="settings-2fa" className="text-xs font-bold text-white block cursor-pointer">
-                      Two-Factor Authentication (2FA)
-                    </label>
-                    <span className="text-[11px] text-[#8E8EA0]">Require authenticator app passcode on new browser sessions</span>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="settings-2fa" className="text-xs font-bold text-white block cursor-pointer">
+                        Two-Factor Authentication (2FA)
+                      </label>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#20202E] text-[#8E8EA0] font-mono">Browser Preference</span>
+                    </div>
+                    <span className="text-[11px] text-[#8E8EA0]">Local preference preview — server-enforced TOTP requires institutional MFA activation</span>
                   </div>
                   <input
                     id="settings-2fa"
@@ -686,7 +689,7 @@ export const SettingsPage: React.FC = () => {
                     onChange={(e) => {
                       setTwoFactorAuth(e.target.checked);
                       localStorage.setItem('placementos_2fa', String(e.target.checked));
-                      triggerToast(e.target.checked ? '2FA authenticator passcode required on new logins' : '2FA passcode requirement disabled');
+                      triggerToast(e.target.checked ? '2FA browser preference saved' : '2FA browser preference disabled');
                     }}
                     className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
                   />
@@ -1025,10 +1028,13 @@ export const SettingsPage: React.FC = () => {
 
                 <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#14141C] border border-[#22222E]">
                   <div>
-                    <label htmlFor="settings-strict-fullscreen" className="text-xs font-bold text-white block cursor-pointer">
-                      Strict Fullscreen Assessment Mode
-                    </label>
-                    <span className="text-[11px] text-[#8E8EA0]">Warn or trigger proctor alert on window blur / tab switch</span>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="settings-strict-fullscreen" className="text-xs font-bold text-white block cursor-pointer">
+                        Strict Fullscreen Assessment Mode
+                      </label>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#20202E] text-[#8E8EA0] font-mono">Browser Preference</span>
+                    </div>
+                    <span className="text-[11px] text-[#8E8EA0]">Client-side window monitoring — triggers local proctor alerts on window blur or tab switch during practice</span>
                   </div>
                   <input
                     id="settings-strict-fullscreen"
@@ -1037,7 +1043,7 @@ export const SettingsPage: React.FC = () => {
                     onChange={(e) => {
                       setStrictFullscreen(e.target.checked);
                       localStorage.setItem('placementos_strict_fullscreen', String(e.target.checked));
-                      triggerToast(e.target.checked ? 'Strict fullscreen proctoring enforced' : 'Proctoring mode relaxed');
+                      triggerToast(e.target.checked ? 'Fullscreen assessment preference enabled' : 'Fullscreen assessment preference disabled');
                     }}
                     className="w-4 h-4 rounded text-primary-600 focus-visible:ring-2 focus-visible:ring-primary-400 bg-[#1E1E28] border-[#2E2E3E] cursor-pointer"
                   />

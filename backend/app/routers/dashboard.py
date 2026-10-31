@@ -623,16 +623,53 @@ def analytics_telemetry(user: dict = Depends(current_user)):
     }
 
 
-def _get_weights_for_company(company_id: str, tier: str = 'TIER_1') -> dict[str, float]:
+def _get_weights_for_company(company_id: str, tier: str = 'TIER_1', bp_weights: dict = None) -> dict[str, float]:
     """Retrieve verified evaluation weights for company blueprint, guaranteeing sum == 1.0."""
+    if bp_weights and isinstance(bp_weights, dict) and len(bp_weights) == 3:
+        tot = sum(bp_weights.values())
+        if abs(tot - 1.0) < 0.001:
+            return dict(bp_weights)
+        if tot > 0:
+            return {k: round(v / tot, 4) for k, v in bp_weights.items()}
+
     w_map = {
         "amazon": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
         "google": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
         "microsoft": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+        "adobe": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+        "atlassian": {"aptitude": 0.15, "coding": 0.50, "interview": 0.35},
+        "flipkart": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+        "uber": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+        "salesforce": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+        "apple": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+        "walmart": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+        "goldman_sachs": {"aptitude": 0.25, "coding": 0.45, "interview": 0.30},
+        "linkedin": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
         "cisco": {"aptitude": 0.30, "coding": 0.40, "interview": 0.30},
         "zoho": {"aptitude": 0.25, "coding": 0.50, "interview": 0.25},
+        "intuit": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+        "phonepe": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+        "razorpay": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+        "swiggy": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+        "zomato": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+        "meesho": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+        "cred": {"aptitude": 0.15, "coding": 0.55, "interview": 0.30},
+        "freshworks": {"aptitude": 0.25, "coding": 0.45, "interview": 0.30},
+        "groww": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+        "zerodha": {"aptitude": 0.15, "coding": 0.50, "interview": 0.35},
+        "postman": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
+        "oracle": {"aptitude": 0.25, "coding": 0.45, "interview": 0.30},
+        "jpmorgan": {"aptitude": 0.25, "coding": 0.45, "interview": 0.30},
+        "wells_fargo": {"aptitude": 0.30, "coding": 0.40, "interview": 0.30},
         "tcs": {"aptitude": 0.45, "coding": 0.30, "interview": 0.25},
         "infosys": {"aptitude": 0.45, "coding": 0.30, "interview": 0.25},
+        "wipro": {"aptitude": 0.45, "coding": 0.30, "interview": 0.25},
+        "cognizant": {"aptitude": 0.40, "coding": 0.35, "interview": 0.25},
+        "accenture": {"aptitude": 0.40, "coding": 0.35, "interview": 0.25},
+        "capgemini": {"aptitude": 0.40, "coding": 0.35, "interview": 0.25},
+        "hcl": {"aptitude": 0.45, "coding": 0.30, "interview": 0.25},
+        "tech_mahindra": {"aptitude": 0.45, "coding": 0.30, "interview": 0.25},
+        "deloitte": {"aptitude": 0.40, "coding": 0.30, "interview": 0.30},
     }
     tier_map = {
         "TIER_1": {"aptitude": 0.20, "coding": 0.50, "interview": 0.30},
@@ -676,7 +713,7 @@ def get_dashboard_data(
     bp = get_company(selected_company)
     company_name = bp.get('name', selected_company.title()) if bp else selected_company.title()
     company_tier = bp.get('tier', 'TIER_1') if bp else 'TIER_1'
-    weights = _get_weights_for_company(selected_company, company_tier)
+    weights = _get_weights_for_company(selected_company, company_tier, bp.get('evaluation_weights') if bp else None)
 
     # Check baseline status
     with connection() as db:

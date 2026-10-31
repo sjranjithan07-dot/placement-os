@@ -26,7 +26,20 @@ export default {
         'outline-variant':          'rgba(255, 255, 255, 0.06)',
 
         // Primary — Capgemini Royal Blue
-        'primary':                  '#0070ad',
+        'primary': {
+          50:  '#f0f9ff',
+          100: '#e0f2fe',
+          200: '#bae6fd',
+          300: '#7dd3fc',
+          400: '#00c2ff',
+          500: '#0070ad',
+          600: '#005a8c',
+          700: '#004870',
+          800: '#003754',
+          900: '#00263a',
+          950: '#02182b',
+          DEFAULT: '#0070ad',
+        },
         'on-primary':               '#ffffff',
         'primary-container':        '#005a8c',
         'on-primary-container':     '#e0f2fe',
@@ -37,7 +50,19 @@ export default {
         'inverse-primary':          '#00c2ff',
 
         // Secondary — Capgemini Cyan
-        'secondary':                '#00c2ff',
+        'secondary': {
+          50:  '#ecfeff',
+          100: '#cffafe',
+          200: '#a5f3fc',
+          300: '#67e8f9',
+          400: '#22d3ee',
+          500: '#00c2ff',
+          600: '#0891b2',
+          700: '#0e7490',
+          800: '#155e75',
+          900: '#164e63',
+          DEFAULT: '#00c2ff',
+        },
         'on-secondary':             '#071326',
         'secondary-container':      '#008abf',
         'on-secondary-container':   '#ffffff',

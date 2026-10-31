@@ -26,7 +26,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useBrowserSpeech } from '../../hooks/useBrowserSpeech';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
 import { queryPlacementCopilot } from '../../services/placementCopilotService';
-import robotWavingVideo from '../../assets/Robot_waving_hello_20261010182326.gif';
+import robotWavingVideo from '../../assets/robot-waving.webp';
 import robotMascotImg from '../../assets/robot-mascot.png';
 
 const QUICK_ACTION_ICONS: Record<string, React.ElementType> = {

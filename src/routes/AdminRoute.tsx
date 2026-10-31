@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuthStore, isAdminUser } from '../store/authStore';
-import AccessDeniedPage from '../pages/error/AccessDeniedPage';
+import NotFoundPage from '../pages/error/NotFoundPage';
 
 export interface AdminRouteProps {
   children?: React.ReactNode;
@@ -56,14 +56,11 @@ export const AdminRoute: React.FC<AdminRouteProps> = ({ children }) => {
     );
   }
 
-  // Not signed in: redirect to login
-  if (!isAuthenticated || !localStorage.getItem('placement_os_token')) {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
-  }
-
-  // Signed in as normal student: show Access Denied view
-  if (!isAdminUser(user)) {
-    return <AccessDeniedPage />;
+  // Completely secret from unauthorized users:
+  // If unauthenticated or not an admin, render NotFoundPage (404)
+  // Regular students or visitors will perceive the URL as non-existent.
+  if (!isAuthenticated || !localStorage.getItem('placement_os_token') || !isAdminUser(user)) {
+    return <NotFoundPage />;
   }
 
   return children ? <>{children}</> : <Outlet />;
