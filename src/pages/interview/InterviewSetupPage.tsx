@@ -98,6 +98,7 @@ export const InterviewSetupPage: React.FC = () => {
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
+  const checkIdRef = useRef(0);
 
   const interviewTypes = [
     {
@@ -153,6 +154,7 @@ export const InterviewSetupPage: React.FC = () => {
   ];
 
   const stopDevices = useCallback(() => {
+    checkIdRef.current += 1;
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -172,6 +174,7 @@ export const InterviewSetupPage: React.FC = () => {
 
   const handleStartDeviceCheck = async () => {
     stopDevices();
+    const checkId = checkIdRef.current;
     setIsDeviceCheckOpen(true);
     setIsCheckingDevices(true);
     setCameraStatus('pending');
@@ -190,6 +193,10 @@ export const InterviewSetupPage: React.FC = () => {
       }
     }
 
+    if (checkId !== checkIdRef.current) {
+      stream?.getTracks().forEach((t) => t.stop());
+      return;
+    }
     streamRef.current = stream;
     setCameraStatus(stream?.getVideoTracks().length ? 'ok' : 'unavailable');
     const hasAudio = !!stream?.getAudioTracks().length;
