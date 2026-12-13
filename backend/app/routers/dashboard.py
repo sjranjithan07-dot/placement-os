@@ -207,13 +207,16 @@ def skill_profile(user: dict = Depends(current_user)):
 
     topic_maps = [load(a['breakdown']).get('topic_scores', {}) for a in attempts]
 
-    def avg(key_aliases: list[str]) -> int:
-        vals = [s.get(k, 0) for s in topic_maps for k in key_aliases if s.get(k)]
+    def avg(keywords: list[str]) -> int:
+        vals = [
+            float(v) for s in topic_maps for k, v in s.items()
+            if isinstance(v, (int, float)) and any(w in k.lower() for w in keywords)
+        ]
         return round(sum(vals) / len(vals)) if vals else 0
 
-    coding_avg    = avg(['Arrays', 'Coding', 'DSA'])
-    aptitude_avg  = avg(['Aptitude', 'Logic', 'Quantitative'])
-    interview_avg = avg(['Interview', 'Behavioral', 'STAR'])
+    coding_avg    = avg(['array', 'coding', 'dsa', 'algorithm', 'data structure', 'programming'])
+    aptitude_avg  = avg(['aptitude', 'logic', 'quant', 'verbal', 'reasoning', 'interpretation'])
+    interview_avg = avg(['interview', 'behavio', 'star', 'communication'])
 
     data = [
         {
