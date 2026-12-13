@@ -21,8 +21,8 @@ export const TargetCompanyModal: React.FC<TargetCompanyModalProps> = ({
   const { profile, updateProfile } = useUserStore();
   const currentTargets = profile.targetCompanies?.length
     ? profile.targetCompanies
-    : ['amazon', 'google', 'tcs'];
-  const currentPrimary = profile.targetCompany || currentTargets[0] || 'amazon';
+    : [];
+  const currentPrimary = profile.targetCompany || currentTargets[0] || '';
 
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>(currentTargets);
   const [primaryCompany, setPrimaryCompany] = useState<string>(currentPrimary);
@@ -64,6 +64,10 @@ export const TargetCompanyModal: React.FC<TargetCompanyModalProps> = ({
   };
 
   const handleSave = async () => {
+    if (selectedCompanies.length === 0) {
+      setErrorMsg('Select at least 1 target company.');
+      return;
+    }
     setSaving(true);
     setErrorMsg(null);
     try {
