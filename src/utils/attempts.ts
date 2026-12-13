@@ -23,7 +23,7 @@ export interface TelemetryResponse {
 
 export const categorizeRound = (roundId: string | null | undefined): AttemptCategory => {
   const r = (roundId || '').toLowerCase();
-  if (/interview|hr|tech|round[-_]?3|behav/.test(r)) return 'interview';
+  if (/interview|hr|tech|behav|round[-_]?([3-9]|\d{2,})/.test(r)) return 'interview';
   if (/cod|dsa|round[-_]?2/.test(r)) return 'coding';
   return 'aptitude';
 };
