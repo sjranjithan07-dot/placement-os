@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -32,6 +32,8 @@ import { useUserStore } from '../../store/userStore';
 import { MOCK_COMPANIES } from '../../data/companies';
 
 export type InterviewType = 'HR' | 'Technical' | 'Behavioral' | 'Managerial' | 'Full Interview' | 'Project Deep-Dive';
+
+type DeviceStatus = 'pending' | 'ok' | 'unavailable';
 
 export const InterviewSetupPage: React.FC = () => {
   const navigate = useNavigate();
@@ -81,25 +83,21 @@ export const InterviewSetupPage: React.FC = () => {
   const liveInterviewUrl = `/app/company-interview/${selectedCompany.id}/${selectedRoleId}/${selectedRoundId}`;
 
   // AI Project Deep-Dive State (Module 09)
-  const [projectTitle, setProjectTitle] = useState('AI Interview Preparation System');
-  const [projectRepo, setProjectRepo] = useState('https://github.com/ranjithan/placementos');
-  const [projectStack, setProjectStack] = useState('React 19, FastAPI, PostgreSQL, Whisper, OpenCV');
+  const [projectTitle, setProjectTitle] = useState('');
+  const [projectRepo, setProjectRepo] = useState('');
+  const [projectStack, setProjectStack] = useState('');
   const [projectFocus, setProjectFocus] = useState('Architecture & Scalability');
 
   // Device Check Simulation States
   const [isDeviceCheckOpen, setIsDeviceCheckOpen] = useState(false);
   const [isCheckingDevices, setIsCheckingDevices] = useState(false);
-  const [micVolume, setMicVolume] = useState<number>(68);
-  const [deviceCheckComplete, setDeviceCheckComplete] = useState<boolean>(false);
-  const [isTestingAudioEcho, setIsTestingAudioEcho] = useState(false);
-
-  // Animate audio level bars for simulated microphone
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setMicVolume(Math.floor(45 + Math.random() * 45));
-    }, 180);
-    return () => clearInterval(interval);
-  }, []);
+  const [micVolume, setMicVolume] = useState<number>(0);
+  const [cameraStatus, setCameraStatus] = useState<DeviceStatus>('pending');
+  const [micStatus, setMicStatus] = useState<DeviceStatus>('pending');
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef<number | null>(null);
 
   const interviewTypes = [
     {
@@ -154,20 +152,74 @@ export const InterviewSetupPage: React.FC = () => {
     },
   ];
 
-  const handleStartDeviceCheck = () => {
-    setIsCheckingDevices(true);
+  const stopDevices = useCallback(() => {
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    void audioCtxRef.current?.close();
+    audioCtxRef.current = null;
+    setMicVolume(0);
+  }, []);
+
+  useEffect(() => stopDevices, [stopDevices]);
+
+  useEffect(() => {
+    if (isDeviceCheckOpen && cameraStatus === 'ok' && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+    }
+  }, [isDeviceCheckOpen, cameraStatus]);
+
+  const handleStartDeviceCheck = async () => {
+    stopDevices();
     setIsDeviceCheckOpen(true);
-    setTimeout(() => {
-      setIsCheckingDevices(false);
-      setDeviceCheckComplete(true);
-    }, 1200);
+    setIsCheckingDevices(true);
+    setCameraStatus('pending');
+    setMicStatus('pending');
+
+    let stream: MediaStream | null = null;
+    if (navigator.mediaDevices?.getUserMedia) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      } catch {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch {
+          stream = null;
+        }
+      }
+    }
+
+    streamRef.current = stream;
+    setCameraStatus(stream?.getVideoTracks().length ? 'ok' : 'unavailable');
+    const hasAudio = !!stream?.getAudioTracks().length;
+    setMicStatus(hasAudio ? 'ok' : 'unavailable');
+
+    if (stream && hasAudio) {
+      const ctx = new AudioContext();
+      audioCtxRef.current = ctx;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Uint8Array(analyser.fftSize);
+      const tick = () => {
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (let k = 0; k < buf.length; k++) {
+          const v = (buf[k] - 128) / 128;
+          sum += v * v;
+        }
+        setMicVolume(Math.min(100, Math.round(Math.sqrt(sum / buf.length) * 300)));
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      tick();
+    }
+    setIsCheckingDevices(false);
   };
 
-  const handleTestEcho = () => {
-    setIsTestingAudioEcho(true);
-    setTimeout(() => {
-      setIsTestingAudioEcho(false);
-    }, 2000);
+  const closeDeviceCheck = () => {
+    stopDevices();
+    setIsDeviceCheckOpen(false);
   };
 
   return (
@@ -558,29 +610,33 @@ export const InterviewSetupPage: React.FC = () => {
       </Card>
 
       {/* ============================================================
-          SIMULATED DEVICE CHECK MODAL (Zero WebRTC / Pure Mock)
+          DEVICE CHECK MODAL (browser camera & microphone)
       ============================================================ */}
       <Modal
         isOpen={isDeviceCheckOpen}
-        onClose={() => setIsDeviceCheckOpen(false)}
+        onClose={closeDeviceCheck}
         title="Hardware & Environment Diagnostics"
-        description="Verify audio waveform capture, camera angle framing, and ambient acoustic levels."
+        description="Checks that your browser can access your camera and microphone."
         maxWidth="lg"
         footer={
           <div className="flex items-center justify-between w-full">
             <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-semibold">
-              <CheckCircle2 className="w-3.5 h-3.5" /> All diagnostic checks passed
+              {isCheckingDevices
+                ? 'Requesting device access...'
+                : micStatus === 'ok'
+                ? <><CheckCircle2 className="w-3.5 h-3.5" /> Microphone ready{cameraStatus === 'ok' ? ' • Camera ready' : ' • Camera unavailable'}</>
+                : <><AlertTriangle className="w-3.5 h-3.5" /> Microphone unavailable, you can still type answers</>}
             </span>
 
             <div className="flex items-center gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setIsDeviceCheckOpen(false)}>
+              <Button variant="secondary" size="sm" onClick={closeDeviceCheck}>
                 Done
               </Button>
               <Button
                 variant="primary"
                 size="sm"
                 onClick={() => {
-                  setIsDeviceCheckOpen(false);
+                  closeDeviceCheck();
                   navigate(liveInterviewUrl);
                 }}
                 rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
@@ -596,31 +652,17 @@ export const InterviewSetupPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Left: Camera Frame Simulation */}
             <div className="aspect-video rounded-2xl bg-slate-100 dark:bg-[#09090D] border border-slate-200 dark:border-[#22222E] overflow-hidden relative flex flex-col justify-between p-3 shadow-inner">
-              <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-slate-200/50 to-slate-100 dark:from-[#14141E] dark:to-[#0A0A0F]">
-                {/* Facial Mesh Reticle */}
-                <div className="relative w-28 h-36 border-2 border-dashed border-emerald-500/70 rounded-2xl flex flex-col items-center justify-center shadow-sm">
-                  <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 bg-white/90 dark:bg-[#08080C] px-2 py-0.5 rounded-full border border-emerald-300 dark:border-emerald-800/40 font-bold">
-                    FACE DETECTED
-                  </span>
-                  <div className="mt-2 text-[9px] font-mono text-slate-600 dark:text-slate-400 text-center">
-                    Framing: Optimal<br />Eye Contact: 84%
-                  </div>
+              {cameraStatus === 'ok' ? (
+                <video ref={videoRef} autoPlay muted playsInline className="absolute inset-0 w-full h-full object-cover" />
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center text-[11px] font-mono text-slate-500 dark:text-slate-400 text-center px-4">
+                  {cameraStatus === 'pending' ? 'Requesting camera access...' : 'Camera unavailable (permission denied or no device)'}
                 </div>
-              </div>
-
-              {/* Status Pills */}
+              )}
               <div className="relative z-10 flex items-center justify-between text-[10px] font-mono">
                 <span className="bg-white/90 dark:bg-[#0A0A0F]/80 px-2 py-0.5 rounded-md text-slate-800 dark:text-white border border-slate-200 dark:border-[#22222E] flex items-center gap-1 shadow-sm">
-                  <Video className="w-3 h-3 text-emerald-500" /> 1080p HD Video
+                  <Video className="w-3 h-3" /> {cameraStatus === 'ok' ? 'Camera live' : 'No camera'}
                 </span>
-                <span className="bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded-md border border-emerald-300 dark:border-emerald-700/50 font-semibold">
-                  Lighting: Good (94%)
-                </span>
-              </div>
-
-              <div className="relative z-10 flex items-center justify-between text-[10px] font-mono text-slate-600 dark:text-slate-400">
-                <span>Position: Centered</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Ready</span>
               </div>
             </div>
 
@@ -632,14 +674,16 @@ export const InterviewSetupPage: React.FC = () => {
                     <Mic className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
                     Microphone Input
                   </span>
-                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">Connected</span>
+                  <span className="text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-300">
+                    {micStatus === 'ok' ? 'Connected' : micStatus === 'pending' ? 'Checking...' : 'Unavailable'}
+                  </span>
                 </div>
 
                 {/* Animated VU Sound Bar */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                    <span>Voice Waveform Meter</span>
-                    <span className="font-bold">{micVolume} dB</span>
+                    <span>Input Level (speak to test)</span>
+                    <span className="font-bold">{micVolume}%</span>
                   </div>
                   <div className="h-3 w-full bg-slate-100 dark:bg-[#14141E] rounded-full overflow-hidden flex items-center p-0.5 gap-0.5 border border-slate-200 dark:border-transparent">
                     {Array.from({ length: 24 }).map((_, i) => {
@@ -662,30 +706,6 @@ export const InterviewSetupPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Echo Test Simulation */}
-              <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-[#1C1C28]">
-                <div className="flex items-center justify-between text-[11px] font-mono text-slate-600 dark:text-slate-400">
-                  <span>Echo Test Loopback:</span>
-                  <button
-                    onClick={handleTestEcho}
-                    disabled={isTestingAudioEcho}
-                    className="text-[#0070AD] dark:text-sky-300 hover:underline flex items-center gap-1 text-xs font-semibold"
-                  >
-                    <Volume2 className="w-3 h-3" />
-                    <span>{isTestingAudioEcho ? 'Playing echo...' : 'Test Sound'}</span>
-                  </button>
-                </div>
-
-                <div className="p-2 rounded-lg bg-slate-50 dark:bg-[#111118] border border-slate-200 dark:border-[#1E1E28] text-[11px] font-mono text-slate-600 dark:text-slate-400 flex items-center justify-between">
-                  <span>Ambient Noise:</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">28 dB (Quiet Studio)</span>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                <span>Noise Suppression: Active</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Passed</span>
-              </div>
             </div>
           </div>
 

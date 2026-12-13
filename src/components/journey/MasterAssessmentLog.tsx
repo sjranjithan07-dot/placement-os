@@ -241,8 +241,8 @@ export const MasterAssessmentLogView: React.FC<MasterAssessmentLogViewProps> = (
 
     const fetchRealSummary = async () => {
       try {
-        const res = await api.get<{ status: number; data: { companies: any[] } }>('/api/history/company-summary');
-        const realCompanies = res.data?.data?.companies || [];
+        const res = await api.get<{ companies: any[] }>('/api/history/company-summary');
+        const realCompanies = res.data?.companies || [];
 
         setCompanyLogs((prevLogs) => {
           return prevLogs.map((comp) => {

@@ -35,6 +35,33 @@ import { Github } from '../../components/common/Icons';
 
 type IntelligenceTab = 'github' | 'leetcode';
 
+interface GithubProject {
+  name: string;
+  tech: string;
+  stars: number;
+  desc: string;
+  category: string;
+  repoUrl: string;
+}
+
+interface GithubAuditState {
+  verdict: string;
+  advice: string;
+  suitabilityRating: string;
+  missingMajorProjects: { title: string; tech: string; reason: string }[];
+  architectureChecklist: { item: string; status: boolean }[];
+  projects: GithubProject[];
+}
+
+interface LeetcodeState {
+  totalSolved: number;
+  easy: number;
+  medium: number;
+  hard: number;
+  ranking: string | null;
+  topicPriorities: { topic: string; weight: string; status: string }[];
+}
+
 export const CodeIntelligencePage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuthStore();
@@ -46,73 +73,37 @@ export const CodeIntelligencePage: React.FC = () => {
   const benchmark = getCompanyDsaBenchmark(primaryCompany);
 
   const [githubHandle, setGithubHandle] = useState<string>(
-    (profile as any)?.github || (profile as any)?.githubRepo || 'ranjithan-dev'
+    (profile as any)?.github || (profile as any)?.githubRepo || ''
   );
   const [leetcodeHandle, setLeetcodeHandle] = useState<string>(
-    (profile as any)?.leetcode || 'ranjithan_code'
+    (profile as any)?.leetcode || ''
   );
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [auditSuccess, setAuditSuccess] = useState(false);
 
-  // GitHub Analysis Data
-  const [githubAudit, setGithubAudit] = useState({
-    verdict: `⚠️ Innum Major Production Projects Thevai for ${primaryCompany}`,
-    advice: `Indha projects basic full-stack & microservice level-la irukku, but ${primaryCompany} tier-1 interview shortlist-ku idhellaam mattum podhadhu! Innum major production-grade projects panni vechiko (e.g. Distributed Caching, High-Concurrency Queue, Event-Driven Architecture).`,
-    suitabilityRating: 'Moderate Fit (Needs 1 Major Distributed Systems Project)',
-    missingMajorProjects: [
-      { title: 'Distributed Key-Value Store / Cache', tech: 'Go or Java, Raft Consensus, gRPC', reason: `Evaluates concurrency and fault tolerance for ${primaryCompany}` },
-      { title: 'High-Throughput Message Queue / Event Bus', tech: 'Kafka / RabbitMQ, Redis, Node or Python', reason: `Demonstrates event-driven scale tested at ${primaryCompany}` },
-      { title: 'Large Scale Database Indexing / Sharding Simulation', tech: 'PostgreSQL, Redis, B-Tree implementation', reason: `Demonstrates deep database internals for ${primaryCompany}` }
-    ],
-    architectureChecklist: [
-      { item: 'Multi-Tier REST Architecture', status: true },
-      { item: 'Type Safety & Schema Validation', status: true },
-      { item: 'Docker Containerization Ready', status: true },
-      { item: 'High-Concurrency Caching / Queue', status: false }
-    ],
-    projects: [
-      {
-        name: 'PlacementOS Engine',
-        tech: 'React, TypeScript, FastAPI, Python',
-        stars: 14,
-        desc: 'Production-grade AI mock test suite with Monaco editor, speech telemetry, and real-time proctoring.',
-        category: 'Full-Stack Platform',
-        repoUrl: `https://github.com/${githubHandle}/placementos-engine`,
-        suitabilityScore: 78,
-        tags: ['FastAPI Backend', 'Monaco Code Runner', 'Speech Telemetry']
-      },
-      {
-        name: 'Distributed Cohort System',
-        tech: 'Spring Boot, Java 21, PostgreSQL',
-        stars: 9,
-        desc: 'Institutional placement analytics microservice with automated notification pipelines and audit trails.',
-        category: 'Backend Microservices',
-        repoUrl: `https://github.com/${githubHandle}/distributed-cohort-system`,
-        suitabilityScore: 82,
-        tags: ['Spring Boot 3', 'PostgreSQL DB', 'Email Outbox Pipeline']
-      }
-    ]
+  const [auditError, setAuditError] = useState('');
+
+  // GitHub Analysis Data (filled only from /api/audit/profiles)
+  const [githubAudit, setGithubAudit] = useState<GithubAuditState>({
+    verdict: 'Run an audit to analyze your public GitHub repositories.',
+    advice: '',
+    suitabilityRating: 'Not audited',
+    missingMajorProjects: [],
+    architectureChecklist: [],
+    projects: [],
   });
 
-  // LeetCode Analysis Data
-  const [leetcodeStats, setLeetcodeStats] = useState({
-    totalSolved: 74,
-    easy: 38,
-    medium: 31,
-    hard: 5,
-    acceptanceRate: '68.4%',
-    ranking: 'Top 18%',
-    topicPriorities: [
-      { topic: 'Trees & Binary Search Trees', weight: 'High (28%)', status: 'Needs 12 more mediums' },
-      { topic: 'Sliding Window & Two Pointers', weight: 'High (24%)', status: 'Needs 8 more mediums' },
-      { topic: 'Dynamic Programming & Memoization', weight: 'High (22%)', status: 'Needs 15 more mediums' },
-      { topic: 'Heaps & Priority Queues', weight: 'Medium (16%)', status: 'Needs 6 more mediums' },
-      { topic: 'Graph Traversal (BFS/DFS)', weight: 'Medium (10%)', status: 'Needs 5 more mediums' }
-    ]
+  // LeetCode Analysis Data (filled only from /api/audit/profiles)
+  const [leetcodeStats, setLeetcodeStats] = useState<LeetcodeState>({
+    totalSolved: 0,
+    easy: 0,
+    medium: 0,
+    hard: 0,
+    ranking: null,
+    topicPriorities: [],
   });
 
-  const [newRepoInput, setNewRepoInput] = useState('');
 
   // Fetch or trigger audit from backend
   const fetchAuditData = async () => {
@@ -123,34 +114,35 @@ export const CodeIntelligencePage: React.FC = () => {
         leetcode: leetcodeHandle,
         target_company: primaryCompany
       });
-      if (res.data?.data) {
-        const data = res.data.data;
-        if (data.github) {
-          setGithubAudit(prev => ({
-            ...prev,
-            verdict: data.github.verdict || prev.verdict,
-            advice: data.github.advice || prev.advice,
-            suitabilityRating: data.github.suitability_rating || prev.suitabilityRating,
-            missingMajorProjects: data.github.missing_major_projects || prev.missingMajorProjects,
-            projects: data.github.projects || prev.projects
-          }));
-        }
-        if (data.leetcode) {
-          setLeetcodeStats(prev => ({
-            ...prev,
-            totalSolved: data.leetcode.total_solved || 74,
-            easy: data.leetcode.easy || 38,
-            medium: data.leetcode.medium || 31,
-            hard: data.leetcode.hard || 5,
-            ranking: data.leetcode.ranking || 'Top 18%',
-            topicPriorities: data.leetcode.topic_priorities || prev.topicPriorities
-          }));
-        }
+      const data = res.data;
+      if (data?.github) {
+        setGithubAudit({
+          verdict: data.github.verdict,
+          advice: data.github.advice,
+          suitabilityRating: data.github.suitability_rating,
+          missingMajorProjects: data.github.missing_major_projects ?? [],
+          architectureChecklist: data.github.architecture_checklist ?? [],
+          projects: data.github.projects ?? [],
+        });
+        if (data.github.handle) setGithubHandle(data.github.handle);
       }
+      if (data?.leetcode) {
+        setLeetcodeStats({
+          totalSolved: data.leetcode.total_solved ?? 0,
+          easy: data.leetcode.easy ?? 0,
+          medium: data.leetcode.medium ?? 0,
+          hard: data.leetcode.hard ?? 0,
+          ranking: data.leetcode.ranking ?? null,
+          topicPriorities: data.leetcode.topic_priorities ?? [],
+        });
+        if (data.leetcode.handle) setLeetcodeHandle(data.leetcode.handle);
+      }
+      setAuditError('');
       setAuditSuccess(true);
       setTimeout(() => setAuditSuccess(false), 3000);
     } catch (err) {
       console.warn('Backend audit sync error:', err);
+      setAuditError('Could not run the profile audit. Please try again.');
     } finally {
       setIsRefreshing(false);
     }
@@ -162,28 +154,6 @@ export const CodeIntelligencePage: React.FC = () => {
 
   const problemGap = Math.max(0, benchmark.targetCount - leetcodeStats.totalSolved);
   const progressPercent = Math.min(100, Math.round((leetcodeStats.totalSolved / benchmark.targetCount) * 100));
-
-  const addCustomProject = () => {
-    if (!newRepoInput.trim()) return;
-    const name = newRepoInput.trim();
-    setGithubAudit(prev => ({
-      ...prev,
-      projects: [
-        ...prev.projects,
-        {
-          name,
-          tech: 'TypeScript, Python, Docker',
-          stars: 3,
-          desc: 'Verified repository added from candidate GitHub profile.',
-          category: 'Software Application',
-          repoUrl: `https://github.com/${githubHandle}/${name.toLowerCase().replace(/\s+/g, '-')}`,
-          suitabilityScore: 70,
-          tags: ['Git Verified', 'Clean Architecture']
-        }
-      ]
-    }));
-    setNewRepoInput('');
-  };
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070D18] text-slate-900 dark:text-white p-4 sm:p-6 lg:p-8 font-sans">
@@ -229,6 +199,12 @@ export const CodeIntelligencePage: React.FC = () => {
           </div>
         </div>
 
+        {auditError && (
+          <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-semibold">
+            {auditError}
+          </div>
+        )}
+
         {/* ── Notification Banner ── */}
         {auditSuccess && (
           <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
@@ -265,10 +241,10 @@ export const CodeIntelligencePage: React.FC = () => {
                   Git Repositories
                 </p>
                 <p className="text-xl font-black text-slate-900 dark:text-white mt-1">
-                  {githubAudit.projects.length} Verified
+                  {githubAudit.projects.length} Public
                 </p>
                 <span className="text-[10px] text-emerald-500 font-bold block mt-0.5">
-                  Full-Stack Architectures
+                  {githubAudit.suitabilityRating}
                 </span>
               </div>
               <div className="w-11 h-11 rounded-xl bg-slate-900/10 text-slate-900 dark:bg-white/10 dark:text-white flex items-center justify-center">
@@ -287,7 +263,7 @@ export const CodeIntelligencePage: React.FC = () => {
                   {leetcodeStats.totalSolved} Problems
                 </p>
                 <span className="text-[10px] text-sky-500 font-bold block mt-0.5">
-                  {leetcodeStats.ranking} • {leetcodeStats.acceptanceRate} Acc.
+                  {leetcodeStats.ranking ?? 'Ranking unavailable'}
                 </span>
               </div>
               <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
@@ -414,11 +390,6 @@ export const CodeIntelligencePage: React.FC = () => {
                             </span>
                           </div>
 
-                          <div className="text-right">
-                            <span className="text-[11px] font-bold font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                              Score: {proj.suitabilityScore}/100
-                            </span>
-                          </div>
                         </div>
 
                         <p className="text-xs text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
@@ -439,24 +410,6 @@ export const CodeIntelligencePage: React.FC = () => {
                     ))}
                   </div>
 
-                  {/* Add Custom Project input */}
-                  <div className="flex items-center gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10">
-                    <input
-                      type="text"
-                      placeholder="Add another GitHub repository name..."
-                      value={newRepoInput}
-                      onChange={e => setNewRepoInput(e.target.value)}
-                      onKeyDown={e => e.key === 'Enter' && addCustomProject()}
-                      className="flex-1 px-3 py-2 bg-white dark:bg-black/40 border border-slate-200 dark:border-white/10 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0070AD]"
-                    />
-                    <button
-                      type="button"
-                      onClick={addCustomProject}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shrink-0 cursor-pointer"
-                    >
-                      + Add Repo
-                    </button>
-                  </div>
                 </div>
 
                 {/* Right: Missing Major Projects Recommended for Company */}

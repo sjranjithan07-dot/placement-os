@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
-import ProgressBar from '../../components/ui/ProgressBar';
 import { MOCK_SOFT_SKILL_DETAILS } from '../../data/interview';
 import { useUserStore } from '../../store/userStore';
 import api from '../../services/api';
@@ -58,14 +57,14 @@ export const SoftSkillsPage: React.FC = () => {
 
   const rawScore = profile.scores?.softSkillsScore ?? 0;
   const hasData = rawScore > 0;
-  const softScore = hasData ? rawScore : 78;
+  const softScore = rawScore;
 
   // Real-time computed speech telemetry
   const words = drillAnswer.trim().split(/\s+/).filter(Boolean);
   const wordCount = words.length;
   const currentWpm = recordingSeconds > 3
     ? Math.round((wordCount / (recordingSeconds / 60)))
-    : (wordCount > 10 ? 135 : 0);
+    : 0;
 
   // Real-time filler detection
   const detectedFillers: Record<string, number> = {};
@@ -278,7 +277,7 @@ export const SoftSkillsPage: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <Activity className="w-4 h-4 text-pink-400 shrink-0" />
             <p className="text-xs text-pink-200">
-              Showing baseline behavioral benchmark. Practice any micro-drill below or complete an AI Mock Interview to lock in personalized voice telemetry.
+              No soft-skill score recorded yet. Complete an AI Mock Interview to get your score; the drills below are practice exercises.
             </p>
           </div>
           <a
@@ -296,10 +295,10 @@ export const SoftSkillsPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <h2 className="text-base font-bold text-white">Competency Breakdown & Micro-Drills</h2>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#161622] text-[#8E8EA0] border border-[#242434]">
-              5 Evaluated Dimensions
+              {SKILL_DETAILS.length} Practice Areas
             </span>
           </div>
-          <span className="text-xs text-[#8E8EA0]">Click any drill to simulate targeted coaching</span>
+          <span className="text-xs text-[#8E8EA0]">Click any drill to practice</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -314,29 +313,10 @@ export const SoftSkillsPage: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="text-sm font-bold text-white">{skill.name}</h3>
-                  <Badge variant={skill.level === 'Exceptional' ? 'success' : 'primary'} size="sm">
-                    {skill.level}
-                  </Badge>
                 </div>
-
-                <div className="flex items-center justify-between text-xs mb-1.5">
-                  <span className="text-[#8E8EA0]">Mastery Score</span>
-                  <span className="font-mono font-bold text-white">{skill.score}%</span>
-                </div>
-                <ProgressBar value={skill.score} variant="electric" size="sm" />
 
                 <p className="text-xs text-[#8E8EA0] mt-3 leading-relaxed">{skill.description}</p>
 
-                <div className="mt-3.5 space-y-1.5 text-[11px]">
-                  <div className="p-2.5 rounded-xl bg-[#0C1612] border border-[#163824] text-emerald-300">
-                    <strong className="text-white block mb-0.5">Key Strength:</strong>
-                    {skill.strength}
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-[#18140D] border border-[#3A2D15] text-amber-300">
-                    <strong className="text-white block mb-0.5">Area to Polish:</strong>
-                    {skill.opportunity}
-                  </div>
-                </div>
               </div>
 
               <div className="mt-4 pt-3.5 border-t border-[#1C1C28]">

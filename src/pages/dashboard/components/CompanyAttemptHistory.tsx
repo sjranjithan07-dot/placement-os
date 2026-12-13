@@ -125,54 +125,7 @@ export const CompanyAttemptHistory: React.FC = () => {
       const data = res.data?.companies || res.companies || [];
       setSummaries(data);
     } catch {
-      // Default demo data fallback
-      setSummaries([
-        {
-          company_id: 'tcs',
-          company_name: 'TCS (Tata Consultancy Services)',
-          tier: 'TIER_3',
-          assessment_type: 'TECHNICAL_ASSESSMENT',
-          best_session_id: 'sess_tcs_2',
-          best_score: 88.0,
-          latest_score: 72.0,
-          first_score: 65.0,
-          total_attempts: 3,
-          improvement_delta: 23.0,
-          progress: 'Mastered',
-          progress_color: 'emerald',
-          updated_at: new Date().toISOString(),
-        },
-        {
-          company_id: 'infosys',
-          company_name: 'Infosys',
-          tier: 'TIER_3',
-          assessment_type: 'TECHNICAL_ASSESSMENT',
-          best_session_id: 'sess_infy_2',
-          best_score: 82.0,
-          latest_score: 82.0,
-          first_score: 75.0,
-          total_attempts: 2,
-          improvement_delta: 7.0,
-          progress: 'Improving',
-          progress_color: 'blue',
-          updated_at: new Date().toISOString(),
-        },
-        {
-          company_id: 'accenture',
-          company_name: 'Accenture',
-          tier: 'TIER_2',
-          assessment_type: 'TECHNICAL_ASSESSMENT',
-          best_session_id: 'sess_acc_1',
-          best_score: 68.0,
-          latest_score: 68.0,
-          first_score: 68.0,
-          total_attempts: 1,
-          improvement_delta: 0.0,
-          progress: 'In Progress',
-          progress_color: 'amber',
-          updated_at: new Date().toISOString(),
-        },
-      ]);
+      setSummaries([]);
     } finally {
       setLoading(false);
     }

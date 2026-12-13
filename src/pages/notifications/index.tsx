@@ -13,55 +13,6 @@ type Notice = {
   status: string;
 };
 
-// Mock notifications for demo mode
-const MOCK_NOTIFICATIONS: Notice[] = [
-  {
-    id: '1',
-    email_type: 'ASSESSMENT_RESULT',
-    subject: 'Your Aptitude Assessment Results Are In!',
-    body: 'You scored 84% on the Quantitative Reasoning section — above the 78th percentile. Focus areas: Time & Work, Probability. Your next AI-recommended sprint begins tomorrow.',
-    scheduled_for: '2026-10-07T09:00:00Z',
-    sent_at: '2026-10-07T09:01:22Z',
-    status: 'SENT',
-  },
-  {
-    id: '2',
-    email_type: 'ROADMAP_UPDATE',
-    subject: 'Your 7-Day Roadmap Has Been Recalibrated',
-    body: "Based on your latest mock interview performance, we've shifted 20% of your sprint time toward Behavioral Communication (STAR method). Day 4 now includes 3 structured practice sessions.",
-    scheduled_for: '2026-10-06T18:00:00Z',
-    sent_at: '2026-10-06T18:00:05Z',
-    status: 'SENT',
-  },
-  {
-    id: '3',
-    email_type: 'STREAK_REMINDER',
-    subject: '🔥 Keep Your 14-Day Streak Alive — Practice Due Today',
-    body: "You haven't completed today's sprint yet. You have 3 hours left to protect your 14-day preparation streak. Today's focus: Dynamic Programming — Knapsack variants.",
-    scheduled_for: '2026-10-07T20:00:00Z',
-    sent_at: null,
-    status: 'SCHEDULED',
-  },
-  {
-    id: '4',
-    email_type: 'COMPANY_MATCH',
-    subject: 'New Company Match: You meet 86% of TCS NQT requirements',
-    body: 'Based on your current readiness profile, TCS National Qualifier Test (NQT) is a strong match. Your aptitude score (84%) exceeds the average cutoff. View the full blueprint to start company-specific preparation.',
-    scheduled_for: '2026-10-05T10:00:00Z',
-    sent_at: '2026-10-05T10:00:11Z',
-    status: 'SENT',
-  },
-  {
-    id: '5',
-    email_type: 'SKILL_GAP_ALERT',
-    subject: 'Critical Skill Gap Detected: SQL & Database Design',
-    body: 'Our analysis found that your SQL score (49%) is significantly below the target threshold for backend roles (70%). We\'ve added 5 targeted SQL practice modules to your next sprint.',
-    scheduled_for: '2026-10-04T14:00:00Z',
-    sent_at: '2026-10-04T14:00:04Z',
-    status: 'SENT',
-  },
-];
-
 const TYPE_META: Record<string, { icon: React.ElementType; color: string; bg: string }> = {
   ASSESSMENT_RESULT: { icon: Trophy, color: 'text-amber-400', bg: 'bg-amber-400/10 border-amber-400/30' },
   ROADMAP_UPDATE:   { icon: BrainCircuit, color: 'text-primary-400', bg: 'bg-primary-400/10 border-primary-400/30' },
@@ -87,7 +38,7 @@ export default function NotificationsPage() {
     setLoading(true);
     api.get<Notice[]>('/api/notifications')
       .then(({ data }) => { setNotices(data); setLoading(false); })
-      .catch(() => { setNotices(MOCK_NOTIFICATIONS); setLoading(false); });
+      .catch(() => { setNotices([]); setError('Could not load notifications. Please try again.'); setLoading(false); });
   }, []);
 
   const filtered = notices.filter((n) => {

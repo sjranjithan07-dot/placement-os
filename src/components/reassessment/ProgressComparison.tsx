@@ -46,12 +46,12 @@ export const ProgressComparison: React.FC<ProgressComparisonProps> = ({ data, cl
           <div>
             <span className="text-xs font-bold text-white block">PRACTICE PERIOD</span>
             <span className="text-[11px] text-emerald-400 font-mono font-medium">
-              {data.totalDrillsCompleted} targeted drills completed
+              {data.totalDrillsCompleted} recorded attempts
             </span>
           </div>
 
           <span className="text-[10px] text-[#636375] font-mono">
-            {data.daysBetween} days of consistent preparation
+            {data.daysBetween} days between first and latest
           </span>
         </div>
 
@@ -85,16 +85,16 @@ export const ProgressComparison: React.FC<ProgressComparisonProps> = ({ data, cl
           </div>
           <div>
             <span className="text-sm font-extrabold text-white">
-              +{data.readinessImprovement} Points Total Readiness Improvement
+              {data.readinessImprovement >= 0 ? '+' : ''}{data.readinessImprovement} Points Change Since First Attempt
             </span>
             <p className="text-[11px] text-[#8E8EA0]">
-              Candidate moved from National 42nd percentile to 78th percentile bracket.
+              Based on {data.totalDrillsCompleted} recorded attempt{data.totalDrillsCompleted === 1 ? '' : 's'}.
             </p>
           </div>
         </div>
 
         <span className="px-3 py-1 rounded-full bg-emerald-950/40 border border-emerald-800/40 text-xs font-mono font-bold text-emerald-400">
-          Tier-1 Interview Eligible
+          Current: {data.currentReadiness} / 100
         </span>
       </div>
     </Card>

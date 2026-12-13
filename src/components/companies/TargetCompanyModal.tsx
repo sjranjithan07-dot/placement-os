@@ -33,8 +33,6 @@ export const TargetCompanyModal: React.FC<TargetCompanyModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  if (!isOpen) return null;
-
   const handleToggleCompany = (companyId: string) => {
     setErrorMsg(null);
     const id = companyId.toLowerCase();
@@ -153,6 +151,8 @@ export const TargetCompanyModal: React.FC<TargetCompanyModalProps> = ({
     }
     return { label: '🥉 Tier 3', badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' };
   };
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">

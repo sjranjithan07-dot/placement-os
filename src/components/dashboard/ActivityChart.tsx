@@ -17,14 +17,13 @@ export interface ActivityChartProps {
 
 export const ActivityChart: React.FC<ActivityChartProps> = ({
   days,
-  currentStreak = 14,
-  totalSubmissions = 248,
+  currentStreak = 0,
+  totalSubmissions = 0,
   className = '',
 }) => {
-  // Generate sample 28-day grid if not passed
   const activityData = days || Array.from({ length: 28 }, (_, i) => ({
     date: `Day ${i + 1}`,
-    count: Math.floor(Math.random() * 5),
+    count: 0,
   }));
 
   const getHeatmapColor = (count: number) => {

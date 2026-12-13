@@ -1,15 +1,8 @@
-import React, { useState } from 'react';
-import Card from '../ui/Card';
-import Badge from '../ui/Badge';
-import Button from '../ui/Button';
-import Modal from '../ui/Modal';
+import React, { useEffect, useState } from 'react';
 import ScoreCard from '../ui/ScoreCard';
-import SkillLevel from '../ui/SkillLevel';
-import EvidenceBreakdown from '../ui/EvidenceBreakdown';
-import ProgressBar from '../ui/ProgressBar';
-import { MOCK_SKILL_PROFILE } from '../../data/skillData';
-import { SkillProfileItem } from '../../types/skills';
-import { Code2, Brain, Video, FileText, Cpu, Zap, CheckCircle2, ChevronRight, Info } from 'lucide-react';
+import { EvidenceItem, QualitativeLevel } from '../../types/skills';
+import api from '../../services/api';
+import { Code2, Brain, Video, FileText, Cpu, Zap, CheckCircle2 } from 'lucide-react';
 
 const SKILL_ICONS: Record<string, React.ReactNode> = {
   tech_skills: <Cpu className="w-5 h-5 text-primary-400" />,
@@ -21,23 +14,63 @@ const SKILL_ICONS: Record<string, React.ReactNode> = {
   resume: <FileText className="w-5 h-5 text-teal-400" />,
 };
 
+interface ApiSkillProfileItem {
+  id: string;
+  name: string;
+  score: number;
+  level: string;
+  benchmarkScore: number;
+  category: string;
+  evidence: (string | EvidenceItem)[];
+  recommendation: string;
+}
+
+const toLevel = (score: number): QualitativeLevel => {
+  if (score >= 85) return 'Strong';
+  if (score >= 70) return 'Good';
+  if (score >= 50) return 'Developing';
+  return 'Needs Improvement';
+};
+
+const toEvidence = (items: (string | EvidenceItem)[] = []): EvidenceItem[] =>
+  items.map((e) => (typeof e === 'string' ? { label: e, status: 'moderate', detail: '' } : e));
+
 export interface SkillProfileProps {
   className?: string;
 }
 
 export const SkillProfile: React.FC<SkillProfileProps> = ({ className = '' }) => {
+  const [skills, setSkills] = useState<ApiSkillProfileItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [activeEvidenceModal, setActiveEvidenceModal] = useState<SkillProfileItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const categories = ['All', 'Technical', 'Analytical', 'Communication', 'Asset'];
+  useEffect(() => {
+    api.get<ApiSkillProfileItem[]>('/api/skills/profile')
+      .then((res) => setSkills(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setError('Could not load your skill profile. Please try again.'))
+      .finally(() => setLoading(false));
+  }, []);
 
-  const filteredSkills = MOCK_SKILL_PROFILE.filter(
-    (s) => selectedCategory === 'All' || s.category === selectedCategory
-  );
+  const categories = ['All', ...Array.from(new Set(skills.map((s) => s.category)))];
+  const filteredSkills = skills.filter((s) => selectedCategory === 'All' || s.category === selectedCategory);
+
+  if (loading) {
+    return <p className={`text-xs text-[#8E8EA0] ${className}`}>Loading skill profile…</p>;
+  }
+  if (error) {
+    return <p className={`text-xs text-rose-400 ${className}`}>{error}</p>;
+  }
+  if (skills.length === 0) {
+    return (
+      <p className={`text-xs text-[#8E8EA0] ${className}`}>
+        No skill data yet. Complete an assessment round to build your skill profile.
+      </p>
+    );
+  }
 
   return (
     <div className={`space-y-6 ${className}`}>
-      {/* Category filter pills */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Skill Categories">
         {categories.map((cat) => (
           <button
@@ -56,17 +89,16 @@ export const SkillProfile: React.FC<SkillProfileProps> = ({ className = '' }) =>
         ))}
       </div>
 
-      {/* Grid of Skill ScoreCards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredSkills.map((skill) => (
           <ScoreCard
             key={skill.id}
             title={skill.name}
             score={skill.score}
-            level={skill.level}
+            level={toLevel(skill.score)}
             benchmarkScore={skill.benchmarkScore}
             category={skill.category}
-            evidence={skill.evidence}
+            evidence={toEvidence(skill.evidence)}
             recommendation={skill.recommendation}
             icon={SKILL_ICONS[skill.id]}
           />

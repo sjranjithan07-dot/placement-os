@@ -174,6 +174,8 @@ class SupabaseAuthIntegrationTests(unittest.TestCase):
 
     # 7. Configured admin email signing in with Supabase receives SUPER_ADMIN
     def test_admin_email_receives_admin_role_via_supabase(self):
+        if not settings.admin_emails:
+            self.skipTest('ADMIN_EMAILS is not configured')
         admin_email = settings.admin_emails[0]
         admin_sub = str(uuid4())
         token = make_supabase_jwt(sub=admin_sub, email=admin_email, name="Platform Admin")

@@ -94,9 +94,7 @@ export interface JourneyState {
 
   // Actions
   setTargetCompany: (company: TargetCompanyInfo) => void;
-  simulateSolveNextProblem: () => void;
   resetCodingProgress: () => void;
-  simulateCompleteInterview: () => void;
   syncWithUserScores: (scores: { aptitudeScore?: number; codingScore?: number; interviewScore?: number; readiness?: number }) => void;
 }
 
@@ -265,40 +263,6 @@ export const useJourneyStore = create<JourneyState>((set) => ({
       };
     }),
 
-  simulateSolveNextProblem: () =>
-    set((state) => {
-      const updatedProblems: CodingProblem[] = state.round2.problems.map((prob) =>
-        prob.id === 3
-          ? {
-              ...prob,
-              status: 'Accepted' as const,
-              runtime: '22ms',
-              memory: '16.1 MB',
-            }
-          : prob
-      );
-
-      return {
-        overallProgress: 82,
-        round2: {
-          ...state.round2,
-          status: 'PASSED',
-          completedCount: 3,
-          progressText: '3 / 3 problems completed',
-          problems: updatedProblems,
-        },
-        round3: {
-          ...state.round3,
-          status: 'READY',
-          lockMessage: 'Unlocked! Ready to schedule AI Mock Interview.',
-        },
-        stage4Report: {
-          ...state.stage4Report,
-          status: 'QUEUED',
-        },
-      };
-    }),
-
   resetCodingProgress: () =>
     set((state) => {
       const revertedProblems: CodingProblem[] = state.round2.problems.map((prob) =>
@@ -333,24 +297,6 @@ export const useJourneyStore = create<JourneyState>((set) => ({
         },
       };
     }),
-
-  simulateCompleteInterview: () =>
-    set((state) => ({
-      overallProgress: 95,
-      round3: {
-        ...state.round3,
-        status: 'COMPLETED',
-        score: 84,
-      },
-      stage4Report: {
-        ...state.stage4Report,
-        status: 'AVAILABLE',
-      },
-      stage6JobReady: {
-        ...state.stage6JobReady,
-        status: 'ACHIEVED',
-      },
-    })),
 
   syncWithUserScores: (scores) =>
     set((state) => {
@@ -420,7 +366,7 @@ export const useJourneyStore = create<JourneyState>((set) => ({
           ...state.round1,
           score: apt,
           status: round1Passed ? 'PASSED' : 'FAILED',
-          percentile: round1Passed ? 'Top 15%' : 'Below Cutoff (≥70% required)',
+          percentile: round1Passed ? 'Cleared cutoff (≥70%)' : 'Below Cutoff (≥70% required)',
           breakdown: {
             quantitative: apt ? Math.min(100, Math.round(apt * 0.96)) : 0,
             logical: apt ? Math.min(100, Math.round(apt * 1.02)) : 0,

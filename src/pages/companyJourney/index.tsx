@@ -101,7 +101,7 @@ export const CompanyJourneyPage: React.FC = () => {
           setEvidence(evidenceResponse.data);
         }
       } catch {
-        // Graceful fallback to rich mock data
+        // Keep the static company blueprint; no attempt data is shown without the API.
       }
     };
 

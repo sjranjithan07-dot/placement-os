@@ -29,7 +29,6 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import SkillGapCard from '../../components/ui/SkillGapCard';
 import SkillProfile from '../../components/skills/SkillProfile';
-import { MOCK_TOP_SKILL_GAPS } from '../../data/skillData';
 import { useUserStore } from '../../store/userStore';
 import api from '../../services/api';
 
@@ -40,7 +39,6 @@ export const SkillGapAnalysisPage: React.FC = () => {
   const [gapsList, setGapsList] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [isFromRealAttempts, setIsFromRealAttempts] = useState<boolean>(false);
-  const [previewSample, setPreviewSample] = useState<boolean>(false);
 
   const aptitudeScore = profile.scores?.aptitudeScore ?? 0;
   const codingScore = profile.scores?.codingScore ?? 0;
@@ -83,11 +81,7 @@ export const SkillGapAnalysisPage: React.FC = () => {
     void fetchSkillGaps();
   }, []);
 
-  const displayedGaps = hasCompletedRounds
-    ? gapsList
-    : previewSample
-    ? MOCK_TOP_SKILL_GAPS
-    : [];
+  const displayedGaps = hasCompletedRounds ? gapsList : [];
 
   const filteredGaps = displayedGaps.filter(
     (g) => selectedPriority === 'All' || g.priority === selectedPriority
@@ -134,10 +128,6 @@ export const SkillGapAnalysisPage: React.FC = () => {
               {hasCompletedRounds ? (
                 <Badge variant="success" size="sm" dot>
                   {filteredGaps.length} Actionable Gaps Detected
-                </Badge>
-              ) : previewSample ? (
-                <Badge variant="warning" size="sm" dot>
-                  Sample Benchmark Preview ({filteredGaps.length} Gaps)
                 </Badge>
               ) : (
                 <Badge variant="outline" size="sm">
@@ -382,7 +372,7 @@ export const SkillGapAnalysisPage: React.FC = () => {
       )}
 
       {/* Fresh Candidate Empty-State Notice (When no attempts have been made) */}
-      {!hasCompletedRounds && !previewSample && (
+      {!hasCompletedRounds && (
         <motion.div
           variants={itemVariants}
           className="p-8 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200 dark:border-white/10 shadow-xs text-center space-y-4"
@@ -408,41 +398,12 @@ export const SkillGapAnalysisPage: React.FC = () => {
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>Take Diagnostic Round 1 Now</span>
             </Link>
-
-            <button
-              onClick={() => setPreviewSample(true)}
-              className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-300 text-xs font-bold border border-slate-200 dark:border-white/10 transition-all flex items-center gap-2 cursor-pointer"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>Preview Sample Benchmark Report</span>
-            </button>
           </div>
-        </motion.div>
-      )}
-
-      {/* Sample Preview Banner if enabled */}
-      {!hasCompletedRounds && previewSample && (
-        <motion.div
-          variants={itemVariants}
-          className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-4 flex-wrap"
-        >
-          <div className="flex items-center gap-2.5">
-            <Eye className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            <p className="text-xs text-amber-900 dark:text-amber-200">
-              <strong>Previewing Sample Benchmark Report:</strong> This is a sample reference matrix. Complete your real diagnostic rounds to calibrate your personal telemetry.
-            </p>
-          </div>
-          <button
-            onClick={() => setPreviewSample(false)}
-            className="text-xs font-bold text-amber-700 dark:text-amber-300 hover:underline cursor-pointer shrink-0"
-          >
-            Hide Preview
-          </button>
         </motion.div>
       )}
 
       {/* Gaps List & Profile View (Visible when completed attempts or preview is active) */}
-      {(hasCompletedRounds || previewSample) && (
+      {hasCompletedRounds && (
         <>
           {/* View Switcher Tabs */}
           <motion.div

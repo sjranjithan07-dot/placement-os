@@ -73,38 +73,7 @@ type Complete = {
 };
 type Transcription = { text: string; storage_notice: string };
 
-const MOCK_INTERVIEW_QUESTIONS: Record<string, string[]> = {
-  google: [
-    "Welcome to your Google Engineering Interview. To begin, walk me through a distributed project or core algorithm you designed. What engineering constraints did you face and how did you measure your solution's efficiency?",
-    "That is a solid overview. At Google scale, network partitions and high latency spikes are inevitable. How did your architecture prevent cascading failures or data inconsistencies under peak load?",
-    "Tell me about a situation where you encountered an ambiguous requirement or disagreement with a peer on technical architecture. How did you navigate trade-offs to arrive at consensus?",
-    "If this system needed to scale to support 100,000 queries per second with a sub-50ms p99 latency SLA, what single bottleneck would break first, and what would be your redesign strategy?"
-  ],
-  amazon: [
-    "Welcome to your Amazon Bar Raiser & SDE Interview. Tell me about a time you showed Customer Obsession while building a software application. What did the customer need, and what trade-offs did you make?",
-    "Amazon values deep technical Ownership. Describe a scenario where a production issue or bug slipped past testing. How did you diagnose the root cause and ensure it could never reoccur?",
-    "Can you share an example of a time when you had to make a high-stakes engineering decision with incomplete data (Bias for Action)? What was the outcome?",
-    "How do you approach writing clean, maintainable, and extensible code while delivering results under strict sprint deadlines?"
-  ],
-  tcs: [
-    "Welcome to your TCS NQT Technical Interview. Walk me through the architecture of your academic final-year project. Which database and programming language did you choose, and what were the key trade-offs?",
-    "In relational database management systems (DBMS), how do ACID properties guarantee transactional reliability, and how does normalizing up to 3NF eliminate update anomalies?",
-    "TCS delivers digital services to global clients across diverse time zones. How adaptable are you with rotational shifts and pan-India project relocation?",
-    "Explain the core distinction between Abstract Classes and Interfaces in Java or C++, and give an example of when you would choose one over the other."
-  ],
-  zoho: [
-    "Welcome to your Zoho Technical Architecture Interview. In your L2 application, how did you architect state management and data storage without relying on third-party frameworks or collection libraries?",
-    "Explain how pointer arithmetic and dynamic memory allocation work in C with malloc and free. What proactive debugging practices do you use to detect memory leaks and segmentation faults?",
-    "Zoho develops enterprise SaaS platforms entirely in-house from first principles. How do you approach designing a feature when there is no ready-made open-source library to plug in?",
-    "If multiple users access your console reservation application simultaneously, how would you design concurrency control to prevent double-booking race conditions?"
-  ],
-  default: [
-    "Welcome to your AI Technical & Behavioral Interview. Could you introduce yourself by summarizing your most impactful software project, the core tech stack chosen, and the quantifiable outcome?",
-    "What was the most challenging technical roadblock you ran into during this project, and how did you systematically debug and resolve it?",
-    "Describe a time when you collaborated in a team setting or code review and received critical feedback on your implementation. How did you respond?",
-    "Where do you see your technical focus growing over the next 12 to 18 months, and what steps are you actively taking to master those skills?"
-  ]
-};
+const INTERVIEW_QUESTION_COUNT = 4;
 
 export default function LiveInterviewRoundPage() {
   const { companyId = 'google', roleId = 'sde', roundId = 'round-4' } = useParams();
@@ -136,8 +105,6 @@ export default function LiveInterviewRoundPage() {
     speak,
     stop
   } = useBrowserSpeech();
-
-  const companyQuestionPool = MOCK_INTERVIEW_QUESTIONS[companyId.toLowerCase()] || MOCK_INTERVIEW_QUESTIONS.default;
 
   const fetchNextQuestion = async (
     previousAnswer = '',
@@ -307,7 +274,7 @@ export default function LiveInterviewRoundPage() {
     setAnswer('');
     setError('');
 
-    if (questionIndex + 1 >= companyQuestionPool.length) {
+    if (questionIndex + 1 >= INTERVIEW_QUESTION_COUNT) {
       await completeInterview(updatedAnswers);
     } else {
       await fetchNextQuestion(submitted, updatedTranscript);
@@ -332,25 +299,7 @@ export default function LiveInterviewRoundPage() {
       });
       setResult(data);
     } catch {
-      // Local evaluation fallback
-      const totalWords = allAnswers.join(' ').split(/\s+/).length;
-      const baseScore = Math.min(94, Math.max(76, Math.floor(totalWords / 4) + 65));
-      const isPassed = baseScore >= 75;
-
-      setResult({
-        score: baseScore,
-        attempt: {
-          outcome: isPassed ? 'CLEARED_RECOMMENDED' : 'PARTIAL_PRACTICE_NEEDED'
-        },
-        rubric: {
-          clarity: Math.min(95, baseScore + 2),
-          structure: Math.min(92, baseScore - 2),
-          relevance: Math.min(96, baseScore + 4),
-          delivery: Math.min(90, baseScore - 1),
-          filler_words: Math.max(82, 95 - Math.floor(allAnswers.length * 3))
-        },
-        recovery_plan: isPassed ? null : { retake_due: '7 days from today' }
-      });
+      setError('Could not evaluate your interview right now. Your answers are kept; please try finishing again.');
     } finally {
       setLoading(false);
     }
@@ -396,7 +345,7 @@ export default function LiveInterviewRoundPage() {
               <div className="flex items-center justify-between gap-3 text-[#A0A0B2]">
                 <span>{result.round_type === 'coding' ? 'Challenges Evaluated:' : 'Questions Attempted:'}</span>
                 <span className="font-mono text-primary-300 font-semibold">
-                  {answers.length} of {companyQuestionPool.length}
+                  {answers.length} of {INTERVIEW_QUESTION_COUNT}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 text-[#A0A0B2]">
@@ -653,8 +602,8 @@ export default function LiveInterviewRoundPage() {
       {/* Turn Progress Indicators */}
       <div className="flex items-center justify-between text-xs text-[#8E8EA0] px-1">
         <span>
-          Question <strong>{Math.min(questionIndex + 1, companyQuestionPool.length)}</strong> of{' '}
-          <strong>{companyQuestionPool.length}</strong>
+          Question <strong>{Math.min(questionIndex + 1, INTERVIEW_QUESTION_COUNT)}</strong> of{' '}
+          <strong>{INTERVIEW_QUESTION_COUNT}</strong>
         </span>
         <div className="flex items-center gap-3">
           {activeProvider && (
@@ -828,7 +777,7 @@ export default function LiveInterviewRoundPage() {
             disabled={loading}
             rightIcon={<Send className="w-4 h-4" />}
           >
-            {questionIndex + 1 >= companyQuestionPool.length
+            {questionIndex + 1 >= INTERVIEW_QUESTION_COUNT
               ? 'Complete Interview'
               : 'Submit Answer & Continue'}
           </Button>
