@@ -77,6 +77,7 @@ const INTERVIEW_QUESTION_COUNT = 4;
 
 export default function LiveInterviewRoundPage() {
   const { companyId = 'google', roleId = 'sde', roundId = 'round-4' } = useParams();
+  const resolvedRoundIdRef = useRef<string | null>(null);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
@@ -126,6 +127,8 @@ export default function LiveInterviewRoundPage() {
         previous_answer: previousAnswer,
         conversation_history: historyPayload
       });
+
+      if (data?.resolved_round_id) resolvedRoundIdRef.current = data.resolved_round_id;
 
       if (data?.response) {
         let coachNote = '';
@@ -282,6 +285,7 @@ export default function LiveInterviewRoundPage() {
   };
 
   const completeInterview = async (allAnswers: string[]) => {
+    const submitRoundId = resolvedRoundIdRef.current || roundId;
     setLoading(true);
     try {
       const questionsAsked = transcript
@@ -292,7 +296,7 @@ export default function LiveInterviewRoundPage() {
       const { data } = await api.post<Complete>('/api/ai-interview/complete', {
         company_id: companyId,
         role_id: roleId,
-        round_id: roundId,
+        round_id: submitRoundId,
         answers: allAnswers,
         questions: finalQuestions,
         time_seconds: 600
