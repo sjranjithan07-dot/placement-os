@@ -60,6 +60,8 @@ interface LeetcodeState {
   hard: number;
   ranking: string | null;
   topicPriorities: { topic: string; weight: string; status: string }[];
+  verified: boolean;
+  gapMessage: string;
 }
 
 export const CodeIntelligencePage: React.FC = () => {
@@ -96,6 +98,8 @@ export const CodeIntelligencePage: React.FC = () => {
 
   // LeetCode Analysis Data (filled only from /api/audit/profiles)
   const [leetcodeStats, setLeetcodeStats] = useState<LeetcodeState>({
+    verified: false,
+    gapMessage: '',
     totalSolved: 0,
     easy: 0,
     medium: 0,
@@ -134,6 +138,8 @@ export const CodeIntelligencePage: React.FC = () => {
           hard: data.leetcode.hard ?? 0,
           ranking: data.leetcode.ranking ?? null,
           topicPriorities: data.leetcode.topic_priorities ?? [],
+          verified: !!data.leetcode.verified,
+          gapMessage: data.leetcode.gap_message ?? '',
         });
         if (data.leetcode.handle) setLeetcodeHandle(data.leetcode.handle);
       }
@@ -260,7 +266,7 @@ export const CodeIntelligencePage: React.FC = () => {
                   LeetCode Solved
                 </p>
                 <p className="text-xl font-black text-slate-900 dark:text-white mt-1">
-                  {leetcodeStats.totalSolved} Problems
+                  {leetcodeStats.verified ? `${leetcodeStats.totalSolved} Problems` : 'Not connected'}
                 </p>
                 <span className="text-[10px] text-sky-500 font-bold block mt-0.5">
                   {leetcodeStats.ranking ?? 'Ranking unavailable'}
@@ -321,7 +327,7 @@ export const CodeIntelligencePage: React.FC = () => {
               <Code2 className="w-4 h-4 text-amber-500" />
               <span>LeetCode Problem Analyser</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-300 font-mono">
-                {leetcodeStats.totalSolved} Solved
+                {leetcodeStats.verified ? `${leetcodeStats.totalSolved} Solved` : 'Not connected'}
               </span>
             </button>
           </div>
@@ -565,12 +571,16 @@ export const CodeIntelligencePage: React.FC = () => {
                       )}
                       <div>
                         <p className="text-sm font-bold">
-                          {problemGap > 0
+                          {!leetcodeStats.verified
+                            ? 'LeetCode profile not verified'
+                            : problemGap > 0
                             ? `Screening Gap: +${problemGap} More Problems Needed for ${primaryCompany}`
                             : `Benchmark Cleared for ${primaryCompany}!`}
                         </p>
                         <p className="text-xs opacity-90 mt-1 leading-relaxed">
-                          {problemGap > 0
+                          {!leetcodeStats.verified
+                            ? leetcodeStats.gapMessage || 'Add your LeetCode username to compare with the benchmark.'
+                            : problemGap > 0
                             ? `Candidates securing offers at ${primaryCompany} (${benchmark.tier}) typically solve a median of ${benchmark.targetCount}+ questions with heavy coverage in Medium-level DSA.`
                             : `Your ${leetcodeStats.totalSolved} solved problems put you above the median benchmark for ${primaryCompany}.`}
                         </p>
