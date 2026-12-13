@@ -24,7 +24,7 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import ProgressBar from '../../components/ui/ProgressBar';
 import Modal from '../../components/ui/Modal';
-import { MOCK_RESUME_ANALYSIS, MOCK_RESUME_METRICS } from '../../data/resume';
+import type { ResumeATSAnalysis } from '../../types/resume';
 import { ResumeMetric } from '../../types/resume';
 import api from '../../services/api';
 import JobDescriptionMatcher from '../../components/resume/JobDescriptionMatcher';
@@ -37,16 +37,31 @@ const TARGET_ROLES = [
   { id: 'ai_ml', name: 'AI / Machine Learning Engineer', keywords: ['Python', 'PyTorch', 'TensorFlow', 'FastAPI', 'Docker', 'LLMs', 'Vector DBs', 'LangChain'] },
 ];
 
+const NO_RESUME = 'No resume uploaded';
+
+const EMPTY_ANALYSIS: ResumeATSAnalysis = {
+  overallScore: 0,
+  thresholdScore: 80,
+  fileName: NO_RESUME,
+  targetRole: 'Software Engineer',
+  lastScannedText: 'Upload a resume to begin analysis',
+  parserCompatibilityRate: 0,
+  readabilityScore: 0,
+  metrics: [],
+  suggestions: [],
+  keywords: { matchRatePercent: 0, foundKeywords: [], missingKeywords: [] },
+};
+
 export const ResumePage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeResumeTab, setActiveResumeTab] = useState<'ats' | 'jd_matcher'>('ats');
   const [selectedRole, setSelectedRole] = useState(TARGET_ROLES[0]);
-  const [analysis, setAnalysis] = useState(MOCK_RESUME_ANALYSIS);
+  const [analysis, setAnalysis] = useState<ResumeATSAnalysis>(EMPTY_ANALYSIS);
   const [atsScore, setAtsScore] = useState(analysis.overallScore);
   const [isScanning, setIsScanning] = useState(false);
   const [selectedFixModal, setSelectedFixModal] = useState<string | null>(null);
   const [addedKeywords, setAddedKeywords] = useState<string[]>([]);
-  const [metrics, setMetrics] = useState<ResumeMetric[]>(MOCK_RESUME_METRICS);
+  const [metrics, setMetrics] = useState<ResumeMetric[]>([]);
   const [appliedFixes, setAppliedFixes] = useState<Record<string, boolean>>({});
   const [uploadStatus, setUploadStatus] = useState('');
   const [localAnalysis, setLocalAnalysis] = useState('');
@@ -54,38 +69,36 @@ export const ResumePage: React.FC = () => {
   const [previewMode, setPreviewMode] = useState<'annotated' | 'optimized'>('annotated');
   const [copiedNotification, setCopiedNotification] = useState(false);
 
-  useEffect(() => {
-    const fetchPersistedAnalysis = async () => {
-      try {
-        const res = await api.get<any>('/api/resume/analysis');
-        if (res.data && res.data.fileName && res.data.fileName !== 'No resume uploaded') {
-          setAnalysis(prev => ({
-            ...prev,
-            fileName: res.data.fileName,
-            overallScore: res.data.overallScore || prev.overallScore,
-            parserCompatibilityRate: res.data.parserCompatibilityRate || prev.parserCompatibilityRate,
-            readabilityScore: res.data.readabilityScore || prev.readabilityScore,
-          }));
-          setAtsScore(res.data.overallScore || 88);
-          localStorage.setItem('placement_os_resume_uploaded', 'true');
-        }
-      } catch {
-        // use default mock baseline
+  const loadAnalysis = async () => {
+    try {
+      const res = await api.get<ResumeATSAnalysis>('/api/resume/analysis');
+      const data = res.data ?? EMPTY_ANALYSIS;
+      setAnalysis({ ...EMPTY_ANALYSIS, ...data, keywords: data.keywords ?? EMPTY_ANALYSIS.keywords });
+      setAtsScore(data.overallScore ?? 0);
+      setMetrics(data.metrics ?? []);
+      if (data.fileName && data.fileName !== NO_RESUME) {
+        localStorage.setItem('placement_os_resume_uploaded', 'true');
       }
-    };
-    void fetchPersistedAnalysis();
+    } catch {
+      setUploadStatus('Could not load your resume analysis. Please try again.');
+    }
+  };
+
+  useEffect(() => {
+    void loadAnalysis();
   }, []);
+
+  const hasResume = analysis.fileName !== NO_RESUME;
 
   const missingKeywords = analysis.keywords.missingKeywords.filter((k) => !addedKeywords.includes(k));
   const foundKeywords = [...analysis.keywords.foundKeywords, ...addedKeywords];
 
-  const handleSimulateScan = () => {
+  const handleSimulateScan = async () => {
     setIsScanning(true);
-    setUploadStatus('Re-analyzing resume with Groq ATS engine...');
-    setTimeout(() => {
-      setIsScanning(false);
-      setUploadStatus('ATS re-scan complete! Match score updated against current benchmarks.');
-    }, 1200);
+    setUploadStatus('Refreshing resume analysis...');
+    await loadAnalysis();
+    setIsScanning(false);
+    setUploadStatus('Analysis refreshed from your latest upload.');
   };
 
   const processUploadedFile = async (file: File) => {
@@ -117,43 +130,16 @@ export const ResumePage: React.FC = () => {
         setUploadStatus(`${payload.data?.filename || file.name} uploaded. Running Groq cloud ATS extraction...`);
         const result = await api.post<{ analysis: string }>('/api/resumes/ai-analysis');
         setLocalAnalysis(result.data.analysis);
-        setUploadStatus('Resume analysis ready. Your profile has unlocked Round 1 across all companies!');
+        await loadAnalysis();
+        setUploadStatus('Resume analysis ready.');
         localStorage.setItem('placement_os_resume_uploaded', 'true');
       } else {
-        throw new Error('Using local AI evaluation fallback');
+        throw new Error('Upload failed');
       }
     } catch {
-      // Graceful offline fallback simulation
-      setTimeout(() => {
-        const simulatedScore = Math.min(94, Math.floor(Math.random() * 8) + 87);
-        setAtsScore(simulatedScore);
-        setAnalysis(prev => ({
-          ...prev,
-          fileName: file.name,
-          overallScore: simulatedScore,
-          lastScannedText: 'Scanned just now',
-          parserCompatibilityRate: 99.2,
-        }));
-        
-        localStorage.setItem('placement_os_resume_uploaded', 'true');
-        setUploadStatus(`✅ "${file.name}" successfully parsed! Groq ATS deep evaluation complete.`);
-        setLocalAnalysis(
-          `## ATS Deep Diagnostics for ${file.name}\n\n` +
-          `**Target Alignment:** Tier-1 Product Companies (${selectedRole.name})\n` +
-          `**Overall ATS Score:** ${simulatedScore}/100 (Pass threshold: 80+)\n\n` +
-          `### Key Highlights:\n` +
-          `• Strong technical stack match: Modern JavaScript, TypeScript, distributed concepts, and database fundamentals detected.\n` +
-          `• Section hierarchy is clean: Parser extracted Work Experience, Education, Projects, and Skills cleanly.\n\n` +
-          `### High-Priority Recommendations:\n` +
-          `1. Quantify Impact: 2 project bullets could include exact latency reductions or scaling figures.\n` +
-          `2. Keyword Enrichment: Add ${missingKeywords.slice(0, 2).join(' and ')} for a guaranteed top-tier match.\n\n` +
-          `🚀 **Status:** Round 1 Company Practice & Diagnostic Assessments are now fully UNLOCKED!`
-        );
-      }, 900);
+      setUploadStatus(`Could not upload or analyze "${file.name}". Please try again.`);
     } finally {
-      setTimeout(() => {
-        setIsScanning(false);
-      }, 950);
+      setIsScanning(false);
     }
   };
 
@@ -175,25 +161,11 @@ export const ResumePage: React.FC = () => {
 
   const handleAddKeyword = (kw: string) => {
     setAddedKeywords((prev) => [...prev, kw]);
-    setAtsScore((prev) => Math.min(100, prev + 2));
-    setMetrics((prev) =>
-      prev.map((m) => (m.label === 'Keywords' ? { ...m, value: Math.min(99, m.value + 2) } : m))
-    );
   };
 
   const handleApplyFix = (fixKey: string) => {
     setAppliedFixes((prev) => ({ ...prev, [fixKey]: true }));
-    setAtsScore((prev) => Math.min(100, prev + 3));
     setSelectedFixModal(null);
-    if (fixKey === 'achievements') {
-      setMetrics((prev) =>
-        prev.map((m) => (m.label === 'Achievements' ? { ...m, value: 92, status: 'good' } : m))
-      );
-    } else if (fixKey === 'experience') {
-      setMetrics((prev) =>
-        prev.map((m) => (m.label === 'Experience' ? { ...m, value: 94, status: 'good' } : m))
-      );
-    }
   };
 
   const handleCopyCleanBullet = () => {
@@ -218,9 +190,11 @@ export const ResumePage: React.FC = () => {
               <Badge variant="ai" size="sm" dot>
                 Groq ATS Engine
               </Badge>
-              <Badge variant="success" size="sm">
-                Round 1 Unlocked
-              </Badge>
+              {hasResume && (
+                <Badge variant="success" size="sm">
+                  Round 1 Unlocked
+                </Badge>
+              )}
             </div>
             <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-1 flex items-center gap-2 flex-wrap">
               <span>Active File: <strong className="text-slate-900 dark:text-white font-mono">{analysis.fileName}</strong></span>
@@ -466,17 +440,17 @@ export const ResumePage: React.FC = () => {
 
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">ATS Pass Threshold: 80+</h2>
           <p className="text-xs text-slate-600 dark:text-[#94A3B8] mt-1 max-w-xs">
-            Your resume ranks in the <span className="text-emerald-600 dark:text-emerald-400 font-semibold">top {Math.max(4, 100 - atsScore)}%</span> of applicants for Google, Amazon, and Microsoft campus drives.
+            Your ATS score is {atsScore} against a pass threshold of {analysis.thresholdScore}.
           </p>
 
           <div className="w-full grid grid-cols-2 gap-2 mt-5 pt-4 border-t border-slate-200 dark:border-white/10">
             <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10">
               <span className="text-[10px] text-slate-500 dark:text-[#94A3B8] uppercase block">Parse Rate</span>
-              <span className="text-sm font-bold text-slate-900 dark:text-white">99.2%</span>
+              <span className="text-sm font-bold text-slate-900 dark:text-white">{analysis.parserCompatibilityRate}%</span>
             </div>
             <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10">
               <span className="text-[10px] text-slate-500 dark:text-[#94A3B8] uppercase block">Readability</span>
-              <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">9.4 / 10</span>
+              <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{analysis.readabilityScore} / 100</span>
             </div>
           </div>
         </div>
@@ -531,88 +505,39 @@ export const ResumePage: React.FC = () => {
               <Sparkles className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" aria-hidden="true" />
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">AI Diagnostics & Action Items</h2>
             </div>
-            <span className="text-xs text-slate-500 dark:text-[#94A3B8]">1 Strength • {3 - Object.keys(appliedFixes).length} Pending</span>
+            <span className="text-xs text-slate-500 dark:text-[#94A3B8]">{analysis.suggestions.length} Suggestions</span>
           </div>
 
-          {/* Strength Item */}
-          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-500/30 flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-emerald-900 dark:text-emerald-300">Strong technical projects</h3>
-                <Badge variant="success" size="sm">
-                  Passed • 94% Score
-                </Badge>
-              </div>
-              <p className="text-xs text-emerald-800 dark:text-emerald-200/80 mt-1">
-                Your portfolio projects feature distributed architectures, state management, and real production patterns (WebSockets, microservices) that immediately impress engineering managers.
-              </p>
-            </div>
-          </div>
-
-          {/* Suggestion 1: Add measurable achievements */}
-          <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-500/30 flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
-              <AlertTriangle className="w-4 h-4" />
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-300">Add measurable achievements</h3>
-                {appliedFixes['achievements'] ? (
-                  <Badge variant="success" size="sm">Fixed (+3 ATS)</Badge>
+          {analysis.suggestions.length === 0 && (
+            <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+              No AI suggestions yet. Upload your resume to get a diagnosis.
+            </p>
+          )}
+          {analysis.suggestions.map((sg) => (
+            <div
+              key={sg.id}
+              className={`p-4 rounded-xl border flex items-start gap-3 ${
+                sg.type === 'strength'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-500/30'
+                  : 'bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-500/30'
+              }`}
+            >
+              <div className="w-8 h-8 rounded-lg bg-slate-500/10 flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
+                {sg.type === 'strength' ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <Badge variant="warning" size="sm">Action Required • High Priority</Badge>
+                  <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 )}
               </div>
-              <p className="text-xs text-amber-800 dark:text-amber-200/80 mt-1">
-                Several bullet points lack quantifiable business metrics. Resumes with exact % improvements (e.g. "reduced latency by 42%") convert 3.1x higher into Tier-1 on-sites.
-              </p>
-              <div className="mt-3 flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label={appliedFixes['achievements'] ? 'View applied metrics' : 'Generate STAR metrics with AI'}
-                  onClick={() => setSelectedFixModal('achievements')}
-                  leftIcon={<Sparkles className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />}
-                >
-                  {appliedFixes['achievements'] ? 'View Applied Metrics' : 'Generate STAR Metrics with AI'}
-                </Button>
+              <div className="flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{sg.title}</h3>
+                  {sg.priority && <Badge variant={sg.type === 'strength' ? 'success' : 'warning'} size="sm">{sg.priority}</Badge>}
+                </div>
+                <p className="text-xs text-slate-700 dark:text-[#CBD5E1] mt-1">{sg.description}</p>
               </div>
             </div>
-          </div>
-
-          {/* Suggestion 2: Improve experience descriptions */}
-          <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-500/30 flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 mt-0.5" aria-hidden="true">
-              <AlertTriangle className="w-4 h-4" />
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-300">Improve experience descriptions</h3>
-                {appliedFixes['experience'] ? (
-                  <Badge variant="success" size="sm">Fixed (+3 ATS)</Badge>
-                ) : (
-                  <Badge variant="warning" size="sm">Action Required • Medium Priority</Badge>
-                )}
-              </div>
-              <p className="text-xs text-amber-800 dark:text-amber-200/80 mt-1">
-                Passive verbs detected like "Assisted in", "Responsible for". Replace them with active power verbs like "Architected", "Spearheaded", "Optimized".
-              </p>
-              <div className="mt-3 flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label={appliedFixes['experience'] ? 'Review active verbs' : 'Rewrite experience with active verbs'}
-                  onClick={() => setSelectedFixModal('experience')}
-                  leftIcon={<Zap className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />}
-                >
-                  {appliedFixes['experience'] ? 'Review Active Verbs' : 'Rewrite with Active Verbs'}
-                </Button>
-              </div>
-            </div>
-          </div>
+          ))}
 
           {/* Suggestion 3: Add missing keywords */}
           <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-500/30 flex items-start gap-3">
@@ -625,7 +550,7 @@ export const ResumePage: React.FC = () => {
                 <Badge variant="warning" size="sm">{missingKeywords.length} Missing</Badge>
               </div>
               <p className="text-xs text-amber-800 dark:text-amber-200/80 mt-1">
-                Target role ({selectedRole.name}) frequently screens for these terms. Click each tag to inject it into your profile:
+                These terms were not found in your resume. Mark each one after you add it, then re-upload to rescore:
               </p>
               <div className="flex items-center gap-2 flex-wrap mt-2.5">
                 {missingKeywords.map((kw) => (
@@ -658,11 +583,11 @@ export const ResumePage: React.FC = () => {
                 <span>ATS Keyword Coverage</span>
               </h3>
               <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400">
-                {Math.round((foundKeywords.length / (foundKeywords.length + missingKeywords.length)) * 100)}% match
+                {analysis.keywords.matchRatePercent}% match
               </span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-[#94A3B8] mb-3">
-              Extracted against job descriptions from Google, Amazon, Microsoft & Unicorn startups.
+              Keywords detected in your uploaded resume.
             </p>
             <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1" role="list" aria-label="Detected ATS keywords">
               {foundKeywords.map((kw) => (
@@ -677,107 +602,6 @@ export const ResumePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Annotated Resume Preview Snippet */}
-          <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Eye className="w-4 h-4 text-emerald-500 dark:text-emerald-400" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Live Resume Snippet</h3>
-              </div>
-              <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#070D18] p-0.5 rounded-lg border border-slate-200 dark:border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setPreviewMode('annotated')}
-                  className={`text-[11px] px-2 py-0.5 rounded-md font-medium transition-all ${
-                    previewMode === 'annotated'
-                      ? 'bg-[#0070AD] text-white'
-                      : 'text-slate-500 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  ATS Highlights
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewMode('optimized')}
-                  className={`text-[11px] px-2 py-0.5 rounded-md font-medium transition-all ${
-                    previewMode === 'optimized'
-                      ? 'bg-[#0070AD] text-white'
-                      : 'text-slate-500 dark:text-[#94A3B8] hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  Clean Version
-                </button>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 font-mono text-[11px] text-slate-700 dark:text-[#C4C4D4] space-y-3 leading-relaxed">
-              <div>
-                <span className="text-slate-900 dark:text-white font-bold block text-xs border-b border-slate-200 dark:border-white/10 pb-1">
-                  EXPERIENCE • Frontend Engineering Intern
-                </span>
-                <p className="mt-1 text-slate-500 dark:text-[#94A3B8]">
-                  CloudScale Systems • Bangalore, India (Jan 2025 - Jun 2025)
-                </p>
-              </div>
-
-              <div className="space-y-2 pl-2 border-l-2 border-[#0070AD]/50 dark:border-[#00C2FF]/50">
-                <p>
-                  •{' '}
-                  <span className={previewMode === 'annotated' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 px-1 rounded' : 'text-slate-900 dark:text-white'}>
-                    Architected real-time WebSocket dashboard
-                  </span>{' '}
-                  reducing page latency by{' '}
-                  <span className={previewMode === 'annotated' ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 font-bold px-1 rounded' : 'text-emerald-600 dark:text-emerald-300 font-semibold'}>
-                    38%
-                  </span>{' '}
-                  for 12,000 concurrent enterprise users.
-                </p>
-                <p>
-                  • Engineered responsive micro-frontend modules with TypeScript & TailwindCSS, achieving{' '}
-                  <span className={previewMode === 'annotated' ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 font-bold px-1 rounded' : 'text-emerald-600 dark:text-emerald-300 font-semibold'}>
-                    99.4%
-                  </span>{' '}
-                  unit test coverage.
-                </p>
-                {appliedFixes['achievements'] || appliedFixes['experience'] ? (
-                  <p className="text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10 p-1.5 rounded border border-emerald-200 dark:border-emerald-500/30">
-                    • <strong>Spearheaded</strong> redesign of customer onboarding forms using React & Zod, decreasing drop-off rate by <strong>27%</strong> and preventing 4,000+ monthly validation errors.
-                  </p>
-                ) : (
-                  <p className="text-amber-800 dark:text-[#A0A060]">
-                    •{' '}
-                    <span className="bg-amber-500/20 text-amber-700 dark:text-amber-300 px-1 rounded border border-amber-300 dark:border-amber-500/40">
-                      [Needs Measurable Metric]
-                    </span>{' '}
-                    Collaborated with product team on client intake workflows.
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <span className="text-slate-900 dark:text-white font-bold block text-xs border-b border-slate-200 dark:border-white/10 pb-1 pt-1">
-                  PROJECTS • High-Frequency Placement Engine
-                </span>
-                <p className="mt-1 pl-2 border-l-2 border-[#0070AD]/50 dark:border-[#00C2FF]/50">
-                  • Deployed containerized microservices utilizing Docker & Kafka to orchestrate 5,000 mock assessments/min.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between">
-              <span className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                {previewMode === 'optimized' ? '✓ Showing AI-enhanced bullet points' : 'Colored tags show ATS parser detection'}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyCleanBullet}
-                className="inline-flex items-center gap-1.5 text-xs text-[#0070AD] dark:text-[#00C2FF] hover:opacity-80"
-              >
-                {copiedNotification ? <Check className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedNotification ? 'Copied to Clipboard!' : 'Copy STAR Bullet'}</span>
-              </button>
-            </div>
-          </div>
         </div>
       </div>
         </>

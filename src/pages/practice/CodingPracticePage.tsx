@@ -22,16 +22,30 @@ import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
 import { useNavigate } from 'react-router-dom';
 
-import { MOCK_CODING_PROBLEMS, MOCK_TOPIC_STATS } from '../../data/coding';
+import { MOCK_CODING_PROBLEMS } from '../../data/coding';
 import { CodingProblem, TopicStatBreakdown } from '../../types/coding';
 
 export type PracticeProblem = CodingProblem;
-export const MOCK_PRACTICE_PROBLEMS = MOCK_CODING_PROBLEMS;
-export const TOPIC_STATS = MOCK_TOPIC_STATS;
+export const PRACTICE_PROBLEMS: PracticeProblem[] = MOCK_CODING_PROBLEMS.map((p) => ({ ...p, status: 'Unsolved' }));
+
+const buildTopicStats = (list: PracticeProblem[]): TopicStatBreakdown[] => {
+  const map = new Map<string, TopicStatBreakdown>();
+  list.forEach((p) => {
+    const t = map.get(p.topic) ?? { name: p.topic, easy: 0, medium: 0, hard: 0, total: 0, solvedCount: 0 };
+    if (p.difficulty === 'Easy') t.easy += 1;
+    else if (p.difficulty === 'Medium') t.medium += 1;
+    else t.hard += 1;
+    t.total += 1;
+    if (p.status === 'Solved') t.solvedCount = (t.solvedCount ?? 0) + 1;
+    map.set(p.topic, t);
+  });
+  return Array.from(map.values());
+};
 
 export const CodingPracticePage: React.FC = () => {
   const navigate = useNavigate();
-  const [problems, setProblems] = useState<PracticeProblem[]>(MOCK_PRACTICE_PROBLEMS);
+  const [problems, setProblems] = useState<PracticeProblem[]>(PRACTICE_PROBLEMS);
+  const topicStats = useMemo(() => buildTopicStats(problems), [problems]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTopic, setSelectedTopic] = useState<string>('All');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('All');
@@ -41,8 +55,6 @@ export const CodingPracticePage: React.FC = () => {
 
   // Quick Solve Modal State
   const [activeProblemModal, setActiveProblemModal] = useState<PracticeProblem | null>(null);
-  const [simulatedOutput, setSimulatedOutput] = useState<string | null>(null);
-  const [isRunningCode, setIsRunningCode] = useState(false);
 
   // Toggle problem status
   const handleToggleStatus = (id: number) => {
@@ -79,27 +91,11 @@ export const CodingPracticePage: React.FC = () => {
 
   const handleOpenSolveModal = (p: PracticeProblem) => {
     setActiveProblemModal(p);
-    setSimulatedOutput(null);
-    setIsRunningCode(false);
   };
 
-  const handleSimulateRun = () => {
-    setIsRunningCode(true);
-    setSimulatedOutput(null);
-    setTimeout(() => {
-      setIsRunningCode(false);
-      setSimulatedOutput(
-        `✓ Test Case 1 Passed: [2, 7, 11, 15], Target = 9 -> Output: [0, 1] (0.24ms)\n` +
-        `✓ Test Case 2 Passed: [3, 2, 4], Target = 6 -> Output: [1, 2] (0.19ms)\n` +
-        `✓ Test Case 3 Passed: [3, 3], Target = 6 -> Output: [0, 1] (0.18ms)\n\n` +
-        `All 3/3 system test suites passed. Runtime: 62ms (Beats 89.4%). Memory: 42.8MB.`
-      );
-      if (activeProblemModal) {
-        setProblems((prev) =>
-          prev.map((pr) => (pr.id === activeProblemModal.id ? { ...pr, status: 'Solved' } : pr))
-        );
-      }
-    }, 1200);
+  const handleOpenWorkspace = () => {
+    setActiveProblemModal(null);
+    navigate('/app/coding/workspace');
   };
 
   return (
@@ -133,7 +129,7 @@ export const CodingPracticePage: React.FC = () => {
 
       {/* Topic Statistics Breakdown Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {TOPIC_STATS.map((t) => {
+        {topicStats.map((t) => {
           const isSelected = selectedTopic === t.name;
           return (
             <button
@@ -401,7 +397,6 @@ export const CodingPracticePage: React.FC = () => {
                   size="sm"
                   onClick={() => {
                     setActiveProblemModal(problem);
-                    setSimulatedOutput(null);
                   }}
                   leftIcon={<Terminal className="w-3.5 h-3.5 text-primary-400" />}
                 >
@@ -469,11 +464,10 @@ export const CodingPracticePage: React.FC = () => {
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={handleSimulateRun}
-                  disabled={isRunningCode}
-                  leftIcon={<Play className={`w-3.5 h-3.5 ${isRunningCode ? 'animate-spin' : ''}`} />}
+                  onClick={handleOpenWorkspace}
+                  leftIcon={<Play className="w-3.5 h-3.5" />}
                 >
-                  {isRunningCode ? 'Evaluating Tests...' : 'Run Test Cases'}
+                  Open in Coding Workspace
                 </Button>
               </div>
             </div>
@@ -484,34 +478,10 @@ export const CodingPracticePage: React.FC = () => {
           <div className="space-y-4">
             <p className="text-xs text-[#A0A0B4] leading-relaxed">{activeProblemModal.description}</p>
 
-            <div className="p-3.5 rounded-xl bg-[#08080C] border border-[#1E1E28]">
-              <div className="flex items-center justify-between text-xs text-[#8E8EA0] font-mono mb-2">
-                <span>Solution Skeleton (TypeScript / O(N))</span>
-                <span className="text-emerald-400">Memory: O(1) aux</span>
-              </div>
-              <pre className="text-xs font-mono text-[#7BD499] overflow-x-auto p-2 bg-[#050508] rounded border border-[#161622]" tabIndex={0} aria-label="Solution code template">
-{`function solve(input: number[]): number {
-  let maxLen = 0;
-  const map = new Map<number, number>();
-  for (let i = 0; i < input.length; i++) {
-    // Optimal single pass pointer algorithm
-    map.set(input[i], i);
-  }
-  return maxLen;
-}`}
-              </pre>
-            </div>
+            <p className="text-[11px] text-[#8E8EA0]">
+              Code is run against real test cases in the Coding Workspace. Use the status button on the list to track your own progress.
+            </p>
 
-            {/* Simulated Output Terminal */}
-            {simulatedOutput && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="p-3.5 rounded-xl bg-[#09150E] border border-[#183924] font-mono text-xs text-emerald-300 whitespace-pre-line animate-fade-in"
-              >
-                {simulatedOutput}
-              </div>
-            )}
           </div>
         )}
       </Modal>

@@ -27,7 +27,8 @@ import {
 import { useUserStore } from '../../store/userStore';
 import { useAuthStore } from '../../store/authStore';
 import { useAssessmentStore } from '../../store/assessmentStore';
-import { MOCK_DASHBOARD_DATA } from '../../data/dashboard';
+import type { FocusAreaItem, RecentActivityItem } from '../../data/dashboard';
+import { CATEGORY_LABELS, categorizeRound, type TelemetryPoint } from '../../utils/attempts';
 import api from '../../services/api';
 import GlowCard from '../../components/animation/GlowCard';
 import FloatingBob from '../../components/animation/FloatingBob';
@@ -91,7 +92,8 @@ export const DashboardPage: React.FC = () => {
 
   const [summary, setSummary] = useState<AssessmentSummary | null>(null);
   const [summaryLoading, setSummaryLoading] = useState(false);
-  const [showDemoPreview, setShowDemoPreview] = useState(false);
+  const [activityTrend, setActivityTrend] = useState<TelemetryPoint[]>([]);
+  const [gapItems, setGapItems] = useState<any[]>([]);
   const [isTargetModalOpen, setIsTargetModalOpen] = useState(false);
   const [dashboardData, setDashboardData] = useState<DashboardResponse | null>(null);
   const [isSwitchingCompany, setIsSwitchingCompany] = useState(false);
@@ -103,7 +105,7 @@ export const DashboardPage: React.FC = () => {
     ? profile.targetCompanies
     : storeTargetCompanies?.length
     ? storeTargetCompanies
-    : ['amazon', 'google', 'tcs'];
+    : [];
 
   const companies = Array.from(new Set(rawCompanies.map(c => c.toLowerCase()))).slice(0, 3);
   const primaryCompany = (dashboardData?.primary_company || profile.targetCompany || companies[0] || 'amazon').toLowerCase();
@@ -135,6 +137,16 @@ export const DashboardPage: React.FC = () => {
       .then(res => setSummary(res.data))
       .catch(() => setSummary(null))
       .finally(() => setSummaryLoading(false));
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    api.get<{ trend: TelemetryPoint[] }>('/api/analytics/telemetry')
+      .then(res => setActivityTrend(res.data?.trend ?? []))
+      .catch(() => setActivityTrend([]));
+    api.get<any[]>('/api/skills/gaps')
+      .then(res => setGapItems(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setGapItems([]));
   }, [isAuthenticated]);
 
   // Base scores
@@ -206,10 +218,8 @@ export const DashboardPage: React.FC = () => {
   const displayName = user?.name || profile.name || 'Candidate';
   const role = targetRole || profile.targetRole || 'Software Development Engineer';
 
-  // Use dynamic company-weighted readiness score, or demo toggle
-  const isDemo = showDemoPreview;
-  const hasBaseline = isDemo ? true : (dashboardData ? dashboardData.has_baseline : (rawReadiness > 0 || (summary?.completedRounds ?? 0) > 0));
-  const readiness = isDemo ? 78 : (dashboardData ? dashboardData.readiness : (skillGap?.readiness_score ?? (hasBaseline ? (rawReadiness || 76) : null)));
+  const hasBaseline = dashboardData ? dashboardData.has_baseline : (rawReadiness > 0 || (summary?.completedRounds ?? 0) > 0);
+  const readiness = dashboardData ? dashboardData.readiness : (skillGap?.readiness_score ?? (hasBaseline ? rawReadiness : null));
 
   const getRoundScore = (keyword: string) => {
     if (!summary?.rounds?.length) return localScores[keyword as keyof typeof localScores] ?? 0;
@@ -231,46 +241,46 @@ export const DashboardPage: React.FC = () => {
     {
       label: 'Aptitude & Logic',
       icon: Brain,
-      value: isDemo ? 82 : aptitudeScore,
+      value: aptitudeScore,
       color: 'text-[#0070AD] dark:text-[#00C2FF]',
       bgGlow: 'from-[#0070AD]/20 to-transparent',
       borderColor: 'border-[#0070AD]/30 dark:border-[#00C2FF]/30',
       barColor: 'bg-[#0070AD] dark:bg-[#00C2FF]',
       route: '/app/assessment',
-      tag: isDemo ? 'Percentile 88%' : hasBaseline ? 'Calibrated' : 'Pending Diagnostic',
+      tag: hasBaseline ? 'Calibrated' : 'Pending Diagnostic',
     },
     {
       label: 'Data Structures & Algorithms',
       icon: Terminal,
-      value: isDemo ? 74 : codingScore,
+      value: codingScore,
       color: 'text-teal-600 dark:text-teal-400',
       bgGlow: 'from-teal-600/20 to-transparent',
       borderColor: 'border-teal-500/30',
       barColor: 'bg-teal-500',
       route: '/app/coding',
-      tag: isDemo ? 'Medium Level' : hasBaseline ? 'Calibrated' : 'Pending Diagnostic',
+      tag: hasBaseline ? 'Calibrated' : 'Pending Diagnostic',
     },
     {
       label: 'AI Technical Interview',
       icon: Mic,
-      value: isDemo ? 80 : interviewScore,
+      value: interviewScore,
       color: 'text-[#0070AD] dark:text-[#00C2FF]',
       bgGlow: 'from-[#0070AD]/20 to-transparent',
       borderColor: 'border-[#0070AD]/30 dark:border-[#00C2FF]/30',
       barColor: 'bg-[#0070AD] dark:bg-[#00C2FF]',
       route: '/app/interview',
-      tag: isDemo ? 'STAR Rubric' : hasBaseline ? 'Calibrated' : 'Pending Diagnostic',
+      tag: hasBaseline ? 'Calibrated' : 'Pending Diagnostic',
     },
     {
       label: 'Resume ATS Compatibility',
       icon: FileText,
-      value: isDemo ? 85 : (localScores.resumeScore || (profile.resumeFile ? 78 : null)),
+      value: localScores.resumeScore || null,
       color: 'text-emerald-600 dark:text-emerald-400',
       bgGlow: 'from-emerald-600/20 to-transparent',
       borderColor: 'border-emerald-500/30',
       barColor: 'bg-emerald-500',
       route: '/app/resume',
-      tag: isDemo ? 'Keywords Matched' : profile.resumeFile ? 'Scanned' : 'Pending Resume',
+      tag: profile.resumeFile ? 'Scanned' : 'Pending Resume',
     },
   ];
 
@@ -310,8 +320,26 @@ export const DashboardPage: React.FC = () => {
     },
   ];
 
-  const recentActivities = isDemo || hasAnyActivity ? MOCK_DASHBOARD_DATA.recentActivities : [];
-  const focusAreas = isDemo || hasAnyActivity ? MOCK_DASHBOARD_DATA.focusAreas : [];
+  const recentActivities: RecentActivityItem[] = activityTrend.slice(-5).reverse().map((t, idx) => {
+    const category = categorizeRound(t.type);
+    return {
+      id: `${t.date}-${t.type}-${idx}`,
+      type: category,
+      title: `${CATEGORY_LABELS[category]} attempt`,
+      meta: t.type,
+      scoreChange: `${t.score}%`,
+      timestamp: t.date,
+    };
+  });
+  const focusAreas: FocusAreaItem[] = gapItems.slice(0, 3).map((g) => ({
+    id: g.id,
+    title: g.skillName,
+    category: g.category,
+    currentScore: g.currentScore,
+    targetScore: g.targetScore,
+    priority: g.priority,
+    actionRoute: g.practiceRoute,
+  }));
 
   const PREPARATION_PRINCIPLES = [
     {

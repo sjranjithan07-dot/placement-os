@@ -253,21 +253,23 @@ export const AptitudeTestPage: React.FC = () => {
     const verbalPct = Math.round((sectionStats['Verbal'].correct / (sectionStats['Verbal'].total || 1)) * 100);
     const diPct = Math.round((sectionStats['Data Interpretation'].correct / (sectionStats['Data Interpretation'].total || 1)) * 100);
 
+    const elapsedSeconds = 3600 - secondsRemaining;
+    const avgSeconds = totalQ ? Math.round(elapsedSeconds / totalQ) : 0;
+    const avgTimePerQuestion = `${Math.floor(avgSeconds / 60)}m ${String(avgSeconds % 60).padStart(2, '0')}s`;
     const actualResult = {
       score: overallScore,
       requiredCutoff: 75,
       status: overallScore >= 75 ? ('PASSED' as const) : ('FAILED' as const),
-      percentile: Math.min(99, Math.max(50, Math.round(overallScore * 1.1))),
       attempted: Object.values(answers).filter(a => a.selectedOptionId !== null).length,
       correctCount: totalCorrect,
       wrongCount: totalQ - totalCorrect - (totalQ - Object.values(answers).filter(a => a.selectedOptionId !== null).length),
       unattemptedCount: totalQ - Object.values(answers).filter(a => a.selectedOptionId !== null).length,
       timeSpent: `${Math.floor((3600 - secondsRemaining) / 60)}m ${(3600 - secondsRemaining) % 60}s`,
       sections: [
-        { name: 'Quantitative', score: quantPct, questions: sectionStats['Quantitative'].total, correct: sectionStats['Quantitative'].correct, wrong: sectionStats['Quantitative'].wrong, timePerQuestion: '1m 12s', icon: BarChart2, color: '#10B981' },
-        { name: 'Logical Reasoning', score: logicPct, questions: sectionStats['Logical'].total, correct: sectionStats['Logical'].correct, wrong: sectionStats['Logical'].wrong, timePerQuestion: '0m 58s', icon: BrainCircuit, color: '#6366F1' },
-        { name: 'Verbal', score: verbalPct, questions: sectionStats['Verbal'].total, correct: sectionStats['Verbal'].correct, wrong: sectionStats['Verbal'].wrong, timePerQuestion: '1m 20s', icon: FileText, color: '#F59E0B' },
-        { name: 'Data Interpretation', score: diPct, questions: sectionStats['Data Interpretation'].total, correct: sectionStats['Data Interpretation'].correct, wrong: sectionStats['Data Interpretation'].wrong, timePerQuestion: '1m 30s', icon: PieChart, color: '#8B5CF6' }
+        { name: 'Quantitative', score: quantPct, questions: sectionStats['Quantitative'].total, correct: sectionStats['Quantitative'].correct, wrong: sectionStats['Quantitative'].wrong, timePerQuestion: avgTimePerQuestion, icon: BarChart2, color: '#10B981' },
+        { name: 'Logical Reasoning', score: logicPct, questions: sectionStats['Logical'].total, correct: sectionStats['Logical'].correct, wrong: sectionStats['Logical'].wrong, timePerQuestion: avgTimePerQuestion, icon: BrainCircuit, color: '#6366F1' },
+        { name: 'Verbal', score: verbalPct, questions: sectionStats['Verbal'].total, correct: sectionStats['Verbal'].correct, wrong: sectionStats['Verbal'].wrong, timePerQuestion: avgTimePerQuestion, icon: FileText, color: '#F59E0B' },
+        { name: 'Data Interpretation', score: diPct, questions: sectionStats['Data Interpretation'].total, correct: sectionStats['Data Interpretation'].correct, wrong: sectionStats['Data Interpretation'].wrong, timePerQuestion: avgTimePerQuestion, icon: PieChart, color: '#8B5CF6' }
       ]
     };
 

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, Request, Query, HTTPException
 from pydantic import BaseModel
@@ -206,13 +207,16 @@ def skill_profile(user: dict = Depends(current_user)):
 
     topic_maps = [load(a['breakdown']).get('topic_scores', {}) for a in attempts]
 
-    def avg(key_aliases: list[str]) -> int:
-        vals = [s.get(k, 0) for s in topic_maps for k in key_aliases if s.get(k)]
+    def avg(keywords: list[str]) -> int:
+        vals = [
+            float(v) for s in topic_maps for k, v in s.items()
+            if isinstance(v, (int, float)) and any(w in k.lower() for w in keywords)
+        ]
         return round(sum(vals) / len(vals)) if vals else 0
 
-    coding_avg    = avg(['Arrays', 'Coding', 'DSA'])
-    aptitude_avg  = avg(['Aptitude', 'Logic', 'Quantitative'])
-    interview_avg = avg(['Interview', 'Behavioral', 'STAR'])
+    coding_avg    = avg(['array', 'coding', 'dsa', 'algorithm', 'data structure', 'programming'])
+    aptitude_avg  = avg(['aptitude', 'logic', 'quant', 'verbal', 'reasoning', 'interpretation'])
+    interview_avg = avg(['interview', 'behavio', 'star', 'communication'])
 
     data = [
         {
@@ -436,13 +440,13 @@ def resume_analysis(user: dict = Depends(current_user)):
     patch = load(resume_row['profile_patch']) if resume_row['profile_patch'] else {}
     return {
         'data': {
-            'overallScore': patch.get('ats_score', 70),
+            'overallScore': patch.get('ats_score', 0),
             'thresholdScore': 80,
             'fileName': resume_row['filename'],
             'targetRole': patch.get('targetRole', 'Software Engineer'),
             'lastScannedText': resume_row['extracted_text'][:200] if resume_row['extracted_text'] else '',
-            'parserCompatibilityRate': patch.get('parser_rate', 85),
-            'readabilityScore': patch.get('readability', 75),
+            'parserCompatibilityRate': patch.get('parser_rate', 0),
+            'readabilityScore': patch.get('readability', 0),
             'metrics': patch.get('metrics', []),
             'suggestions': patch.get('suggestions', []),
             'keywords': patch.get('keywords', {'matchRatePercent': 0, 'foundKeywords': [], 'missingKeywords': []}),
@@ -479,48 +483,80 @@ def reassessments(user: dict = Depends(current_user)):
     last  = dict(attempts[-1])
     improvement = round(last['score'] - first['score'], 1)
 
-    # Compute skill-by-skill comparisons across attempts
+    def _status(delta: float) -> str:
+        if delta > 0:
+            return 'improved'
+        if delta == 0:
+            return 'steady'
+        return 'needs_work'
+
     first_topics = load(first.get('breakdown', '{}')).get('topic_scores', {})
     last_topics = load(last.get('breakdown', '{}')).get('topic_scores', {})
 
-    all_topics = set(first_topics.keys()) | set(last_topics.keys())
     skills = []
-    for topic in all_topics:
-        init_sc = round(float(first_topics.get(topic, first['score'])))
-        curr_sc = round(float(last_topics.get(topic, last['score'])))
-        delta = round(curr_sc - init_sc)
-        cat = 'Aptitude' if any(w in topic.lower() for w in ('quant', 'logic', 'verbal')) else ('Coding' if any(w in topic.lower() for w in ('dsa', 'code', 'prog')) else 'Technical')
+    for topic in sorted(set(first_topics) & set(last_topics)):
+        init_sc = round(float(first_topics[topic]))
+        curr_sc = round(float(last_topics[topic]))
+        delta = curr_sc - init_sc
+        lower = topic.lower()
+        cat = 'Aptitude' if any(w in lower for w in ('quant', 'logic', 'verbal', 'aptitude', 'data')) else ('Coding' if any(w in lower for w in ('dsa', 'cod', 'prog', 'algo', 'array')) else 'Technical')
         skills.append({
-            'id': topic.lower().replace(' ', '_'),
+            'id': lower.replace(' ', '_'),
             'name': topic,
             'category': cat,
             'initialScore': init_sc,
             'currentScore': curr_sc,
             'delta': delta,
-            'status': 'Steady Progress' if delta >= 0 else 'Needs Review'
+            'status': _status(delta),
         })
 
     if not skills:
-        skills = [
-            {'id': 'aptitude', 'name': 'Quantitative & Logical Aptitude', 'category': 'Aptitude', 'initialScore': round(first['score']), 'currentScore': round(last['score']), 'delta': max(0, round(improvement)), 'status': 'Verified'},
-            {'id': 'coding', 'name': 'Algorithmic Problem Solving', 'category': 'Coding', 'initialScore': max(50, round(first['score'] - 5)), 'currentScore': max(50, round(last['score'])), 'delta': max(0, round(improvement + 3)), 'status': 'Verified'},
-            {'id': 'interview', 'name': 'Technical & STAR Communication', 'category': 'Communication', 'initialScore': max(55, round(first['score'] - 2)), 'currentScore': max(60, round(last['score'] + 2)), 'delta': max(0, round(improvement + 4)), 'status': 'Verified'},
-        ]
+        overall_delta = round(last['score']) - round(first['score'])
+        skills = [{
+            'id': 'overall',
+            'name': 'Overall Assessment Score',
+            'category': 'Overall',
+            'initialScore': round(first['score']),
+            'currentScore': round(last['score']),
+            'delta': overall_delta,
+            'status': _status(overall_delta),
+        }]
 
-    history = [{'date': dict(a)['created_at'][:10], 'score': round(dict(a)['score'])} for a in attempts]
+    history = []
+    for idx, a in enumerate(attempts):
+        row = dict(a)
+        topics = load(row.get('breakdown', '{}')).get('topic_scores', {})
+
+        def _topic_avg(words: tuple[str, ...]) -> Optional[int]:
+            vals = [float(v) for k, v in topics.items() if any(w in k.lower() for w in words)]
+            return round(sum(vals) / len(vals)) if vals else None
+
+        history.append({
+            'assessmentDate': row['created_at'][:10],
+            'label': f'Attempt {idx + 1}',
+            'readiness': round(row['score']),
+            'aptitude': _topic_avg(('quant', 'logic', 'verbal', 'aptitude', 'data')),
+            'coding': _topic_avg(('dsa', 'cod', 'prog', 'algo', 'array')),
+            'communication': _topic_avg(('interview', 'behav', 'star', 'commun')),
+        })
+
+    try:
+        days_between = (datetime.fromisoformat(last['created_at'][:10]) - datetime.fromisoformat(first['created_at'][:10])).days
+    except ValueError:
+        days_between = 0
 
     return {
         'data': {
             'initialReadiness': round(first['score']),
             'currentReadiness': round(last['score']),
-            'readinessImprovement': max(0, improvement),
+            'readinessImprovement': improvement,
             'initialDate': first['created_at'][:10],
             'currentDate': last['created_at'][:10],
-            'daysBetween': max(1, len(attempts)),
+            'daysBetween': days_between,
             'totalDrillsCompleted': len(attempts),
             'skills': skills,
             'history': history,
-            'nextReassessmentDate': 'Active Calibrated Milestone',
+            'nextReassessmentDate': 'Retake any round to update this comparison.',
         },
         'status': 200,
     }

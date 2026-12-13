@@ -658,8 +658,12 @@ export const MOCK_BLUEPRINTS: Record<string, Blueprint> = {
 
 export const getBlueprintForCompany = (companyId: string): Blueprint => {
   const normalized = companyId.toLowerCase();
-  if (MOCK_BLUEPRINTS[normalized]) {
-    return MOCK_BLUEPRINTS[normalized];
+  const known = MOCK_BLUEPRINTS[normalized];
+  if (known) {
+    return {
+      ...known,
+      rounds: known.rounds.map((r) => ({ ...r, status: r.status === 'PASS' ? 'UNLOCKED' : r.status, latest_attempt: null })),
+    };
   }
   // Generic fallback blueprint for any other company
   const formattedName = companyId.charAt(0).toUpperCase() + companyId.slice(1);
@@ -743,8 +747,8 @@ export const DEFAULT_RECOVERY_PLAN = {
   retake_due: 'Scheduled for 7 days from now',
   weak_topics: ['Dynamic Programming with Memoization', 'Graph Cycle Detection', 'Time Complexity Bottlenecks'],
   days: [
-    { day: 1, focus: 'Recursion trees & Subproblem identification', activity: 'Solve 3 classic 1D DP problems', minutes: 45, completed: true },
-    { day: 2, focus: '2D DP Grid traversals and Matrix states', activity: 'Master Unique Paths & Minimum Path Sum', minutes: 60, completed: true },
+    { day: 1, focus: 'Recursion trees & Subproblem identification', activity: 'Solve 3 classic 1D DP problems', minutes: 45, completed: false },
+    { day: 2, focus: '2D DP Grid traversals and Matrix states', activity: 'Master Unique Paths & Minimum Path Sum', minutes: 60, completed: false },
     { day: 3, focus: 'Graph representations & BFS queue handling', activity: 'Rotting Oranges & Shortest Path in Binary Matrix', minutes: 50, completed: false },
     { day: 4, focus: 'DFS cycle detection & Topological sort', activity: 'Course Schedule I & II review with cycle checks', minutes: 60, completed: false },
     { day: 5, focus: 'Space optimization & In-place state updates', activity: 'Convert O(N) auxiliary space to O(1) registers', minutes: 40, completed: false },

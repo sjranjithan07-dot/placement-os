@@ -20,31 +20,46 @@ import Modal from '../../components/ui/Modal';
 import ProgressComparison from '../../components/reassessment/ProgressComparison';
 import ImprovementCard from '../../components/reassessment/ImprovementCard';
 import SkillProgressChart from '../../components/reassessment/SkillProgressChart';
-import { MOCK_REASSESSMENT_DATA } from '../../data/reassessmentData';
+import type { ReassessmentData } from '../../types/reassessment';
 import api from '../../services/api';
+
+const EMPTY_REASSESSMENT: ReassessmentData = {
+  initialReadiness: 0,
+  currentReadiness: 0,
+  readinessImprovement: 0,
+  initialDate: 'Not started',
+  currentDate: 'Not started',
+  daysBetween: 0,
+  totalDrillsCompleted: 0,
+  skills: [],
+  history: [],
+  nextReassessmentDate: 'Complete your first assessment to begin tracking.',
+};
 
 export const ReassessmentPage: React.FC = () => {
   const navigate = useNavigate();
-  const [data, setData] = useState(MOCK_REASSESSMENT_DATA);
+  const [data, setData] = useState<ReassessmentData>(EMPTY_REASSESSMENT);
   const [isTakeReassessmentOpen, setIsTakeReassessmentOpen] = useState(false);
-  const [isSimulatingTest, setIsSimulatingTest] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [isFromRealAttempts, setIsFromRealAttempts] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadReassessments = async () => {
     try {
       setLoading(true);
-      const res = await api.get<any>('/api/reassessments');
-      if (res.data && res.data.totalDrillsCompleted > 0) {
+      setLoadError(false);
+      const res = await api.get<ReassessmentData>('/api/reassessments');
+      if (res.data) {
         setData(res.data);
-        setIsFromRealAttempts(true);
+        setIsFromRealAttempts(res.data.totalDrillsCompleted > 0);
       } else {
-        setData(MOCK_REASSESSMENT_DATA);
+        setData(EMPTY_REASSESSMENT);
         setIsFromRealAttempts(false);
       }
     } catch {
-      setData(MOCK_REASSESSMENT_DATA);
+      setData(EMPTY_REASSESSMENT);
       setIsFromRealAttempts(false);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -54,36 +69,13 @@ export const ReassessmentPage: React.FC = () => {
     void loadReassessments();
   }, []);
 
-  // Quick calibration simulation that persists a real diagnostic record
-  const handleSimulateNewTest = async () => {
-    setIsSimulatingTest(true);
-    try {
-      await api.post('/api/assessments/submit', {
-        round_id: 'round-1',
-        score: Math.min(100, (data.currentReadiness || 75) + 3),
-        topic_scores: {
-          'Quantitative Aptitude': Math.min(100, (data.currentReadiness || 75) + 4),
-          'Logical Reasoning': Math.min(100, (data.currentReadiness || 75) + 3),
-          'Coding & Algorithms': Math.min(100, (data.currentReadiness || 75) + 2),
-        },
-        time_seconds: 1800
-      });
-      await loadReassessments();
-    } catch {
-      setData((prev) => ({
-        ...prev,
-        currentReadiness: Math.min(100, prev.currentReadiness + 2),
-        readinessImprovement: prev.readinessImprovement + 2,
-        totalDrillsCompleted: prev.totalDrillsCompleted + 1,
-      }));
-    } finally {
-      setIsSimulatingTest(false);
-      setIsTakeReassessmentOpen(false);
-    }
-  };
-
   return (
     <div className="space-y-6 max-w-7xl mx-auto font-sans selection:bg-primary-500/30 selection:text-white pb-12">
+      {loadError && (
+        <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/30 text-rose-300 text-xs">
+          Could not load your reassessment data. Please refresh to try again.
+        </div>
+      )}
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-6 rounded-2xl bg-[#0D0D12] border border-[#20202C] relative overflow-hidden">
         <div className="flex items-start gap-4">
@@ -94,7 +86,7 @@ export const ReassessmentPage: React.FC = () => {
             <div className="flex items-center gap-2.5 flex-wrap">
               <h1 className="text-2xl font-bold text-white tracking-tight">Diagnostic Reassessment</h1>
               <Badge variant="success" size="sm" icon={<TrendingUp className="w-3 h-3" />}>
-                +{data.readinessImprovement} Points Growth
+                {data.readinessImprovement >= 0 ? '+' : ''}{data.readinessImprovement} Points Change
               </Badge>
             </div>
             <p className="text-xs text-[#8E8EA0] mt-1">
@@ -132,7 +124,7 @@ export const ReassessmentPage: React.FC = () => {
             </p>
           </div>
 
-          <span className="text-xs font-mono text-[#8E8EA0]">6 Domains Measured</span>
+          <span className="text-xs font-mono text-[#8E8EA0]">{data.skills.length} {data.skills.length === 1 ? 'Domain' : 'Domains'} Measured</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -156,7 +148,7 @@ export const ReassessmentPage: React.FC = () => {
           <div>
             <h4 className="text-sm font-bold text-white">Next Scheduled Comprehensive Reassessment</h4>
             <p className="text-xs text-[#8E8EA0] mt-0.5">
-              Target Date: <strong className="text-primary-300 font-mono">{data.nextReassessmentDate}</strong> (in 7 days). Complete remaining roadmap drills to maximize score gain.
+              Target Date: <strong className="text-primary-300 font-mono">{data.nextReassessmentDate}</strong>. Complete roadmap drills before your next attempt.
             </p>
           </div>
         </div>
@@ -239,21 +231,6 @@ export const ReassessmentPage: React.FC = () => {
                 <p className="text-[11px] text-[#8E8EA0] mt-0.5">2 Medium-level problems testing edge cases and in-place space optimization.</p>
               </div>
               <ArrowRight className="w-4 h-4 text-[#636375]" />
-            </button>
-
-            <button
-              type="button"
-              disabled={isSimulatingTest}
-              onClick={handleSimulateNewTest}
-              className="w-full p-4 rounded-xl bg-primary-950/20 border border-primary-800/40 hover:bg-primary-950/30 text-left transition-all flex items-center justify-between"
-            >
-              <div>
-                <span className="text-sm font-bold text-primary-300">Quick Diagnostic Calibration (Mock Run)</span>
-                <p className="text-[11px] text-[#8E8EA0] mt-0.5">Instantly recalculate scores using latest completed practice drills.</p>
-              </div>
-              <span className="text-xs font-mono font-bold text-emerald-400">
-                {isSimulatingTest ? 'Calibrating...' : 'Run Simulation →'}
-              </span>
             </button>
           </div>
 

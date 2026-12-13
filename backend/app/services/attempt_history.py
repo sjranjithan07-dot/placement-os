@@ -197,15 +197,8 @@ def record_assessment_attempt(
     }
 
 
-def seed_demo_attempts_if_empty(user_id: str):
-    """Real telemetry only: do not inject artificial demo attempts."""
-    return
-
-
 def get_user_company_summary(user_id: str) -> List[Dict[str, Any]]:
     """Retrieves high-level summary of company-wise attempts, best scores, and progress."""
-    seed_demo_attempts_if_empty(user_id)
-
     with connection() as db:
         rows = db.execute(
             """
@@ -267,8 +260,6 @@ def get_user_company_summary(user_id: str) -> List[Dict[str, Any]]:
 
 def get_company_attempts_history(user_id: str, company_id: str, assessment_type: Optional[str] = None) -> Dict[str, Any]:
     """Retrieves complete chronological attempt history for a specific company with question review."""
-    seed_demo_attempts_if_empty(user_id)
-
     with connection() as db:
         # 1. Get best score record
         best_query = "SELECT * FROM company_best_scores WHERE user_id = ? AND company_id = ?"
@@ -389,8 +380,6 @@ def get_company_attempts_history(user_id: str, company_id: str, assessment_type:
 
 def get_revision_queue(user_id: str, company_id: Optional[str] = None) -> Dict[str, Any]:
     """Retrieves all past incorrect answers across sessions for targeted mistake-based revision."""
-    seed_demo_attempts_if_empty(user_id)
-
     with connection() as db:
         query = """
             SELECT 
@@ -440,8 +429,6 @@ def get_revision_queue(user_id: str, company_id: Optional[str] = None) -> Dict[s
 
 def get_company_skill_gap_analysis(user_id: str, company_id: str) -> Dict[str, Any]:
     """Computes transparent skill gap analysis based on candidate performance vs company requirements."""
-    seed_demo_attempts_if_empty(user_id)
-
     with connection() as db:
         comp = db.execute("SELECT name, tier FROM companies WHERE id = ?", (company_id,)).fetchone()
         company_name = comp["name"] if comp else company_id.upper()

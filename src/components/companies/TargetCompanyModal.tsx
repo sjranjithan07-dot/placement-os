@@ -21,8 +21,8 @@ export const TargetCompanyModal: React.FC<TargetCompanyModalProps> = ({
   const { profile, updateProfile } = useUserStore();
   const currentTargets = profile.targetCompanies?.length
     ? profile.targetCompanies
-    : ['amazon', 'google', 'tcs'];
-  const currentPrimary = profile.targetCompany || currentTargets[0] || 'amazon';
+    : [];
+  const currentPrimary = profile.targetCompany || currentTargets[0] || '';
 
   const [selectedCompanies, setSelectedCompanies] = useState<string[]>(currentTargets);
   const [primaryCompany, setPrimaryCompany] = useState<string>(currentPrimary);
@@ -32,8 +32,6 @@ export const TargetCompanyModal: React.FC<TargetCompanyModalProps> = ({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-
-  if (!isOpen) return null;
 
   const handleToggleCompany = (companyId: string) => {
     setErrorMsg(null);
@@ -66,6 +64,10 @@ export const TargetCompanyModal: React.FC<TargetCompanyModalProps> = ({
   };
 
   const handleSave = async () => {
+    if (selectedCompanies.length === 0) {
+      setErrorMsg('Select at least 1 target company.');
+      return;
+    }
     setSaving(true);
     setErrorMsg(null);
     try {
@@ -153,6 +155,8 @@ export const TargetCompanyModal: React.FC<TargetCompanyModalProps> = ({
     }
     return { label: '🥉 Tier 3', badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' };
   };
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">

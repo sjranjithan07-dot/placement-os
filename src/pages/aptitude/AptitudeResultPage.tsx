@@ -43,8 +43,6 @@ export const AptitudeResultPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Mode: 'passed' (86%) or 'failed' (72%)
-  const [resultMode, setResultMode] = useState<'passed' | 'failed'>('passed');
 
   // Modals
   const [isPracticePlanOpen, setIsPracticePlanOpen] = useState(false);
@@ -55,155 +53,42 @@ export const AptitudeResultPage: React.FC = () => {
   // Check if routed with custom test state
   const _testState = location.state as { fromTest?: boolean; answers?: Record<number, any> } | undefined;
 
-  // 1. PASSED STATE METRICS (Prompt: Score: 86%, PASSED, Breakdown: Quantitative 91%, Logical Reasoning 88%, Verbal 79%, Data Interpretation 86%)
-  const passedData = {
-    score: 86,
-    requiredCutoff: 80,
-    status: 'PASSED' as const,
-    percentile: 94.8,
-    attempted: 40,
-    correctCount: 35,
-    wrongCount: 4,
-    unattemptedCount: 1,
-    timeSpent: '47m 18s',
-    sections: [
-      {
-        name: 'Quantitative',
-        score: 91,
-        questions: 10,
-        correct: 9,
-        wrong: 1,
-        timePerQuestion: '1m 08s',
-        icon: BarChart2,
-        color: '#10B981', // Emerald
-      },
-      {
-        name: 'Logical Reasoning',
-        score: 88,
-        questions: 10,
-        correct: 9,
-        wrong: 0,
-        timePerQuestion: '0m 56s',
-        icon: BrainCircuit,
-        color: '#6366F1', // Primary Indigo
-      },
-      {
-        name: 'Verbal',
-        score: 79,
-        questions: 10,
-        correct: 8,
-        wrong: 2,
-        timePerQuestion: '1m 24s',
-        icon: FileText,
-        color: '#F59E0B', // Amber
-      },
-      {
-        name: 'Data Interpretation',
-        score: 86,
-        questions: 10,
-        correct: 9,
-        wrong: 1,
-        timePerQuestion: '1m 32s',
-        icon: PieChart,
-        color: '#8B5CF6', // Purple
-      },
-    ],
-  };
+  const currentMetrics = (location.state as any)?.actualResult;
 
-  // 2. FAILED STATE METRICS (Prompt: Required: 80%, Your score: 72%, Actions: View Practice Plan, Retake Assessment)
-  const failedData = {
-    score: 72,
-    requiredCutoff: 80,
-    status: 'FAILED' as const,
-    percentile: 71.4,
-    attempted: 38,
-    correctCount: 29,
-    wrongCount: 9,
-    unattemptedCount: 2,
-    timeSpent: '58m 42s',
-    sections: [
-      {
-        name: 'Quantitative',
-        score: 74,
-        questions: 10,
-        correct: 7,
-        wrong: 3,
-        timePerQuestion: '1m 35s',
-        icon: BarChart2,
-        color: '#10B981',
-      },
-      {
-        name: 'Logical Reasoning',
-        score: 82,
-        questions: 10,
-        correct: 8,
-        wrong: 2,
-        timePerQuestion: '1m 12s',
-        icon: BrainCircuit,
-        color: '#6366F1',
-      },
-      {
-        name: 'Verbal',
-        score: 64,
-        questions: 10,
-        correct: 6,
-        wrong: 3,
-        timePerQuestion: '1m 45s',
-        icon: FileText,
-        color: '#F59E0B',
-      },
-      {
-        name: 'Data Interpretation',
-        score: 70,
-        questions: 10,
-        correct: 7,
-        wrong: 2,
-        timePerQuestion: '1m 48s',
-        icon: PieChart,
-        color: '#8B5CF6',
-      },
-    ],
-  };
+  if (!currentMetrics) {
+    return (
+      <div className="max-w-xl mx-auto py-16 text-center space-y-4">
+        <h1 className="text-lg font-bold text-white">No aptitude result to show</h1>
+        <p className="text-xs text-[#8E8EA0]">
+          Results appear here right after you finish the Round 01 aptitude test. Your past scores are on the Analytics page.
+        </p>
+        <div className="flex items-center justify-center gap-3">
+          <Button variant="primary" size="sm" onClick={() => navigate('/app/aptitude/test')}>Take Aptitude Test</Button>
+          <Link to="/app/analytics"><Button variant="secondary" size="sm">View Analytics</Button></Link>
+        </div>
+      </div>
+    );
+  }
 
-  const customActual = (location.state as any)?.actualResult;
-  const currentMetrics = customActual || (resultMode === 'passed' ? passedData : failedData);
+  const resultMode: 'passed' | 'failed' = currentMetrics.status === 'PASSED' ? 'passed' : 'failed';
+  const cutoff: number = currentMetrics.requiredCutoff;
+  const sortedSections = [...currentMetrics.sections].sort((a: any, b: any) => a.score - b.score);
+  const weakestSection = sortedSections[0];
+  const strongestSection = sortedSections[sortedSections.length - 1];
+  const totalQuestions = currentMetrics.correctCount + currentMetrics.wrongCount + currentMetrics.unattemptedCount;
 
-  // Weak topics (Prompt: Probability, Percentages, Reading Comprehension)
-  const weakTopics = [
-    {
-      topic: 'Probability',
-      section: 'Quantitative',
-      accuracy: resultMode === 'passed' ? '50%' : '33%',
-      missed: resultMode === 'passed' ? '1 of 2 questions' : '2 of 2 questions',
-      impact: '-1.25 marks penalty',
-      tag: 'High Priority',
-      description:
-        'Struggled with multi-dice conditional combinations and Bayes theorem formulations.',
-      recommendedDrill: 'Permutations & Conditional Probability Drills',
-    },
-    {
-      topic: 'Percentages',
-      section: 'Quantitative',
-      accuracy: resultMode === 'passed' ? '67%' : '50%',
-      missed: resultMode === 'passed' ? '1 of 3 questions' : '2 of 3 questions',
-      impact: '-1.25 marks penalty',
-      tag: 'Medium Priority',
-      description:
-        'Successive price increase vs consumption offset calculation took excessive time.',
-      recommendedDrill: 'Expenditure-Consumption Reciprocal Shortcut Drills',
-    },
-    {
-      topic: 'Reading Comprehension',
-      section: 'Verbal',
-      accuracy: resultMode === 'passed' ? '60%' : '40%',
-      missed: resultMode === 'passed' ? '2 of 4 questions' : '3 of 4 questions',
-      impact: '-2.50 marks penalty',
-      tag: 'High Priority',
-      description:
-        'CAP Theorem and Parkinson’s Law inference traps caused incorrect deduction under time pressure.',
-      recommendedDrill: 'Dense Technical Paragraph Elimination Technique',
-    },
-  ];
+  const weakTopics: Record<string, string>[] = currentMetrics.sections
+    .filter((sec: any) => sec.score < cutoff)
+    .map((sec: any) => ({
+      topic: sec.name,
+      section: sec.name,
+      accuracy: `${sec.score}%`,
+      missed: `${sec.questions - sec.correct} of ${sec.questions} questions`,
+      impact: `${sec.wrong} wrong`,
+      tag: sec.score < cutoff - 20 ? 'High Priority' : 'Medium Priority',
+      description: `You scored ${sec.score}% in ${sec.name}, below the ${cutoff}% cutoff.`,
+      recommendedDrill: `${sec.name} practice drills`,
+    }));
 
   // Recharts Data Transformation
   const radarChartData = currentMetrics.sections.map((s: any) => ({
@@ -217,7 +102,6 @@ export const AptitudeResultPage: React.FC = () => {
     name: s.name === 'Logical Reasoning' ? 'Logical' : s.name === 'Data Interpretation' ? 'DI' : s.name,
     candidateScore: s.score,
     cutoff: currentMetrics.requiredCutoff,
-    tier1Benchmark: 88,
   }));
 
   // Selected Question for Review Modal
@@ -240,36 +124,6 @@ export const AptitudeResultPage: React.FC = () => {
           <span className="text-xs text-primary-300 font-mono">Round 01 Official Scorecard</span>
         </div>
 
-        {/* State Toggle for Review / Demonstration */}
-        <div className="flex items-center gap-2 p-1 rounded-xl bg-[#0F0F16] border border-[#22222E]">
-          <span className="text-[10px] uppercase font-mono text-[#636375] px-2 font-semibold">
-            Result State:
-          </span>
-          <button
-            onClick={() => setResultMode('passed')}
-            className={`
-              px-3 py-1 rounded-lg text-xs font-semibold font-mono transition-all
-              ${resultMode === 'passed'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
-                : 'text-[#8E8EA0] hover:text-white'
-              }
-            `}
-          >
-            PASSED (86%)
-          </button>
-          <button
-            onClick={() => setResultMode('failed')}
-            className={`
-              px-3 py-1 rounded-lg text-xs font-semibold font-mono transition-all
-              ${resultMode === 'failed'
-                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-sm'
-                : 'text-[#8E8EA0] hover:text-white'
-              }
-            `}
-          >
-            FAILED (72%)
-          </button>
-        </div>
       </div>
 
       {/* ============================================================
@@ -343,26 +197,26 @@ export const AptitudeResultPage: React.FC = () => {
                   </Badge>
 
                   <span className="text-xs font-mono text-[#8E8EA0]">
-                    Required Cutoff: <strong className="text-white">80%</strong>
+                    Required Cutoff: <strong className="text-white">{cutoff}%</strong>
                   </span>
 
                   <span className="text-[#3A3A4A] hidden sm:inline">•</span>
 
                   <span className="text-xs font-mono text-[#8E8EA0]">
-                    Percentile: <strong className="text-primary-300">{currentMetrics.percentile}th</strong>
+                    Correct: <strong className="text-primary-300">{currentMetrics.correctCount} / {totalQuestions}</strong>
                   </span>
                 </div>
 
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                   {resultMode === 'passed'
                     ? 'Congratulations! Round 01 Cleared'
-                    : 'Cutoff Missed: 72% Achieved'}
+                    : `Cutoff Missed: ${currentMetrics.score}% Achieved`}
                 </h1>
 
                 <p className="text-xs sm:text-sm text-[#8E8EA0] max-w-xl leading-relaxed">
                   {resultMode === 'passed'
-                    ? 'You have successfully satisfied the Tier-1 aptitude benchmark (80%). Your analytical speed and quantitative problem-solving qualify you for the technical coding rounds.'
-                    : 'A minimum overall score of 80% is required to clear Round 01 for Tier-1 engineering drives. Practice weak topics and retake the assessment to qualify.'}
+                    ? `You cleared the ${cutoff}% Round 01 cutoff and can move on to the coding round.`
+                    : `A minimum overall score of ${cutoff}% is required to clear Round 01. Practice your weak sections and retake the assessment.`}
                 </p>
               </div>
             </div>
@@ -423,13 +277,13 @@ export const AptitudeResultPage: React.FC = () => {
             <div className="p-3 rounded-xl bg-[#08080C] border border-[#1A1A22] space-y-0.5">
               <span className="text-[#8E8EA0] text-[11px] block">Total Attempted</span>
               <span className="text-base font-bold font-mono text-white">
-                {currentMetrics.attempted} / 40
+                {currentMetrics.attempted} / {totalQuestions}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-[#08080C] border border-[#1A1A22] space-y-0.5">
               <span className="text-[#8E8EA0] text-[11px] block">Accuracy Ratio</span>
               <span className="text-base font-bold font-mono text-emerald-400">
-                {Math.round((currentMetrics.correctCount / currentMetrics.attempted) * 100)}%
+                {currentMetrics.attempted ? Math.round((currentMetrics.correctCount / currentMetrics.attempted) * 100) : 0}%
               </span>
             </div>
             <div className="p-3 rounded-xl bg-[#08080C] border border-[#1A1A22] space-y-0.5">
@@ -502,7 +356,7 @@ export const AptitudeResultPage: React.FC = () => {
                     />
                   </div>
                   <div className="flex items-center justify-between text-[10px] font-mono text-[#636375]">
-                    <span>Benchmark: 80%</span>
+                    <span>Cutoff: {cutoff}%</span>
                     <span className={isPassing ? 'text-emerald-400' : 'text-rose-400'}>
                       {sec.score >= 80 ? `+${sec.score - 80}%` : `-${80 - sec.score}%`}
                     </span>
@@ -582,7 +436,7 @@ export const AptitudeResultPage: React.FC = () => {
                   fillOpacity={0.3}
                 />
                 <Radar
-                  name="Required Cutoff (80%)"
+                  name={`Required Cutoff (${cutoff}%)`}
                   dataKey="cutoff"
                   stroke="#6366F1"
                   fill="#6366F1"
@@ -625,15 +479,8 @@ export const AptitudeResultPage: React.FC = () => {
                 />
                 <Bar
                   dataKey="cutoff"
-                  name="Cutoff Required (80%)"
+                  name={`Cutoff Required (${cutoff}%)`}
                   fill="#475569"
-                  radius={[4, 4, 0, 0]}
-                  maxBarSize={36}
-                />
-                <Bar
-                  dataKey="tier1Benchmark"
-                  name="Tier-1 Average (88%)"
-                  fill="#6366F1"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={36}
                 />
@@ -717,13 +564,13 @@ export const AptitudeResultPage: React.FC = () => {
             <div>
               <h3 className="text-base font-bold text-white">Placement OS Diagnostic AI Analysis</h3>
               <p className="text-xs text-[#8E8EA0]">
-                Calibrated against 12,000+ Tier-1 engineering placement screening rounds
+                Based on your answers in this attempt
               </p>
             </div>
           </div>
 
           <Badge variant="ai" size="sm" pulse dot>
-            AI Insight Generated
+            Section Analysis
           </Badge>
         </div>
 
@@ -731,27 +578,20 @@ export const AptitudeResultPage: React.FC = () => {
           <div className="space-y-3">
             <h4 className="text-sm font-semibold text-white flex items-center gap-2">
               <Zap className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Cognitive Strengths & Speed Profile</span>
+              <span>Strongest Section</span>
             </h4>
             <p>
-              Your problem resolution speed in <strong className="text-white">Logical Deductions (0m 56s/q)</strong> and{' '}
-              <strong className="text-white">Speed-Distance-Time Arithmetic</strong> placed you in the top 5% of candidate velocity. You effectively minimized time lost on boilerplate questions and preserved mental endurance for complex data interpretation sets.
-            </p>
-            <p>
-              Syllogism and Seating Arrangement questions were solved with <strong className="text-emerald-400">100% precision</strong>, reflecting strong abstract constraint-satisfaction skills essential for distributed systems algorithms.
+              <strong className="text-white">{strongestSection.name} ({strongestSection.score}%)</strong>: {strongestSection.correct} of {strongestSection.questions} correct.
             </p>
           </div>
 
           <div className="space-y-3">
             <h4 className="text-sm font-semibold text-white flex items-center gap-2">
               <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
-              <span>Critical Bottlenecks & Remediation</span>
+              <span>Weakest Section</span>
             </h4>
             <p>
-              <strong className="text-white">Verbal Reading Comprehension (79%)</strong> was your lowest performing section. You spent an average of 1m 24s per question due to re-reading dense engineering paragraphs twice. Implementing the <em>"Question-First Scanning Technique"</em> will conserve 4-6 minutes.
-            </p>
-            <p>
-              In <strong className="text-white">Probability</strong>, you lost marks on combinations involving dice sum permutations. A targeted 2-hour drill on Bayes theorem shortcuts will eliminate this vulnerability before Tier-1 company online tests.
+              <strong className="text-white">{weakestSection.name} ({weakestSection.score}%)</strong>: {weakestSection.correct} of {weakestSection.questions} correct, {weakestSection.wrong} wrong.
             </p>
           </div>
         </div>
@@ -802,16 +642,16 @@ export const AptitudeResultPage: React.FC = () => {
               </span>
               <Badge variant="warning" size="xs">Needs Reinforcement</Badge>
             </div>
-            <h3 className="text-base font-bold text-white">Probability & Conditional Combinatorics (79%)</h3>
+            <h3 className="text-base font-bold text-white">{weakestSection.name} ({weakestSection.score}%)</h3>
             <p className="text-xs text-[#8E8EA0] max-w-xl leading-relaxed">
-              Your overall score is <strong>86 / 100</strong>. You cleared the Quantitative cutoff easily, but lost 3 marks on multi-stage Bayes rule and dice permutation questions.
+              Your overall score is <strong>{currentMetrics.score} / 100</strong>. {weakestSection.name} was your lowest-scoring section in this attempt.
             </p>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
             <Link to="/app/practice">
               <Button variant="primary" size="sm" rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
-                Practice Probability Drills
+                Practice {weakestSection.name}
               </Button>
             </Link>
             <Link to="/app/reassessment">
@@ -833,7 +673,7 @@ export const AptitudeResultPage: React.FC = () => {
           onClick={() => setIsQuestionReviewOpen(true)}
           leftIcon={<Layers className="w-3.5 h-3.5" />}
         >
-          Review All 40 Questions & Solutions
+          Review Practice Questions & Solutions
         </Button>
 
         <div className="flex items-center gap-3">
@@ -877,7 +717,7 @@ export const AptitudeResultPage: React.FC = () => {
         isOpen={isPracticePlanOpen}
         onClose={() => setIsPracticePlanOpen(false)}
         title="7-Day Targeted Aptitude Practice Plan"
-        description="Curated adaptive drill schedule focused on Probability, Percentages, and Reading Comprehension."
+        description="General drill schedule covering quantitative, verbal and full-length practice."
         maxWidth="lg"
         footer={
           <div className="flex items-center justify-between w-full">
@@ -907,7 +747,7 @@ export const AptitudeResultPage: React.FC = () => {
           <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-800/40 text-xs text-amber-200 flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
             <div>
-              <strong className="text-amber-300">Goal: Score 85%+ in Retake</strong>. Following this structured plan guarantees closing the 8% gap to clear Tier-1 cutoffs for top tech companies.
+              <strong className="text-amber-300">Goal: reach the {cutoff}% cutoff in your retake.</strong>
             </div>
           </div>
 

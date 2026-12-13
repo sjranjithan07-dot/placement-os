@@ -37,3 +37,6 @@ scratch/
 tsc*.txt
 lint*.txt
 *.pptx
+
+# Generated presentation output
+output/

@@ -34,11 +34,12 @@ import {
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import {
-  MOCK_PROGRESSION_30_DAYS,
-  MOCK_SKILL_DISTRIBUTION,
-  MOCK_PRACTICE_ACTIVITY,
-  MOCK_ANALYTICS_KPIS,
-} from '../../data/analytics';
+  CATEGORY_LABELS,
+  categorizeRound,
+  computeStreakDays,
+  type AttemptCategory,
+  type TelemetryResponse,
+} from '../../utils/attempts';
 import { useUserStore } from '../../store/userStore';
 import { motion, Variants } from 'framer-motion';
 import AnimatedScore from '../../components/animation/AnimatedScore';
@@ -49,21 +50,73 @@ export const AnalyticsPage: React.FC = () => {
   const { profile } = useUserStore();
   const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d'>('30d');
   const [activeChartTab, setActiveChartTab] = useState<'all' | 'aptitude' | 'coding' | 'interview'>('all');
-  const [telemetry, setTelemetry] = useState<any | null>(null);
+  const [telemetry, setTelemetry] = useState<TelemetryResponse | null>(null);
+  const [skillProfile, setSkillProfile] = useState<{ name: string; score: number }[]>([]);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
-    const fetchTelemetry = async () => {
-      try {
-        const res = await api.get<any>('/api/analytics/telemetry');
-        if (res.data) {
-          setTelemetry(res.data);
-        }
-      } catch {
-        // fallback to default
-      }
-    };
-    void fetchTelemetry();
+    api.get<TelemetryResponse>('/api/analytics/telemetry')
+      .then((res) => setTelemetry(res.data ?? null))
+      .catch(() => setLoadError(true));
+    api.get<{ name: string; score: number }[]>('/api/skills/profile')
+      .then((res) => setSkillProfile(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setSkillProfile([]));
   }, []);
+
+  const trend = telemetry?.trend ?? [];
+  const kpis = telemetry?.kpis ?? { totalAttempts: 0, averageScore: 0, highestScore: 0, totalMinutesPracticed: 0 };
+  const rangeDays = timeRange === '7d' ? 7 : timeRange === '30d' ? 30 : 90;
+  const rangeStart = new Date();
+  rangeStart.setDate(rangeStart.getDate() - rangeDays + 1);
+  const rangeStartStr = rangeStart.toISOString().slice(0, 10);
+  const rangeTrend = trend.filter((t) => t.date >= rangeStartStr);
+
+  const ofCategory = (list: typeof trend, cat: AttemptCategory) => list.filter((t) => categorizeRound(t.type) === cat);
+  const progression = rangeTrend.map((t, i) => ({
+    day: `#${i + 1} · ${t.date.slice(5)}`,
+    [categorizeRound(t.type)]: t.score,
+  }));
+  const improvement = (cat: AttemptCategory) => {
+    const list = ofCategory(rangeTrend, cat);
+    if (list.length === 0) return null;
+    const first = list[0].score;
+    const last = list[list.length - 1].score;
+    return { first, last, delta: last - first };
+  };
+  const formatDelta = (d: number) => `${d >= 0 ? '+' : ''}${d} pts`;
+  const formatImprovement = (cat: AttemptCategory) => {
+    const imp = improvement(cat);
+    return imp ? `${imp.first}% → ${imp.last}% (${formatDelta(imp.delta)})` : 'No attempts yet';
+  };
+  const milestones = rangeTrend.slice(-4).map((t, i, arr) => ({
+    ...t,
+    delta: i > 0 ? t.score - arr[i - 1].score : null,
+  }));
+  const netGain = rangeTrend.length > 1 ? rangeTrend[rangeTrend.length - 1].score - rangeTrend[0].score : null;
+  const interviewAttempts = ofCategory(trend, 'interview');
+  const interviewAvg = interviewAttempts.length
+    ? Math.round(interviewAttempts.reduce((a, t) => a + t.score, 0) / interviewAttempts.length)
+    : 0;
+  const streakDays = computeStreakDays(trend.map((t) => t.date));
+  const activityByDate = Object.values(
+    rangeTrend.reduce<Record<string, { date: string; aptitude: number; coding: number; interview: number }>>((acc, t) => {
+      const row = acc[t.date] || { date: t.date.slice(5), aptitude: 0, coding: 0, interview: 0 };
+      row[categorizeRound(t.type)] += 1;
+      acc[t.date] = row;
+      return acc;
+    }, {})
+  );
+  const peakPerDay = activityByDate.reduce((m, r) => Math.max(m, r.aptitude + r.coding + r.interview), 0);
+  const activeDays = activityByDate.length;
+  const radarData = skillProfile.map((sk) => ({ subject: sk.name, score: sk.score }));
+  const strongest = skillProfile.length ? skillProfile.reduce((a, b) => (b.score > a.score ? b : a)) : null;
+  const weakest = skillProfile.length ? skillProfile.reduce((a, b) => (b.score < a.score ? b : a)) : null;
+
+  const emptyChart = (text: string) => (
+    <div className="h-full w-full flex items-center justify-center text-xs text-[#636375] border border-dashed border-[#22222E] rounded-xl text-center px-4">
+      {text}
+    </div>
+  );
 
   const rawReadiness = profile.scores?.readiness ?? 0;
   const hasData =
@@ -118,7 +171,7 @@ export const AnalyticsPage: React.FC = () => {
                 </Badge>
               ) : (
                 <Badge variant="outline" size="sm">
-                  Baseline Trajectory
+                  No attempts yet
                 </Badge>
               )}
             </div>
@@ -155,7 +208,13 @@ export const AnalyticsPage: React.FC = () => {
       </motion.div>
 
       {/* Dynamic Calibration Notice */}
-      {!hasData && (
+      {loadError && (
+        <motion.div variants={itemVariants} className="p-4 rounded-xl bg-rose-950/20 border border-rose-500/30 text-xs text-rose-200">
+          Could not load your analytics. Please refresh to try again.
+        </motion.div>
+      )}
+
+      {!hasData && !loadError && (
         <motion.div
           variants={itemVariants}
           className="p-4 rounded-xl bg-teal-950/20 border border-teal-500/30 flex items-center justify-between gap-4 flex-wrap"
@@ -163,7 +222,7 @@ export const AnalyticsPage: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <Target className="w-4 h-4 text-teal-400 shrink-0" />
             <p className="text-xs text-teal-200">
-              Showing 30-day verified preparation trajectory benchmark. As you complete proctored rounds, live telemetric scores update here.
+              No assessment attempts recorded yet. Your charts fill in automatically as you complete rounds.
             </p>
           </div>
           <Link
@@ -175,7 +234,7 @@ export const AnalyticsPage: React.FC = () => {
         </motion.div>
       )}
 
-      {/* READINESS PROGRESSION MILESTONES (64 -> 69 -> 76 -> 82) */}
+      {/* SCORE MILESTONES (latest attempts in range) */}
       <motion.div
         variants={itemVariants}
         className="p-5 rounded-2xl bg-gradient-to-r from-[#101018] via-[#121220] to-[#0D0D14] border border-[#242436] shadow-sm"
@@ -183,109 +242,99 @@ export const AnalyticsPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#1E1E2C]">
           <div>
             <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-primary-400">
-              Verified Readiness Trajectory
+              Recent Attempts
             </span>
             <h3 className="text-sm sm:text-base font-bold text-white mt-0.5">
-              Placement Preparation Readiness Milestones
+              Score Milestones
             </h3>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-[#8E8EA0]">Net Velocity:</span>
-            <span className="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-              +18 pts overall gain
-            </span>
-          </div>
+          {netGain !== null && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-[#8E8EA0]">Change in range:</span>
+              <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded border ${netGain >= 0 ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' : 'text-rose-400 bg-rose-500/10 border-rose-500/20'}`}>
+                {formatDelta(netGain)}
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* 4 Milestones */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-4">
-          <div className="p-3 rounded-xl bg-[#0A0A0F] border border-[#1C1C28] space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-[#8E8EA0]">
-              <span>Diagnostic 1</span>
-              <span className="text-[10px] font-mono">Day 0</span>
-            </div>
-            <div className="text-2xl font-black font-mono text-[#8E8EA0]">64</div>
-            <p className="text-[10px] text-[#636375]">Initial Baseline</p>
+        {milestones.length === 0 ? (
+          <p className="pt-4 text-xs text-[#636375]">No attempts in this time range.</p>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-4">
+            {milestones.map((m, i) => {
+              const isLatest = i === milestones.length - 1;
+              return (
+                <div
+                  key={`${m.date}-${i}`}
+                  className={`p-3 rounded-xl space-y-1 ${isLatest ? 'bg-[#121222] border border-primary-500/40 shadow-glow-primary' : 'bg-[#0A0A0F] border border-[#1C1C28]'}`}
+                >
+                  <div className="flex items-center justify-between text-[11px] text-[#8E8EA0]">
+                    <span className={isLatest ? 'font-bold text-primary-300' : ''}>{CATEGORY_LABELS[categorizeRound(m.type)]}</span>
+                    <span className="text-[10px] font-mono">{m.date}</span>
+                  </div>
+                  <div className={`text-2xl font-black font-mono ${isLatest ? 'text-white' : 'text-[#B0B0C4]'}`}>{m.score}</div>
+                  <p className="text-[10px] text-[#636375]">
+                    {m.delta === null ? m.type : formatDelta(m.delta)}
+                  </p>
+                </div>
+              );
+            })}
           </div>
-
-          <div className="p-3 rounded-xl bg-[#0A0A0F] border border-[#1C1C28] space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-[#8E8EA0]">
-              <span>Diagnostic 2</span>
-              <span className="text-[10px] font-mono">Day 10</span>
-            </div>
-            <div className="text-2xl font-black font-mono text-blue-400">69</div>
-            <p className="text-[10px] text-blue-400/80">+5 pts post-aptitude</p>
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#0A0A0F] border border-[#1C1C28] space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-[#8E8EA0]">
-              <span>Diagnostic 3</span>
-              <span className="text-[10px] font-mono">Day 20</span>
-            </div>
-            <div className="text-2xl font-black font-mono text-indigo-400">76</div>
-            <p className="text-[10px] text-indigo-400/80">+7 pts post-coding</p>
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#121222] border border-primary-500/40 shadow-glow-primary space-y-1 relative">
-            <div className="flex items-center justify-between text-[11px] text-primary-300">
-              <span className="font-bold">Current Verification</span>
-              <span className="text-[10px] font-mono bg-primary-500/20 px-1 rounded text-primary-300">Day 30</span>
-            </div>
-            <div className="text-2xl font-black font-mono text-white">82</div>
-            <p className="text-[10px] text-emerald-400 font-semibold">+6 pts current score</p>
-          </div>
-        </div>
+        )}
       </motion.div>
 
       {/* KPI Overview Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl bg-[#0F0F14] border border-[#20202C]">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-[#8E8EA0] font-medium">Readiness Index</span>
-            <span className="text-xs text-emerald-400 font-mono font-semibold">{MOCK_ANALYTICS_KPIS.growth30d}</span>
+            <span className="text-xs text-[#8E8EA0] font-medium">Average Score</span>
+            <span className="text-xs text-emerald-400 font-mono font-semibold">Best {kpis.highestScore}%</span>
           </div>
           <div className="text-2xl font-bold font-mono text-white mt-2">
-            <AnimatedScore value={MOCK_ANALYTICS_KPIS.readinessIndex} suffix="%" duration={1.3} />
+            <AnimatedScore value={kpis.averageScore} suffix="%" duration={1.3} />
           </div>
-          <p className="text-[11px] text-[#636375] mt-1">Tier-1 campus drive percentile: Top 7%</p>
+          <p className="text-[11px] text-[#636375] mt-1">Across all recorded attempts</p>
         </div>
 
         <div className="p-4 rounded-xl bg-[#0F0F14] border border-[#20202C]">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-[#8E8EA0] font-medium">Problems Solved</span>
-            <span className="text-xs text-primary-400 font-mono font-semibold">+38 this mo</span>
+            <span className="text-xs text-[#8E8EA0] font-medium">Total Attempts</span>
+            <span className="text-xs text-primary-400 font-mono font-semibold">{rangeTrend.length} in range</span>
           </div>
           <div className="text-2xl font-bold font-mono text-white mt-2">
-            <AnimatedScore value={MOCK_ANALYTICS_KPIS.problemsSolvedTotal} duration={1.3} />
+            <AnimatedScore value={kpis.totalAttempts} duration={1.3} />
           </div>
           <p className="text-[11px] text-[#636375] mt-1">
-            {MOCK_ANALYTICS_KPIS.problemsSolvedBreakdown.medium} Medium • {MOCK_ANALYTICS_KPIS.problemsSolvedBreakdown.easy} Easy • {MOCK_ANALYTICS_KPIS.problemsSolvedBreakdown.hard} Hard
+            {ofCategory(trend, 'aptitude').length} Aptitude • {ofCategory(trend, 'coding').length} Coding • {interviewAttempts.length} Interview
           </p>
         </div>
 
         <div className="p-4 rounded-xl bg-[#0F0F14] border border-[#20202C]">
           <div className="flex items-center justify-between">
             <span className="text-xs text-[#8E8EA0] font-medium">Mock Interviews</span>
-            <span className="text-xs text-purple-400 font-mono font-semibold">{MOCK_ANALYTICS_KPIS.mockInterviewsCompleted} Completed</span>
+            <span className="text-xs text-purple-400 font-mono font-semibold">{interviewAttempts.length} Completed</span>
           </div>
           <div className="text-2xl font-bold font-mono text-white mt-2">
-            <AnimatedScore value={MOCK_ANALYTICS_KPIS.mockAvgScore} decimals={1} suffix=" / 10" duration={1.3} />
+            <AnimatedScore value={interviewAvg} suffix="%" duration={1.3} />
           </div>
-          <p className="text-[11px] text-[#636375] mt-1">Average communication & clarity rating</p>
+          <p className="text-[11px] text-[#636375] mt-1">Average interview round score</p>
         </div>
 
         <div className="p-4 rounded-xl bg-[#0F0F14] border border-[#20202C]">
           <div className="flex items-center justify-between">
             <span className="text-xs text-[#8E8EA0] font-medium">Study Streak</span>
-            <span className="text-xs text-amber-400 font-mono font-semibold flex items-center gap-1">
-              <Flame className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-              Active
-            </span>
+            {streakDays > 0 && (
+              <span className="text-xs text-amber-400 font-mono font-semibold flex items-center gap-1">
+                <Flame className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                Active
+              </span>
+            )}
           </div>
           <div className="text-2xl font-bold font-mono text-amber-300 mt-2">
-            <AnimatedScore value={MOCK_ANALYTICS_KPIS.studyStreakDays} suffix=" Days" duration={1.3} />
+            <AnimatedScore value={streakDays} suffix=" Days" duration={1.3} />
           </div>
-          <p className="text-[11px] text-[#636375] mt-1">Consistent daily practice logs</p>
+          <p className="text-[11px] text-[#636375] mt-1">Consecutive days with a recorded attempt</p>
         </div>
       </div>
 
@@ -293,7 +342,7 @@ export const AnalyticsPage: React.FC = () => {
       <div className="p-4 sm:p-6 rounded-2xl bg-[#0F0F14] border border-[#20202C] space-y-4 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold text-white">Improvement Trajectory (Last 30 Days)</h3>
+            <h3 className="text-base font-bold text-white">Improvement Trajectory (Last {rangeDays} Days)</h3>
             <p className="text-xs text-[#8E8EA0] mt-0.5">
               Side-by-side progression tracking across Aptitude, Coding & Interview rounds
             </p>
@@ -331,11 +380,14 @@ export const AnalyticsPage: React.FC = () => {
 
         {/* Recharts Line Chart */}
         <div className="w-full min-w-0 h-64 sm:h-80 pt-2">
+          {progression.length === 0 ? (
+            emptyChart('No attempts in this time range yet.')
+          ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={MOCK_PROGRESSION_30_DAYS} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <LineChart data={progression} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1E1E28" />
               <XAxis dataKey="day" stroke="#636375" tick={{ fill: '#8E8EA0', fontSize: 11 }} />
-              <YAxis domain={[40, 100]} stroke="#636375" tick={{ fill: '#8E8EA0', fontSize: 11 }} />
+              <YAxis domain={[0, 100]} stroke="#636375" tick={{ fill: '#8E8EA0', fontSize: 11 }} />
               <Tooltip
                 contentStyle={{
                   backgroundColor: '#111118',
@@ -350,6 +402,7 @@ export const AnalyticsPage: React.FC = () => {
               {(activeChartTab === 'all' || activeChartTab === 'aptitude') && (
                 <Line
                   type="monotone"
+                  connectNulls
                   dataKey="aptitude"
                   name="Aptitude Score"
                   stroke="#14B8A6"
@@ -362,6 +415,7 @@ export const AnalyticsPage: React.FC = () => {
               {(activeChartTab === 'all' || activeChartTab === 'coding') && (
                 <Line
                   type="monotone"
+                  connectNulls
                   dataKey="coding"
                   name="Coding Mastery"
                   stroke="#6366F1"
@@ -374,6 +428,7 @@ export const AnalyticsPage: React.FC = () => {
               {(activeChartTab === 'all' || activeChartTab === 'interview') && (
                 <Line
                   type="monotone"
+                  connectNulls
                   dataKey="interview"
                   name="Interview Quality"
                   stroke="#A855F7"
@@ -384,6 +439,7 @@ export const AnalyticsPage: React.FC = () => {
               )}
             </LineChart>
           </ResponsiveContainer>
+          )}
         </div>
 
         {/* Tri-card summary badges */}
@@ -391,7 +447,7 @@ export const AnalyticsPage: React.FC = () => {
           <div className="p-3 rounded-xl bg-[#0C1614] border border-[#14342C] flex items-center justify-between">
             <div>
               <span className="text-[10px] uppercase font-mono text-[#6BB39B] block">Aptitude Improvement</span>
-              <span className="text-sm font-bold text-teal-300">62% → 89% (+27 pts)</span>
+              <span className="text-sm font-bold text-teal-300">{formatImprovement('aptitude')}</span>
             </div>
             <TrendingUp className="w-4 h-4 text-teal-400" />
           </div>
@@ -399,7 +455,7 @@ export const AnalyticsPage: React.FC = () => {
           <div className="p-3 rounded-xl bg-[#10101E] border border-[#20203C] flex items-center justify-between">
             <div>
               <span className="text-[10px] uppercase font-mono text-[#8080C8] block">Coding Improvement</span>
-              <span className="text-sm font-bold text-primary-300">54% → 84% (+30 pts)</span>
+              <span className="text-sm font-bold text-primary-300">{formatImprovement('coding')}</span>
             </div>
             <TrendingUp className="w-4 h-4 text-primary-400" />
           </div>
@@ -407,7 +463,7 @@ export const AnalyticsPage: React.FC = () => {
           <div className="p-3 rounded-xl bg-[#160E1C] border border-[#34163E] flex items-center justify-between">
             <div>
               <span className="text-[10px] uppercase font-mono text-[#B078C0] block">Interview Improvement</span>
-              <span className="text-sm font-bold text-purple-300">50% → 82% (+32 pts)</span>
+              <span className="text-sm font-bold text-purple-300">{formatImprovement('interview')}</span>
             </div>
             <TrendingUp className="w-4 h-4 text-purple-400" />
           </div>
@@ -422,15 +478,18 @@ export const AnalyticsPage: React.FC = () => {
             <div className="flex items-center justify-between mb-1">
               <h3 className="text-base font-bold text-white">Skill Distribution Radar</h3>
               <Badge variant="primary" size="sm">
-                6 Dimensions
+                {radarData.length} Dimensions
               </Badge>
             </div>
             <p className="text-xs text-[#8E8EA0]">Coverage across placement competencies</p>
           </div>
 
           <div className="w-full min-w-0 h-64 sm:h-72 py-1">
+            {radarData.length === 0 ? (
+              emptyChart('Complete an assessment to see your skill distribution.')
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <RadarChart cx="50%" cy="50%" outerRadius="75%" data={MOCK_SKILL_DISTRIBUTION}>
+              <RadarChart cx="50%" cy="50%" outerRadius="75%" data={radarData}>
                 <PolarGrid stroke="#22222E" />
                 <PolarAngleAxis dataKey="subject" stroke="#8E8EA0" tick={{ fill: '#A0A0B4', fontSize: 10 }} />
                 <PolarRadiusAxis angle={30} domain={[0, 100]} stroke="#1E1E28" tick={{ fill: '#636375', fontSize: 9 }} />
@@ -452,11 +511,12 @@ export const AnalyticsPage: React.FC = () => {
                 />
               </RadarChart>
             </ResponsiveContainer>
+            )}
           </div>
 
           <div className="pt-3 border-t border-[#1E1E28] flex items-center justify-between text-xs text-[#8E8EA0]">
-            <span>Strongest: <strong className="text-emerald-400">Frontend (94%)</strong></span>
-            <span>Focus Area: <strong className="text-amber-400">System Design (74%)</strong></span>
+            <span>Strongest: <strong className="text-emerald-400">{strongest ? `${strongest.name} (${strongest.score}%)` : '—'}</strong></span>
+            <span>Focus Area: <strong className="text-amber-400">{weakest ? `${weakest.name} (${weakest.score}%)` : '—'}</strong></span>
           </div>
         </div>
 
@@ -465,14 +525,17 @@ export const AnalyticsPage: React.FC = () => {
           <div>
             <div className="flex items-center justify-between mb-1">
               <h3 className="text-base font-bold text-white">Practice Activity & Daily Volume</h3>
-              <span className="text-xs font-mono text-emerald-400">82 Total Sessions</span>
+              <span className="text-xs font-mono text-emerald-400">{rangeTrend.length} Total Sessions</span>
             </div>
-            <p className="text-xs text-[#8E8EA0]">Problems solved and mock interviews logged across 30 days</p>
+            <p className="text-xs text-[#8E8EA0]">Recorded attempts per day across the last {rangeDays} days</p>
           </div>
 
           <div className="w-full min-w-0 h-64 sm:h-72 py-1">
+            {activityByDate.length === 0 ? (
+              emptyChart('No practice activity recorded in this time range.')
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={MOCK_PRACTICE_ACTIVITY} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <BarChart data={activityByDate} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1E1E28" />
                 <XAxis dataKey="date" stroke="#636375" tick={{ fill: '#8E8EA0', fontSize: 10 }} />
                 <YAxis stroke="#636375" tick={{ fill: '#8E8EA0', fontSize: 11 }} />
@@ -486,15 +549,17 @@ export const AnalyticsPage: React.FC = () => {
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '8px' }} />
-                <Bar dataKey="problems" name="Coding Problems" fill="#6366F1" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="interviews" name="Interview Drills" fill="#EC4899" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="aptitude" name={CATEGORY_LABELS.aptitude} fill="#14B8A6" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="coding" name={CATEGORY_LABELS.coding} fill="#6366F1" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="interview" name={CATEGORY_LABELS.interview} fill="#EC4899" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+            )}
           </div>
 
           <div className="pt-3 border-t border-[#1E1E28] grid grid-cols-2 gap-3 text-xs text-[#8E8EA0]">
-            <div>Average Daily Time: <strong className="text-white font-mono">{MOCK_ANALYTICS_KPIS.avgDailyHours} hrs</strong></div>
-            <div className="text-right">Peak Velocity: <strong className="text-emerald-400 font-mono">{MOCK_ANALYTICS_KPIS.peakDailyProblems} Problems/day</strong></div>
+            <div>Practice Time: <strong className="text-white font-mono">{kpis.totalMinutesPracticed} min</strong> over {activeDays} active day{activeDays === 1 ? '' : 's'}</div>
+            <div className="text-right">Peak: <strong className="text-emerald-400 font-mono">{peakPerDay} attempts/day</strong></div>
           </div>
         </div>
       </div>

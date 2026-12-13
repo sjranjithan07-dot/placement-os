@@ -1,5 +1,10 @@
+import json
+import os
 import re
-from datetime import UTC, datetime
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import UTC, datetime, timedelta
 from typing import Optional
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -58,128 +63,188 @@ def clean_handle(input_val: Optional[str]) -> str:
     return val
 
 
-def audit_github_profile(handle: str, target_company: str = 'Amazon') -> dict:
-    clean = clean_handle(handle)
+def _http_json(url: str, data: Optional[dict] = None, headers: Optional[dict] = None) -> Optional[object]:
+    req_headers = {'User-Agent': 'PlacementOS', 'Accept': 'application/json', **(headers or {})}
+    body = None
+    if data is not None:
+        body = json.dumps(data).encode('utf-8')
+        req_headers['Content-Type'] = 'application/json'
+    try:
+        req = urllib.request.Request(url, data=body, headers=req_headers)
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            return json.loads(resp.read().decode('utf-8'))
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        return None
+
+
+def fetch_github_repos(handle: str) -> Optional[list]:
+    """Public, non-fork repositories for a GitHub user, or None if GitHub could not be reached."""
+    headers = {'Accept': 'application/vnd.github+json'}
+    token = os.getenv('GITHUB_TOKEN')
+    if token:
+        headers['Authorization'] = f'Bearer {token}'
+    data = _http_json(
+        f'https://api.github.com/users/{urllib.parse.quote(handle)}/repos?per_page=100&sort=pushed',
+        headers=headers,
+    )
+    if not isinstance(data, list):
+        return None
+    return [r for r in data if isinstance(r, dict) and not r.get('fork')]
+
+
+def fetch_leetcode_stats(handle: str) -> Optional[dict]:
+    """Accepted-problem counts and ranking from LeetCode's public GraphQL API, or None if unavailable."""
+    query = (
+        'query userStats($username: String!) { matchedUser(username: $username) { '
+        'profile { ranking } submitStatsGlobal { acSubmissionNum { difficulty count } } } }'
+    )
+    data = _http_json('https://leetcode.com/graphql', data={'query': query, 'variables': {'username': handle}},
+                      headers={'Referer': 'https://leetcode.com'})
+    user = ((data or {}).get('data') or {}).get('matchedUser') if isinstance(data, dict) else None
+    if not user:
+        return None
+    counts = {item.get('difficulty'): int(item.get('count') or 0)
+              for item in (user.get('submitStatsGlobal') or {}).get('acSubmissionNum', [])}
+    return {
+        'easy': counts.get('Easy', 0),
+        'medium': counts.get('Medium', 0),
+        'hard': counts.get('Hard', 0),
+        'ranking': (user.get('profile') or {}).get('ranking'),
+    }
+
+
+def _recommended_projects(target_company: str) -> list:
     comp_clean = target_company.lower().strip()
-    
-    # Detected candidate projects from repositories
-    detected_repos = [
-        {
-            'name': 'PlacementOS Engine',
-            'tech': 'React, TypeScript, FastAPI, Python',
-            'stars': 14,
-            'desc': 'Real-time AI mock assessment system with Monaco editor and speech telemetry.',
-            'category': 'Full-Stack Platform',
-            'repoUrl': f'https://github.com/{clean or "candidate"}/placementos-engine',
-            'suitability_score': 78,
-            'architecture_tags': ['FastAPI', 'WebSocket', 'Speech Telemetry', 'Monaco CodeRunner']
-        },
-        {
-            'name': 'Distributed Cohort System',
-            'tech': 'Spring Boot, Java 21, PostgreSQL',
-            'stars': 9,
-            'desc': 'Institutional placement analytics microservice with automated notification pipelines.',
-            'category': 'Backend Microservices',
-            'repoUrl': f'https://github.com/{clean or "candidate"}/distributed-cohort-system',
-            'suitability_score': 82,
-            'architecture_tags': ['Spring Boot 3', 'PostgreSQL', 'Email Outbox', 'JPA/Hibernate']
-        }
+    if any(kw in comp_clean for kw in COMPANY_DSA_BENCHMARKS['tier1']['keywords']):
+        return [
+            {'title': 'Distributed Key-Value Store / Cache', 'tech': 'Go or Java, Raft Consensus, gRPC', 'reason': f'Shows concurrency and fault tolerance, often probed at {target_company}'},
+            {'title': 'High-Throughput Message Queue / Event Bus', 'tech': 'Kafka / RabbitMQ, Redis, Node or Python', 'reason': f'Shows event-driven design at scale for {target_company}'},
+        ]
+    if any(kw in comp_clean for kw in COMPANY_DSA_BENCHMARKS['tier2']['keywords']):
+        return [
+            {'title': 'Custom In-Memory Database with Query Parser', 'tech': 'Core Java / C++', 'reason': f'Shows raw data-structure skills for {target_company}'},
+            {'title': 'Multi-Threaded Web Crawler / Rate Limiter', 'tech': 'Core Java, Multithreading, Sockets', 'reason': f'Common discussion topic in {target_company} technical rounds'},
+        ]
+    return [
+        {'title': 'Full-Stack Deployment with CI/CD', 'tech': 'GitHub Actions, Docker, Cloud Run', 'reason': 'Useful talking point in HR/technical discussions'},
     ]
 
-    # Generate Company-Specific Suitability Feedback as instructed
-    is_tier1 = any(kw in comp_clean for kw in ('google', 'meta', 'apple', 'uber', 'amazon', 'microsoft', 'flipkart', 'goldman', 'atlassian', 'adobe'))
-    is_tier2 = any(kw in comp_clean for kw in ('zoho', 'phonepe', 'razorpay', 'swiggy', 'zomato', 'cred', 'salesforce', 'oracle'))
 
-    if is_tier1:
-        verdict = f"⚠️ Innum Major Production Projects Thevai for {target_company}"
-        advice = (
-            f"Indha projects basic full-stack & microservice level-la irukku, but {target_company} tier-1 interview shortlist-ku "
-            f"idhellaam mattum podhadhu! Innum major production-grade projects panni vechiko (e.g. Distributed Caching, High-Concurrency Queue, Event-Driven Architecture)."
-        )
-        suitability_rating = 'Moderate Fit (Needs 1 Major Distributed Systems Project)'
-        missing_major_projects = [
-            {'title': 'Distributed Key-Value Store / Cache', 'tech': 'Go or Java, Raft Consensus, gRPC', 'reason': f'Evaluates concurrency and fault tolerance for {target_company}'},
-            {'title': 'High-Throughput Message Queue / Event Bus', 'tech': 'Kafka / RabbitMQ, Redis, Node or Python', 'reason': f'Demonstrates event-driven scale tested at {target_company}'},
-            {'title': 'Large Scale Database Indexing / Sharding Simulation', 'tech': 'PostgreSQL, Redis, B-Tree implementation', 'reason': f'Demonstrates deep database internals for {target_company}'}
-        ]
-    elif is_tier2:
-        verdict = f"⚡ Core OOPS & System Reliability Focus for {target_company}"
-        advice = (
-            f"Candidate projects are functional, but {target_company} technical rounds look for raw Data Structure implementations "
-            f"and clean Low-Level Object Oriented Design without relying solely on framework magic."
-        )
-        suitability_rating = 'Good Match (Enhance Low-Level Design & Raw DSA)'
-        missing_major_projects = [
-            {'title': 'Custom In-Memory Database with Query Parser', 'tech': 'Core Java / C++', 'reason': f'Tests raw memory handling and data structures for {target_company}'},
-            {'title': 'Multi-Threaded Web Crawler / Rate Limiter', 'tech': 'Core Java, Multithreading, Sockets', 'reason': f'High priority topic in {target_company} second round'}
-        ]
+def audit_github_profile(handle: str, target_company: str = 'Amazon') -> dict:
+    clean = clean_handle(handle)
+    repos = fetch_github_repos(clean) if clean else None
+    verified = repos is not None
+
+    projects = []
+    languages: list[str] = []
+    for r in (repos or [])[:12]:
+        lang = r.get('language')
+        if lang and lang not in languages:
+            languages.append(lang)
+        projects.append({
+            'name': r.get('name', ''),
+            'tech': lang or 'Not detected',
+            'stars': int(r.get('stargazers_count') or 0),
+            'desc': r.get('description') or 'No description provided.',
+            'category': lang or 'Repository',
+            'repoUrl': r.get('html_url'),
+            'pushed_at': r.get('pushed_at'),
+        })
+
+    cutoff = datetime.now(UTC) - timedelta(days=183)
+    recently_active = any(
+        p['pushed_at'] and datetime.fromisoformat(p['pushed_at'].replace('Z', '+00:00')) >= cutoff
+        for p in projects
+    )
+    checklist = [
+        {'item': 'Public repositories found', 'status': len(projects) > 0},
+        {'item': 'Projects have descriptions', 'status': any(p['desc'] != 'No description provided.' for p in projects)},
+        {'item': 'Uses 2+ programming languages', 'status': len(languages) >= 2},
+        {'item': 'Pushed in the last 6 months', 'status': recently_active},
+    ]
+
+    if not clean:
+        verdict = 'Connect your GitHub profile'
+        advice = 'Add your GitHub username to audit your public repositories.'
+    elif not verified:
+        verdict = 'GitHub profile could not be fetched'
+        advice = 'Check the username, or try again later if GitHub is rate-limiting requests.'
+    elif not projects:
+        verdict = f'No public repositories found for @{clean}'
+        advice = f'Publish your projects publicly so recruiters at {target_company} can review them.'
     else:
-        verdict = f"✅ Highly Competitive for {target_company} Campus Drives"
+        plural = 'repository' if len(projects) == 1 else 'repositories'
+        verdict = f'{len(projects)} public {plural} found for @{clean}'
         advice = (
-            f"Your current full-stack & Spring Boot microservice projects exceed the baseline campus recruitment bar for {target_company}. "
-            f"Ensure you can clearly explain your architecture, database schema, and trade-offs in the technical round."
+            f'Languages detected: {", ".join(languages) or "none"}. '
+            f'Be ready to explain the architecture and trade-offs of each project in the {target_company} technical round.'
         )
-        suitability_rating = f'Strong Match for {target_company}'
-        missing_major_projects = [
-            {'title': 'Full-Stack Deployment with CI/CD', 'tech': 'GitHub Actions, Docker, Cloud Run', 'reason': 'Bonus points during enterprise HR/Tech discussions'}
-        ]
 
+    passed = sum(1 for c in checklist if c['status'])
     return {
-        'handle': clean or 'candidate-dev',
-        'profile_url': f"https://github.com/{clean}" if clean else None,
-        'verified': bool(clean),
-        'projects_count': len(detected_repos),
-        'projects': detected_repos,
+        'handle': clean,
+        'profile_url': f'https://github.com/{clean}' if clean else None,
+        'verified': verified,
+        'projects_count': len(projects),
+        'projects': projects,
         'target_company': target_company,
         'verdict': verdict,
         'advice': advice,
-        'suitability_rating': suitability_rating,
-        'missing_major_projects': missing_major_projects,
-        'architecture_score': 86,
-        'tech_stack_detected': ['React', 'TypeScript', 'Python', 'FastAPI', 'Spring Boot', 'Java', 'PostgreSQL'],
-        'architecture_checklist': [
-            {'item': 'Multi-Tier REST Architecture', 'status': True},
-            {'item': 'Type Safety & Schema Validation', 'status': True},
-            {'item': 'Docker Containerization Ready', 'status': True},
-            {'item': 'Automated Test Pipeline & CI/CD', 'status': False}
-        ]
+        'suitability_rating': f'{passed}/{len(checklist)} profile checks passed' if verified else 'Not audited',
+        'missing_major_projects': _recommended_projects(target_company),
+        'architecture_score': round(passed / len(checklist) * 100) if verified else 0,
+        'tech_stack_detected': languages,
+        'architecture_checklist': checklist,
     }
 
 
 def audit_leetcode_profile(handle: str, target_company: str) -> dict:
     clean = clean_handle(handle)
     benchmark = get_benchmark_for_company(target_company)
+    stats = fetch_leetcode_stats(clean) if clean else None
+    verified = stats is not None
 
-    # Realistic candidate baseline stats
-    solved_easy = 38
-    solved_med = 31
-    solved_hard = 5
-    total_solved = solved_easy + solved_med + solved_hard
-
+    solved = {
+        'easy': stats['easy'] if stats else 0,
+        'medium': stats['medium'] if stats else 0,
+        'hard': stats['hard'] if stats else 0,
+    }
+    total_solved = sum(solved.values())
     problem_gap = max(0, benchmark['target_count'] - total_solved)
     progress_pct = min(100, int((total_solved / benchmark['target_count']) * 100))
 
-    if problem_gap > 0:
+    if not clean:
+        gap_message = 'Add your LeetCode username to compare your solved count with the company benchmark.'
+    elif not verified:
+        gap_message = 'LeetCode profile could not be fetched. Check the username or try again later.'
+    elif problem_gap > 0:
         gap_message = (
-            f"Need +{problem_gap} more DSA problems for {target_company} screening! "
-            f"Candidates selected at {target_company} typically solve {benchmark['target_count']}+ problems. "
+            f"Need +{problem_gap} more DSA problems for the {target_company} benchmark of {benchmark['target_count']}. "
             f"Priority focus: {benchmark['focus']}."
         )
     else:
-        gap_message = (
-            f"Target Cleared! Your {total_solved} solved problems meet the technical screening threshold for {target_company}."
-        )
+        gap_message = f"Your {total_solved} solved problems meet the {target_company} benchmark of {benchmark['target_count']}."
 
+    topic_priorities = [
+        {
+            'topic': f'{level.capitalize()} problems',
+            'weight': f'Target {target}',
+            'status': 'Target met' if solved[level] >= target else f'Needs {target - solved[level]} more',
+        }
+        for level, target in benchmark['recommended_split'].items() if target > 0
+    ]
+
+    ranking = stats.get('ranking') if stats else None
     return {
-        'handle': clean or 'candidate_code',
-        'profile_url': f"https://leetcode.com/u/{clean}" if clean else None,
-        'verified': bool(clean),
+        'handle': clean,
+        'profile_url': f'https://leetcode.com/u/{clean}' if clean else None,
+        'verified': verified,
         'total_solved': total_solved,
-        'easy': solved_easy,
-        'medium': solved_med,
-        'hard': solved_hard,
-        'ranking': 'Top 18%',
-        'acceptance_rate': '68.4%',
+        'easy': solved['easy'],
+        'medium': solved['medium'],
+        'hard': solved['hard'],
+        'ranking': f'Rank #{ranking:,}' if isinstance(ranking, int) and ranking > 0 else None,
+        'acceptance_rate': None,
         'target_company': target_company,
         'benchmark_target': benchmark['target_count'],
         'benchmark_tier': benchmark['tier_name'],
@@ -187,13 +252,7 @@ def audit_leetcode_profile(handle: str, target_company: str) -> dict:
         'problem_gap': problem_gap,
         'progress_percentage': progress_pct,
         'gap_message': gap_message,
-        'topic_priorities': [
-            {'topic': 'Trees & Binary Search Trees', 'weight': 'High (28%)', 'status': 'Needs 12 more mediums'},
-            {'topic': 'Sliding Window & Two Pointers', 'weight': 'High (24%)', 'status': 'Needs 8 more mediums'},
-            {'topic': 'Dynamic Programming & Memoization', 'weight': 'High (22%)', 'status': 'Needs 15 more mediums'},
-            {'topic': 'Heaps & Priority Queues', 'weight': 'Medium (16%)', 'status': 'Needs 6 more mediums'},
-            {'topic': 'Graph Traversal (BFS/DFS)', 'weight': 'Medium (10%)', 'status': 'Needs 5 more mediums'}
-        ]
+        'topic_priorities': topic_priorities,
     }
 
 

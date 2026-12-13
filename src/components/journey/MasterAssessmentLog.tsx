@@ -241,16 +241,24 @@ export const MasterAssessmentLogView: React.FC<MasterAssessmentLogViewProps> = (
 
     const fetchRealSummary = async () => {
       try {
-        const res = await api.get<{ status: number; data: { companies: any[] } }>('/api/history/company-summary');
-        const realCompanies = res.data?.data?.companies || [];
+        const res = await api.get<{ companies: any[] }>('/api/history/company-summary');
+        const realCompanies = res.data?.companies || [];
 
         setCompanyLogs((prevLogs) => {
           return prevLogs.map((comp) => {
-            const real = realCompanies.find(
+            const rows = realCompanies.filter(
               (r: any) =>
                 r.company_id?.toLowerCase() === comp.id.toLowerCase() ||
                 r.company_name?.toLowerCase().includes(comp.name.toLowerCase())
             );
+            const real = rows.length
+              ? {
+                  best_score: Math.max(...rows.map((r: any) => Number(r.best_score) || 0)),
+                  latest_score: rows[0].latest_score,
+                  total_attempts: rows.reduce((sum: number, r: any) => sum + (Number(r.total_attempts) || 0), 0),
+                  updated_at: rows[0].updated_at,
+                }
+              : null;
 
             if (real && real.total_attempts > 0) {
               const bestSc = Math.round(real.best_score);
