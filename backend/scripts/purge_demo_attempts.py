@@ -5,6 +5,7 @@ Dry run by default. Run from the repository root:
     python -m backend.scripts.purge_demo_attempts --apply    # delete
 """
 import argparse
+import uuid
 
 from backend.app.database import connection
 
@@ -41,24 +42,20 @@ def _rebuild_best_score(db, user_id: str, company_id: str, assessment_type: str)
         (user_id, company_id, assessment_type),
     ).fetchall()
     if not rows:
-        db.execute(
-            'DELETE FROM company_best_scores WHERE user_id = ? AND company_id = ? AND assessment_type = ?',
-            (user_id, company_id, assessment_type),
-        )
         return
     best = max(rows, key=lambda r: r['score'])
     first, latest = rows[0], rows[-1]
     db.execute(
         """
-        UPDATE company_best_scores
-        SET best_session_id = ?, best_score = ?, latest_score = ?, first_score = ?,
-            total_attempts = ?, improvement_delta = ?, updated_at = ?
-        WHERE user_id = ? AND company_id = ? AND assessment_type = ?
+        INSERT INTO company_best_scores (
+            id, user_id, company_id, assessment_type, best_session_id, best_score, latest_score,
+            total_attempts, first_score, improvement_delta, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
-            best['id'], best['score'], latest['score'], first['score'], len(rows),
+            f"cbs_{uuid.uuid4().hex[:10]}", user_id, company_id, assessment_type, best['id'],
+            best['score'], latest['score'], len(rows), first['score'],
             round(best['score'] - first['score'], 1), latest['created_at'],
-            user_id, company_id, assessment_type,
         ),
     )
 
@@ -68,7 +65,12 @@ def purge(apply: bool) -> int:
         sessions = find_demo_sessions(db)
         if not apply:
             return len(sessions)
-        affected = set()
+        affected = {(s['user_id'], s['company_id'], s['assessment_type']) for s in sessions}
+        for user_id, company_id, assessment_type in affected:
+            db.execute(
+                'DELETE FROM company_best_scores WHERE user_id = ? AND company_id = ? AND assessment_type = ?',
+                (user_id, company_id, assessment_type),
+            )
         for s in sessions:
             db.execute('DELETE FROM interview_answers WHERE session_id = ?', (s['id'],))
             db.execute('DELETE FROM evaluation_reports WHERE session_id = ?', (s['id'],))
@@ -77,7 +79,6 @@ def purge(apply: bool) -> int:
                 'DELETE FROM attempts WHERE user_id = ? AND company_id = ? AND created_at = ?',
                 (s['user_id'], s['company_id'], s['created_at']),
             )
-            affected.add((s['user_id'], s['company_id'], s['assessment_type']))
         for user_id, company_id, assessment_type in affected:
             _rebuild_best_score(db, user_id, company_id, assessment_type)
         return len(sessions)
