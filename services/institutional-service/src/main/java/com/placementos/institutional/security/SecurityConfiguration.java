@@ -37,6 +37,8 @@ public class SecurityConfiguration {
                                 "/api/auth/google/**",
                                 "/api/auth/**",
                                 "/api/institutional/auth/**",
+                                "/api/institutional/feedback/**",
+                                "/api/feedback/**",
                                 "/api/institutional/admin/**"
                         ).permitAll()
                         .anyRequest().authenticated())

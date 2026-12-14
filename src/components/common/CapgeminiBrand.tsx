@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Sun, Moon } from 'lucide-react';
+import {
+  Sun,
+  Moon,
+} from 'lucide-react';
 
 export const PlacementOSAceIcon: React.FC<{ className?: string; color?: string }> = ({
   className = 'w-6 h-6',
@@ -39,28 +42,29 @@ export const PlacementOSBrandLogo: React.FC<{
   variant?: 'light' | 'dark' | 'auto';
   className?: string;
   showSubtitle?: boolean;
-}> = ({ className = '', showSubtitle = true }) => {
+  compact?: boolean;
+}> = ({ className = '', showSubtitle = true, compact = false }) => {
   return (
-    <div className={`flex items-center gap-2.5 select-none shrink-0 whitespace-nowrap group ${className}`}>
+    <div className={`flex items-center ${compact ? 'gap-2' : 'gap-2.5'} select-none min-w-0 whitespace-nowrap group ${className}`}>
       {/* Sleek Ace Spade Emblem */}
       <div className="relative shrink-0 flex items-center justify-center">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0070AD]/15 via-[#00C2FF]/10 to-transparent dark:from-[#0070AD]/30 dark:via-[#00C2FF]/20 dark:to-white/5 border border-[#0070AD]/25 dark:border-[#00C2FF]/40 flex items-center justify-center shadow-xs dark:shadow-[0_0_16px_rgba(0,194,255,0.2)] group-hover:shadow-[0_0_22px_rgba(0,194,255,0.35)] group-hover:scale-105 transition-all duration-300">
-          <PlacementOSAceIcon className="w-5.5 h-5.5" />
+        <div className={`${compact ? 'w-8 h-8 rounded-lg' : 'w-9 h-9 rounded-xl'} bg-gradient-to-br from-[#0070AD]/15 via-[#00C2FF]/10 to-transparent dark:from-[#0070AD]/30 dark:via-[#00C2FF]/20 dark:to-white/5 border border-[#0070AD]/25 dark:border-[#00C2FF]/40 flex items-center justify-center shadow-xs dark:shadow-[0_0_16px_rgba(0,194,255,0.2)] group-hover:shadow-[0_0_22px_rgba(0,194,255,0.35)] group-hover:scale-105 transition-all duration-300`}>
+          <PlacementOSAceIcon className={compact ? 'w-5 h-5' : 'w-5.5 h-5.5'} />
         </div>
       </div>
 
-      <div className="flex flex-col">
-        <div className="flex items-center gap-2 whitespace-nowrap">
-          <span className="font-sans font-black text-[20px] tracking-tight text-[#0F172A] dark:text-white leading-none">
+      <div className="flex flex-col min-w-0">
+        <div className={`flex items-center ${compact ? 'gap-1.5' : 'gap-2'} whitespace-nowrap`}>
+          <span className={`font-sans font-black ${compact ? 'text-[17px]' : 'text-[20px]'} tracking-tight text-[#0F172A] dark:text-white leading-none`}>
             Placement<span className="bg-gradient-to-r from-[#0070AD] via-[#009BD6] to-[#00C2FF] bg-clip-text text-transparent">OS</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 text-[9.5px] font-bold text-[#0070AD] dark:text-[#00C2FF] px-2 py-0.5 rounded-full bg-gradient-to-r from-[#0070AD]/10 to-[#00C2FF]/15 dark:from-[#0070AD]/20 dark:to-[#00C2FF]/20 border border-[#0070AD]/20 dark:border-[#00C2FF]/30 tracking-wider font-mono shadow-xs">
+          <span className={`inline-flex items-center ${compact ? 'gap-1 text-[8.5px] px-1.5 py-0.5' : 'gap-1.5 text-[9.5px] px-2 py-0.5'} font-bold text-[#0070AD] dark:text-[#00C2FF] rounded-full bg-gradient-to-r from-[#0070AD]/10 to-[#00C2FF]/15 dark:from-[#0070AD]/20 dark:to-[#00C2FF]/20 border border-[#0070AD]/20 dark:border-[#00C2FF]/30 tracking-wider font-mono shadow-xs shrink-0`}>
             <span className="w-1.5 h-1.5 rounded-full bg-[#00C2FF] animate-pulse" />
             AI PREP
           </span>
         </div>
         {showSubtitle && (
-          <span className="text-[10px] text-[#64748B] dark:text-[#94A3B8] font-sans tracking-wide whitespace-nowrap mt-0.5">
+          <span className={`${compact ? 'text-[9px] tracking-normal' : 'text-[10px] tracking-wide'} text-[#64748B] dark:text-[#94A3B8] font-sans whitespace-nowrap mt-0.5 truncate`}>
             Placement Intelligence • Make It Real.
           </span>
         )}

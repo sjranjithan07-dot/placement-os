@@ -8,7 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   Play,
-  ArrowRight
+  ArrowRight,
 } from 'lucide-react';
 import Card from '../ui/Card';
 import api from '../../services/api';

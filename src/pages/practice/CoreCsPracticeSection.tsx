@@ -2,17 +2,13 @@ import React, { useState, useMemo } from 'react';
 import {
   Database,
   Search,
-  Filter,
   CheckCircle2,
-  XCircle,
-  Clock,
-  Sparkles,
-  HelpCircle,
-  ArrowRight,
   BookOpen,
   Cpu,
   Network,
   Boxes,
+  XCircle,
+  ArrowRight,
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';

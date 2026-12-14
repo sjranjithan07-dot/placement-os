@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, AlertCircle } from 'lucide-react';
+import {
+  Clock,
+  AlertCircle,
+} from 'lucide-react';
 
 export interface TimerProps {
   initialSeconds: number; // e.g. 1800 for 30 mins

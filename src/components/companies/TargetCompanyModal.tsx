@@ -1,9 +1,18 @@
-import React, { useState, useMemo } from 'react';
-import { X, Search, Check, Star, Building2, AlertCircle, ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  X,
+  Search,
+  Check,
+  Star,
+  Building2,
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
+} from 'lucide-react';
 import { MOCK_COMPANIES } from '../../data/companies';
 import { useUserStore } from '../../store/userStore';
 import api from '../../services/api';
-import { CompanyType } from '../../types/company';
 
 interface TargetCompanyModalProps {
   isOpen: boolean;
@@ -33,7 +42,19 @@ export const TargetCompanyModal: React.FC<TargetCompanyModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  if (!isOpen) return null;
+  // Sync latest profile targets whenever modal opens (placed before early return to obey Rules of Hooks)
+  useEffect(() => {
+    if (isOpen) {
+      const latestTargets = (profile.targetCompanies?.length
+        ? profile.targetCompanies
+        : ['amazon', 'google', 'tcs']
+      ).map((c) => c.toLowerCase());
+      const latestPrimary = (profile.targetCompany || latestTargets[0] || 'amazon').toLowerCase();
+      setSelectedCompanies(Array.from(new Set(latestTargets)));
+      setPrimaryCompany(latestTargets.includes(latestPrimary) ? latestPrimary : latestTargets[0]);
+      setErrorMsg(null);
+    }
+  }, [isOpen, profile.targetCompanies, profile.targetCompany]);
 
   const handleToggleCompany = (companyId: string) => {
     setErrorMsg(null);
@@ -68,33 +89,28 @@ export const TargetCompanyModal: React.FC<TargetCompanyModalProps> = ({
   const handleSave = async () => {
     setSaving(true);
     setErrorMsg(null);
+    const finalPrimary = primaryCompany || selectedCompanies[0];
     try {
       await api.post('/api/me/targets', {
         companies: selectedCompanies,
-        primary_company: primaryCompany || selectedCompanies[0],
+        primary_company: finalPrimary,
       });
-
-      updateProfile({
-        targetCompanies: selectedCompanies,
-        targetCompany: primaryCompany || selectedCompanies[0],
-      });
-
-      if (onSaved) {
-        onSaved(selectedCompanies, primaryCompany || selectedCompanies[0]);
-      }
-      onClose();
     } catch (err: any) {
       console.warn('Backend sync warning, saving locally:', err);
+    } finally {
+      const store = useUserStore.getState();
+      store.setTargetCompanies(selectedCompanies);
+      store.setTargetCompany(finalPrimary);
       updateProfile({
         targetCompanies: selectedCompanies,
-        targetCompany: primaryCompany || selectedCompanies[0],
+        targetCompany: finalPrimary,
       });
+
       if (onSaved) {
-        onSaved(selectedCompanies, primaryCompany || selectedCompanies[0]);
+        onSaved(selectedCompanies, finalPrimary);
       }
-      onClose();
-    } finally {
       setSaving(false);
+      onClose();
     }
   };
 
@@ -153,6 +169,8 @@ export const TargetCompanyModal: React.FC<TargetCompanyModalProps> = ({
     }
     return { label: '🥉 Tier 3', badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' };
   };
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fadeIn">

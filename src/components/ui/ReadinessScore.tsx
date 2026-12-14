@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Info, CheckCircle2, TrendingUp, AlertTriangle, ArrowRight, ShieldCheck } from 'lucide-react';
+import {
+  Info,
+  TrendingUp,
+  AlertTriangle,
+  ArrowRight,
+} from 'lucide-react';
 import Card from './Card';
 import Badge from './Badge';
 import Button from './Button';

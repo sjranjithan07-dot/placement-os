@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScreenType, TargetCompanyId, PipelineStage } from '../../types';
+import { ScreenType, TargetCompanyId } from '../../types';
 import { TARGET_COMPANIES, GOOGLE_PIPELINE_STAGES } from '../../data/mockData';
 
 interface RecruitmentBlueprintViewProps {

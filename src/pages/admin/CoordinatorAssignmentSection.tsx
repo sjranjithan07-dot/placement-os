@@ -5,14 +5,12 @@ import {
   Trash2,
   RefreshCw,
   Search,
-  CheckCircle2,
   AlertTriangle,
   X,
   Mail,
   ShieldCheck,
   Users,
-  Building2,
-  Check
+  Check,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';

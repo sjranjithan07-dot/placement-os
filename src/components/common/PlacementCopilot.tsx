@@ -1,22 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
-  MessageSquare,
   X,
   Send,
   Mic,
   MicOff,
   Volume2,
   VolumeX,
-  Play,
-  Sparkles,
-  Bot,
-  User,
   ArrowRight,
   RefreshCw,
   Video,
-  CheckCircle2,
-  AlertCircle,
+  Play,
+  User,
 } from 'lucide-react';
 import {
   queryPlacementCopilot,

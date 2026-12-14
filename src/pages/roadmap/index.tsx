@@ -1,55 +1,280 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
-  Compass,
   CheckCircle2,
-  Lock,
   ArrowRight,
   Clock,
   Sparkles,
   Check,
-  Play,
-  Calendar,
-  Layers,
-  Zap,
   Target,
   Flame,
   Award,
-  BookOpen,
-  ChevronRight,
-  RotateCcw,
-  Building2,
-  Mail,
-  AlertTriangle,
-  TrendingUp,
-  Send,
-  CheckSquare,
   Square,
-  FileText,
+  ArrowLeftRight,
+  GraduationCap,
+  Code2,
+  CheckCircle,
+  ListTodo,
+  Play,
+  Zap,
+  BookOpen,
+  Building2,
+  AlertTriangle,
+  CheckSquare,
   X,
-  HelpCircle,
-  ExternalLink,
   ShieldCheck,
+  History,
 } from 'lucide-react';
-import Card from '../../components/ui/Card';
-import Badge from '../../components/ui/Badge';
-import Button from '../../components/ui/Button';
-import ProgressBar from '../../components/ui/ProgressBar';
+
+
+
+
 import api from '../../services/api';
 import { useUserStore } from '../../store/userStore';
-import { MOCK_COMPANIES } from '../../data/companies';
 
-interface TopicScore {
-  topic: string;
-  score: number;
-  status: string;
+// Company Specs for Tier 1 & Tier 2
+export const TIER_1_COMPANIES = ['Google', 'Microsoft', 'Amazon', 'Adobe', 'Oracle'];
+export const TIER_2_COMPANIES = ['TCS', 'Infosys', 'Wipro', 'Accenture', 'Cognizant', 'Capgemini'];
+
+export interface CompanyRoadmapData {
+  name: string;
+  tier: string;
+  role: string;
+  eligibility: {
+    cgpa: string;
+    backlogs: string;
+    gaps: string;
+    branches: string;
+  };
+  required_skills: string[];
+  aptitude: string;
+  logical_reasoning: string;
+  programming_fundamentals: string;
+  coding_practice: string;
+  technical_interview: string;
+  hr_interview: string;
 }
+
+export const COMPANY_SPECS: Record<string, CompanyRoadmapData> = {
+  google: {
+    name: 'Google',
+    tier: 'Tier 1',
+    role: 'Software Engineer / Associate Cloud Engineer',
+    eligibility: {
+      cgpa: '65% or 6.5+ CGPA in B.Tech/BE/MCA',
+      backlogs: 'No active backlogs at time of joining',
+      gaps: 'Maximum 1 year education gap between 12th and graduation',
+      branches: 'CS, IT, ECE, EEE, Math & Computing or related'
+    },
+    required_skills: ['Advanced DSA (Graphs, DP, Trees)', 'Time & Space Complexity Optimization', 'C++ / Java / Python / Go', 'System Design Basics', 'Clean Code Architecture'],
+    aptitude: 'Analytical problem solving, probability, combinatorics, discrete math concepts',
+    logical_reasoning: 'Algorithmic puzzles, graph-based deductions, edge-case analytical reasoning',
+    programming_fundamentals: 'Memory management, concurrency, recursion, pointer mechanics, thread safety',
+    coding_practice: 'LeetCode Medium to Hard (Trees, DP, Graphs), Google Online Challenge (GOC), Codeforces Div 2',
+    technical_interview: '2-3 rounds of live coding & algorithmic whiteboarding, trade-off analysis, scale bottlenecks',
+    hr_interview: 'Googliness round, culture fit, collaboration, navigating ambiguity, ethical problem solving'
+  },
+  microsoft: {
+    name: 'Microsoft',
+    tier: 'Tier 1',
+    role: 'Software Engineer (SDE-1)',
+    eligibility: {
+      cgpa: '7.0+ CGPA (60%+ in 10th and 12th)',
+      backlogs: 'Zero active backlogs',
+      gaps: 'Up to 1 year gap permitted',
+      branches: 'All Engineering Branches (B.Tech / M.Tech / MCA)'
+    },
+    required_skills: ['Data Structures (Trees, Heaps, HashMaps)', 'OOP & SOLID Principles', 'C# / Java / C++', 'OS & Memory Internals', 'System Design'],
+    aptitude: 'Quantitative aptitude, pattern detection, mathematical logic',
+    logical_reasoning: 'Data sufficiency, conditional logic, sequence tracing',
+    programming_fundamentals: 'Object-oriented programming, class design, memory allocation, exception architecture',
+    coding_practice: 'LeetCode Medium (Trees, Arrays, DP, Strings), Microsoft Codility tests',
+    technical_interview: 'Live problem solving, code optimization, design discussions on resume projects',
+    hr_interview: 'Growth mindset, passion for technology, customer obsession, behavioral STAR scenarios'
+  },
+  amazon: {
+    name: 'Amazon',
+    tier: 'Tier 1',
+    role: 'Software Development Engineer (SDE-1)',
+    eligibility: {
+      cgpa: '6.5+ CGPA or 65% aggregate',
+      backlogs: 'No standing arrears/backlogs',
+      gaps: 'Allowed with valid academic reasoning',
+      branches: 'Computer Science, IT, Circuit Branches'
+    },
+    required_skills: ['DSA (Sliding Window, Heaps, Two-Pointers)', 'System Architecture', 'Java / Python / C++', '16 Amazon Leadership Principles', 'REST APIs'],
+    aptitude: 'Amazon Online Assessment (OA) debugging, work simulation, quantitative ability',
+    logical_reasoning: 'Workstyles survey, critical decision-making under constraints, diagrammatic logic',
+    programming_fundamentals: 'Data types, collections framework, inheritance, abstract classes, thread pools',
+    coding_practice: 'Amazon OA past challenges (Automata, HackerRank, LeetCode Amazon Tagged)',
+    technical_interview: '2 technical rounds: live code writing, boundary test cases, complexity analysis',
+    hr_interview: 'Deep dive into 16 Leadership Principles (Customer Obsession, Ownership, Bias for Action)'
+  },
+  adobe: {
+    name: 'Adobe',
+    tier: 'Tier 1',
+    role: 'Product Development Engineer / Member of Technical Staff',
+    eligibility: {
+      cgpa: '7.0+ CGPA with no history of backlogs preferred',
+      backlogs: '0 backlogs',
+      gaps: 'Maximum 1 year education gap',
+      branches: 'CS, IT, ECE, Data Science'
+    },
+    required_skills: ['Advanced Algorithms', 'C++ / Java / Python', 'Computer Graphics Basics / Image Processing', 'Data Structures', 'OS Internals'],
+    aptitude: 'Quantitative mathematics, probability, matrix operations, calculus basics',
+    logical_reasoning: 'Complex analytical reasoning, spatial reasoning, algorithmic flowcharts',
+    programming_fundamentals: 'Pointers, dynamic memory allocation, multithreading, bit manipulation',
+    coding_practice: 'LeetCode Medium-Hard, Adobe Hackerrank assessments, dynamic programming focus',
+    technical_interview: 'In-depth DSA, data structure design (LRU cache, trie), OS concepts (virtual memory, page replacement)',
+    hr_interview: 'Product passion, innovation, collaborative project stories, career trajectory'
+  },
+  oracle: {
+    name: 'Oracle',
+    tier: 'Tier 1',
+    role: 'Associate Software Engineer / Server Technologies',
+    eligibility: {
+      cgpa: '7.0+ CGPA (65%+ in 10th & 12th)',
+      backlogs: 'No active backlogs allowed',
+      gaps: 'Up to 1 year gap allowed',
+      branches: 'CS, IT, ECE, EE, MCA'
+    },
+    required_skills: ['Database Internals & SQL', 'Core Java / C++', 'Operating Systems & Concurrency', 'Data Structures', 'Networking Protocols'],
+    aptitude: 'Advanced quantitative math, algebra, geometry, permutations & combinations',
+    logical_reasoning: 'Data interpretation, flowcharts, critical reasoning, syllogisms',
+    programming_fundamentals: 'Java memory model, garbage collection, SQL normalization & indexing, process synchronization',
+    coding_practice: 'Medium level DSA (Trees, Graphs, Arrays, HashMaps), Oracle online assessment simulation',
+    technical_interview: 'Intensive database queries, indexing trade-offs, ACID internals, project deep-dive',
+    hr_interview: 'Behavioral assessment, communication skills, career ambition, adaptability'
+  },
+  tcs: {
+    name: 'TCS',
+    tier: 'Tier 2',
+    role: 'Assistant System Engineer (Ninja & Digital Cadres)',
+    eligibility: {
+      cgpa: '60% or 6.0 CGPA throughout 10th, 12th, and Degree',
+      backlogs: 'Max 1 active backlog at assessment time (must clear before joining)',
+      gaps: 'Overall gap in academics not exceeding 24 months',
+      branches: 'All Engineering Streams, MCA, M.Sc'
+    },
+    required_skills: ['TCS NQT Cognitive Aptitude', 'Foundation & Advanced Programming (C/Java/Python)', 'OOP Concepts', 'Basic SQL & Databases', 'Verbal Communication'],
+    aptitude: 'TCS NQT Numerical Ability (Arithmetic, Profit-Loss, Time-Speed-Distance, Percentages, Mensuration)',
+    logical_reasoning: 'Reasoning Ability (Data arrangements, Blood Relations, Coding-Decoding, Visual reasoning)',
+    programming_fundamentals: 'Variables, loops, functions, array operations, basic recursion, string manipulation',
+    coding_practice: 'TCS NQT Hands-on Coding (1 easy + 1 medium problem on arrays, strings, basic math)',
+    technical_interview: 'Basic DSA, final year project walkthrough, SQL queries, OOP principles explanation',
+    hr_interview: 'TCS core values, willingness to relocate, shift flexibility, communication confidence'
+  },
+  infosys: {
+    name: 'Infosys',
+    tier: 'Tier 2',
+    role: 'Systems Engineer / Specialist Programmer (SES/SP)',
+    eligibility: {
+      cgpa: '60%+ in 10th, 12th, and 65%+ in B.Tech/B.E.',
+      backlogs: 'Zero active backlogs',
+      gaps: 'Maximum 1 year gap',
+      branches: 'BE, B.Tech, ME, M.Tech, MCA, M.Sc (Comp Sci/IT)'
+    },
+    required_skills: ['Infosys Pseudo-code Test', 'Mathematical Ability', 'Data Structures (Arrays, Stacks, Queues)', 'Python / Java / C++', 'Verbal Fluency'],
+    aptitude: 'Mathematical Thinking, Cryptarithmetic puzzles, Number Series, Permutations',
+    logical_reasoning: 'Critical reasoning, data sufficiency, syllogisms, analytical puzzles',
+    programming_fundamentals: 'Pseudocode dry-running, time complexity tracing, loop invariant analysis',
+    coding_practice: 'HackWithInfy / SP coding round (Dynamic Programming, Greedy Algorithms, Graph BFS/DFS)',
+    technical_interview: 'Pseudocode explanation, core CS subjects (OS, DBMS, CN), resume project defense',
+    hr_interview: 'Infosys culture, behavioral situational judgment, teamwork, long-term commitment'
+  },
+  wipro: {
+    name: 'Wipro',
+    tier: 'Tier 2',
+    role: 'Project Engineer (Elite & Turbo National Talent Hunt)',
+    eligibility: {
+      cgpa: '60% or 6.0 CGPA in 10th, 12th, and Graduation',
+      backlogs: 'Max 1 backlog allowed at test time (must clear by joining)',
+      gaps: 'Max 3 years academic gap permitted between 10th and graduation',
+      branches: 'All Engineering Branches (except Fashion, Food, Textile, Agriculture)'
+    },
+    required_skills: ['Wipro NLTH Aptitude', 'Written English Comprehension', 'Coding in Java / C / C++ / Python', 'OOP Principles', 'Database Basics'],
+    aptitude: 'Quantitative aptitude, speed arithmetic, ratios, time and work',
+    logical_reasoning: 'Logical deduction, coding-decoding, statement assumptions, series completion',
+    programming_fundamentals: 'Data types, conditional statements, nested loops, basic functions, pointer basics',
+    coding_practice: 'Wipro NLTH Coding section (Automata test: 2 coding questions on string reversal, array elements)',
+    technical_interview: 'Questions on favorite programming language, basic sorting algorithms, project explanation',
+    hr_interview: 'Introduction, relocation readiness, strengths/weaknesses, handling deadline stress'
+  },
+  accenture: {
+    name: 'Accenture',
+    tier: 'Tier 2',
+    role: 'Associate Software Engineer (ASE) / Advanced ASE',
+    eligibility: {
+      cgpa: '65% or 6.5 CGPA with no standing backlogs',
+      backlogs: 'Zero active backlogs at assessment',
+      gaps: 'Maximum 1 year gap permitted',
+      branches: 'All B.E. / B.Tech / M.E. / M.Tech / MCA branches'
+    },
+    required_skills: ['Cognitive Aptitude', 'Cloud & Security Basics', 'Pseudo-code', 'Automata Fix Coding', 'Effective Communication'],
+    aptitude: 'Critical thinking, problem-solving, abstract reasoning, numerical ability',
+    logical_reasoning: 'Diagrammatic series, arrangement puzzles, syllogistic reasoning',
+    programming_fundamentals: 'Pseudocode execution, algorithmic trace, logic debugging, syntax corrections',
+    coding_practice: 'Accenture Coding Assessment (2 coding problems on arrays, strings, bit manipulation)',
+    technical_interview: 'Merged Tech+HR interview, discussion of resume projects, cloud fundamentals, problem-solving mindset',
+    hr_interview: 'Collaboration scenarios, client handling attitude, adaptability, communication clarity'
+  },
+  cognizant: {
+    name: 'Cognizant',
+    tier: 'Tier 2',
+    role: 'Programmer Analyst Trainee (GenC & GenC Next)',
+    eligibility: {
+      cgpa: '60%+ throughout 10th, 12th, and Diploma/UG/PG',
+      backlogs: 'No active backlogs allowed',
+      gaps: 'Maximum 1 year educational gap',
+      branches: 'All B.E. / B.Tech / MCA streams'
+    },
+    required_skills: ['Cognitive Skill Assessment', 'SQL Queries & Joins', 'Java / Python / C++', 'Basic DSA', 'Business English'],
+    aptitude: 'Quantitative aptitude, data interpretation, arithmetic word problems',
+    logical_reasoning: 'Analytical reasoning, code snippet interpretation, attention to detail',
+    programming_fundamentals: 'Syntax tracing, basic algorithmic logic, conditional execution, arrays',
+    coding_practice: 'GenC Next coding round (2-3 questions on arrays, recursion, sliding window)',
+    technical_interview: 'Project deep dive, basic database concepts, simple sorting algorithms, core Java/Python',
+    hr_interview: 'Willingness to learn new tech stacks, shift flexibility, teamwork examples'
+  },
+  capgemini: {
+    name: 'Capgemini',
+    tier: 'Tier 2',
+    role: 'Analyst / Senior Analyst',
+    eligibility: {
+      cgpa: '60%+ in 10th, 12th, and Diploma/Graduation',
+      backlogs: 'No active backlogs allowed',
+      gaps: 'Maximum 1-2 years gap',
+      branches: 'B.Tech / B.E. in CS, IT, Circuit branches'
+    },
+    required_skills: ['Game-Based Cognitive Aptitude', 'Pseudocode Tracing', 'English Communication', 'Technical Fundamentals', 'Behavioral Competencies'],
+    aptitude: 'Capgemini Game-Based Aptitude (Deductive-inductive games, grid challenges, spatial games)',
+    logical_reasoning: 'Grid challenge, motion challenge, switch challenge, digit challenge',
+    programming_fundamentals: 'Pseudocode syntax tracing, recursion, loop conditions, data types',
+    coding_practice: 'Coding round (1-2 basic to medium problems on arrays and strings)',
+    technical_interview: 'Core technical questions on Java/Python, database queries, project role',
+    hr_interview: 'Cultural alignment, relocation flexibility, team collaboration, career goals'
+  }
+};
 
 interface TaskItem {
   id: string;
   title: string;
   completed: boolean;
+}
+
+interface PracticeQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correct_option: number;
+  explanation: string;
+}
+
+interface MiniAssessment {
+  id: string;
+  title: string;
+  questions: PracticeQuestion[];
 }
 
 interface DayItem {
@@ -60,60 +285,31 @@ interface DayItem {
   durationMinutes: number;
   status: 'active' | 'completed' | 'locked';
   tasks: TaskItem[];
+  learning_materials?: {
+    topic_explanation: string;
+    key_formulas_or_rules: string[];
+    common_mistakes_to_avoid: string[];
+  };
+  practice_questions?: PracticeQuestion[];
+  mini_assessment?: MiniAssessment;
   checkpoint?: string;
   checkpoint_completed?: boolean;
   is_assessment_day?: boolean;
-  day6_result?: {
-    status: string;
-    guidance: string;
-  };
-}
-
-interface CompanyModule {
-  company_id: string;
-  company_name: string;
-  tier: string;
-  title: string;
-  focus: string;
-  pattern: string;
-  topics: string[];
-  practice_route: string;
-}
-
-interface TopicComparison {
-  topic: string;
-  previous_score: number;
-  new_score: number;
-  delta: string;
-  status: string;
-}
-
-interface Day7Comparison {
-  previous_score: number;
-  new_score: number;
-  overall_delta: string;
-  topics: TopicComparison[];
-  evaluated_at: string;
-}
-
-interface AdaptiveRecommendation {
-  outcome: string;
-  title: string;
-  summary: string;
-  next_step: string;
-  action_label: string;
-  action_route: string;
 }
 
 interface RecoveryRoadmap {
   id: string;
   tagline: string;
   status: string;
+  failed_company?: string;
+  failed_round_number?: number;
+  failed_round?: string;
+  focus_summary?: string;
+  failure_reason?: string;
   target_role: string;
   selected_companies: string[];
-  selected_company_ids: string[];
   previous_assessment_score: number;
-  previous_topic_scores: TopicScore[];
+  previous_topic_scores: { topic: string; score: number; status: string }[];
   weak_topics: string[];
   start_date: string;
   assessment_date: string;
@@ -122,1400 +318,1320 @@ interface RecoveryRoadmap {
   total_tasks_count: number;
   progress_percent?: number;
   days: DayItem[];
-  part_a_common: {
-    title: string;
-    description: string;
-    modules: { id: string; title: string; concepts: string[]; practice_questions: number }[];
-  };
-  part_b_company: {
-    title: string;
-    description: string;
-    companies: CompanyModule[];
-  };
-  part_c_weak_areas: {
-    title: string;
-    description: string;
-    remedies: { topic: string; target: string; remedy: string; daily_allocation: string }[];
-  };
-  part_d_next_assessment: {
-    title: string;
-    description: string;
-    scheduled_assessment_date: string;
-    reminder_date: string;
-    readiness_target_score: number;
-  };
-  day7_comparison?: Day7Comparison | null;
-  adaptive_recommendation?: AdaptiveRecommendation | null;
+  created_at?: string;
 }
 
-interface ScheduledEmail {
+interface RoadmapHistoryItem {
   id: string;
-  email_type: string;
-  subject: string;
-  scheduled_for: string;
-  sent_at?: string | null;
   status: string;
+  failed_company: string;
+  failed_round_number: number;
+  failed_round: string;
+  previous_score: number;
+  new_score?: number | null;
+  created_at: string;
+  progress_percent: number;
+  plan: RecoveryRoadmap;
 }
 
-const ALL_COMPANIES = [
-  { id: 'tcs', name: 'TCS', tier: 'Tier-3' },
-  { id: 'infosys', name: 'Infosys', tier: 'Tier-3' },
-  { id: 'accenture', name: 'Accenture', tier: 'Tier-3' },
-  { id: 'cognizant', name: 'Cognizant', tier: 'Tier-3' },
-  { id: 'wipro', name: 'Wipro', tier: 'Tier-3' },
-  { id: 'capgemini', name: 'Capgemini', tier: 'Tier-3' },
-  { id: 'zoho', name: 'Zoho', tier: 'Tier-2' },
-  { id: 'hcl', name: 'HCLTech', tier: 'Tier-3' },
-  { id: 'amazon', name: 'Amazon', tier: 'Tier-1' },
-];
+interface DeltaSwitchResult {
+  source_company: string;
+  target_company: string;
+  target_tier: string;
+  retained_skills: string[];
+  missing_skills: string[];
+  delta_roadmap: {
+    step: number;
+    title: string;
+    desc: string;
+    skills?: string[];
+    focus?: string;
+  }[];
+  summary: string;
+}
 
 export const RoadmapPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { targetRole, profile } = useUserStore();
+  const { profile } = useUserStore();
 
-  const requestedMode = searchParams.get('mode') === 'recovery' ? 'RECOVERY' : 'COMPANY';
-  const [roadmapMode, setRoadmapMode] = useState<'COMPANY' | 'RECOVERY'>(requestedMode);
+  const requestedMode = (searchParams.get('mode') || 'company').toUpperCase();
+  const [activeTabMode, setActiveTabMode] = useState<'COMPANY' | 'RECOVERY' | 'HISTORY'>(
+    requestedMode === 'RECOVERY' ? 'RECOVERY' : requestedMode === 'HISTORY' ? 'HISTORY' : 'COMPANY'
+  );
 
-  // Sync mode with query params
-  useEffect(() => {
-    if (searchParams.get('mode') === 'recovery') {
-      setRoadmapMode('RECOVERY');
-    }
-  }, [searchParams]);
+  // Company Roadmap State
+  const [selectedCompanyKey, setSelectedCompanyKey] = useState<string>('google');
+  const [activeTier, setActiveTier] = useState<'tier1' | 'tier2'>('tier1');
 
-  // Company selection for Standard Company Placement Roadmap
-  const candidateCompanies = (profile?.targetCompanies && profile.targetCompanies.length > 0)
-    ? profile.targetCompanies
-    : ['Google', 'Microsoft', 'Amazon', 'Zoho', 'TCS', 'Accenture'];
-  const [activeCompanyForRoadmap, setActiveCompanyForRoadmap] = useState<string>(candidateCompanies[0] || 'Google');
-
+  // Recovery Roadmap State
   const [roadmap, setRoadmap] = useState<RecoveryRoadmap | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [activeDayNumber, setActiveDayNumber] = useState<number>(1);
-  const [partTab, setPartTab] = useState<'OVERVIEW' | 'PART_A' | 'PART_B' | 'PART_C' | 'TIMELINE'>('OVERVIEW');
+  const [loadingRoadmap, setLoadingRoadmap] = useState(true);
+  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
 
-  // Modals
-  const [showCompanyModal, setShowCompanyModal] = useState(false);
-  const [selectedCompanyIds, setSelectedCompanyIds] = useState<string[]>(['tcs', 'infosys', 'accenture', 'cognizant']);
-  const [savingCompanies, setSavingCompanies] = useState(false);
+  // History State
+  const [historyList, setHistoryList] = useState<RoadmapHistoryItem[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [viewingHistoricalPlan, setViewingHistoricalPlan] = useState<RecoveryRoadmap | null>(null);
 
-  // Day 7 Mock Test Modal
-  const [showDay7Modal, setShowDay7Modal] = useState(false);
-  const [mockStep, setMockStep] = useState(0);
-  const [mockAnswers, setMockAnswers] = useState<Record<number, number>>({});
-  const [submittingMock, setSubmittingMock] = useState(false);
+  // Company Switcher (Delta Calculator) Modal
+  const [showDeltaModal, setShowDeltaModal] = useState(false);
+  const [deltaSourceComp, setDeltaSourceComp] = useState('TCS');
+  const [deltaTargetComp, setDeltaTargetComp] = useState('Accenture');
+  const [calculatingDelta, setCalculatingDelta] = useState(false);
+  const [deltaResult, setDeltaResult] = useState<DeltaSwitchResult | null>(null);
 
-  // Load Roadmap from backend
-  const loadRoadmap = useCallback(async () => {
+  // Simulation Center Modal
+  const [showSimModal, setShowSimModal] = useState(false);
+  const [simCompany, setSimCompany] = useState('TCS');
+  const [simRound, setSimRound] = useState(1);
+  const [simScore, setSimScore] = useState(45);
+  const [simulating, setSimulating] = useState(false);
+  const [simSuccessMsg, setSimSuccessMsg] = useState('');
+
+  // Daily Workspace State
+  const [revealedSolutions, setRevealedSolutions] = useState<Record<string, boolean>>({});
+  const [miniQuizAnswers, setMiniQuizAnswers] = useState<Record<string, number>>({});
+  const [miniQuizSubmitted, setMiniQuizSubmitted] = useState<Record<string, boolean>>({});
+  const [miniQuizScore, setMiniQuizScore] = useState<Record<string, number>>({});
+
+  // Load active recovery roadmap from backend
+  const loadActiveRoadmap = useCallback(async () => {
+    setLoadingRoadmap(true);
     try {
-      const res = await api.get<RecoveryRoadmap>('/api/recovery-roadmap/current');
-      if (res.data) {
-        setRoadmap(res.data);
-        if (res.data.selected_company_ids?.length) {
-          setSelectedCompanyIds(res.data.selected_company_ids);
-        }
+      const res = await api.get<any>('/api/recovery-roadmap/current');
+      if (res.data?.data) {
+        setRoadmap(res.data.data);
+      } else {
+        setRoadmap(null);
       }
     } catch {
-      // Handled gracefully
+      setRoadmap(null);
     } finally {
-      setLoading(false);
+      setLoadingRoadmap(false);
+    }
+  }, []);
+
+  // Load history from backend
+  const loadHistory = useCallback(async () => {
+    setLoadingHistory(true);
+    try {
+      const res = await api.get<any>('/api/recovery-roadmap/history');
+      if (res.data?.data) {
+        setHistoryList(res.data.data);
+      }
+    } catch {
+      setHistoryList([]);
+    } finally {
+      setLoadingHistory(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadRoadmap();
-  }, [loadRoadmap]);
+    void loadActiveRoadmap();
+    void loadHistory();
+  }, [loadActiveRoadmap, loadHistory]);
 
-  // Toggle Task Completion
+  // Handle switching tabs
+  const handleTabChange = (mode: 'COMPANY' | 'RECOVERY' | 'HISTORY') => {
+    setActiveTabMode(mode);
+    setViewingHistoricalPlan(null);
+    setSearchParams({ mode: mode.toLowerCase() });
+  };
+
+  // Toggle daily task
   const handleToggleTask = async (dayNumber: number, taskId: string) => {
-    if (!roadmap) return;
+    const targetPlan = viewingHistoricalPlan || roadmap;
+    if (!targetPlan) return;
+
     try {
-      const res = await api.post<RecoveryRoadmap>('/api/recovery-roadmap/tasks/toggle', {
+      const res = await api.post<any>('/api/recovery-roadmap/tasks/toggle', {
         day_number: dayNumber,
         task_id: taskId,
       });
-      if (res.data) {
-        setRoadmap(res.data);
+      if (res.data?.data) {
+        if (viewingHistoricalPlan) {
+          setViewingHistoricalPlan(res.data.data);
+        } else {
+          setRoadmap(res.data.data);
+        }
       }
     } catch {
-      // Local fallback toggle
-      setRoadmap((prev) => {
-        if (!prev) return prev;
-        const updatedDays = prev.days.map((d) => {
-          if (d.dayNumber !== dayNumber) return d;
-          return {
-            ...d,
-            tasks: d.tasks.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t)),
-          };
-        });
-        const completedTasks = updatedDays.reduce((acc, d) => acc + d.tasks.filter((t) => t.completed).length, 0);
-        const totalTasks = updatedDays.reduce((acc, d) => acc + d.tasks.length, 0);
+      // Local fallback
+      const updatedDays = targetPlan.days.map((d) => {
+        if (d.dayNumber !== dayNumber) return d;
         return {
-          ...prev,
-          days: updatedDays,
-          completed_tasks_count: completedTasks,
-          progress_percent: Math.round((completedTasks / totalTasks) * 100),
+          ...d,
+          tasks: d.tasks.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t)),
         };
       });
-    }
-  };
-
-  // Save Multi-Company Selection
-  const handleSaveCompanies = async () => {
-    setSavingCompanies(true);
-    try {
-      await api.post('/api/recovery-roadmap/select-companies', {
-        companies: selectedCompanyIds,
-        target_role: targetRole || profile.targetRole || 'Software Developer',
-      });
-      // Regenerate plan with updated multi-company choices
-      const res = await api.post<RecoveryRoadmap>('/api/recovery-roadmap/generate', {
-        companies: selectedCompanyIds,
-        target_role: targetRole || profile.targetRole || 'Software Developer',
-        assessment_score: roadmap?.previous_assessment_score || 48.0,
-      });
-      if (res.data) {
-        setRoadmap(res.data);
+      const completedCount = updatedDays.reduce((acc, d) => acc + d.tasks.filter((t) => t.completed).length, 0);
+      const totalCount = updatedDays.reduce((acc, d) => acc + d.tasks.length, 0);
+      const updatedPlan = {
+        ...targetPlan,
+        days: updatedDays,
+        completed_tasks_count: completedCount,
+        progress_percent: Math.round((completedCount / (totalCount || 1)) * 100),
+      };
+      if (viewingHistoricalPlan) {
+        setViewingHistoricalPlan(updatedPlan);
+      } else {
+        setRoadmap(updatedPlan);
       }
-      setShowCompanyModal(false);
-    } catch {
-      setShowCompanyModal(false);
-    } finally {
-      setSavingCompanies(false);
     }
   };
 
-  // Submit Day 7 Recovery Mock Assessment
-  const handleSubmitMockTest = async () => {
-    setSubmittingMock(true);
+  // Compute Delta Switch
+  const handleCalculateDelta = async () => {
+    setCalculatingDelta(true);
     try {
-      const res = await api.post<RecoveryRoadmap>('/api/recovery-roadmap/day7-mock/submit', {
-        new_score: 78.0,
-        topic_scores: {
-          'Quantitative Aptitude': 72.0,
-          'Logical Reasoning': 75.0,
-          'Java Programming': 78.0,
-          DBMS: 85.0,
-          'Verbal Ability': 84.0,
-        },
+      const res = await api.post<any>('/api/recovery-roadmap/delta-switch', {
+        source_company: deltaSourceComp,
+        target_company: deltaTargetComp,
       });
-      if (res.data) {
-        setRoadmap(res.data);
+      if (res.data?.data) {
+        setDeltaResult(res.data.data);
       }
-      setShowDay7Modal(false);
-      setMockStep(0);
-      setMockAnswers({});
-    } catch {
-      setShowDay7Modal(false);
+    } catch (err: any) {
+      console.error('Delta calculation failed:', err);
     } finally {
-      setSubmittingMock(false);
+      setCalculatingDelta(false);
     }
   };
 
-  const activeDay = roadmap?.days.find((d) => d.dayNumber === activeDayNumber) || roadmap?.days[0];
-  const progressPercent = roadmap?.progress_percent ?? (
-    roadmap && roadmap.total_tasks_count > 0
-      ? Math.round((roadmap.completed_tasks_count / roadmap.total_tasks_count) * 100)
-      : 0
-  );
+  // Trigger simulated assessment failure
+  const handleSimulateAssessment = async (isPass: boolean) => {
+    setSimulating(true);
+    setSimSuccessMsg('');
 
-  const mockQuestions = [
-    {
-      q: 'Which of the following mechanisms ensures that an object cannot be inherited in Java?',
-      options: ['static class', 'final class', 'abstract class', 'private class'],
-      correct: 1,
-    },
-    {
-      q: 'A train travels at 72 km/hr and crosses a 200m platform in 20 seconds. What is the length of the train?',
-      options: ['160 m', '200 m', '220 m', '240 m'],
-      correct: 1,
-    },
-    {
-      q: 'Find the next number in the series: 3, 7, 15, 31, 63, ?',
-      options: ['120', '125', '127', '131'],
-      correct: 2,
-    },
-    {
-      q: 'In SQL, which clause is evaluated after GROUP BY to filter grouped results?',
-      options: ['WHERE', 'ORDER BY', 'HAVING', 'FILTER'],
-      correct: 2,
-    },
-  ];
+    if (isPass) {
+      setTimeout(() => {
+        setSimSuccessMsg(`🎉 Congratulations! You cleared ${simCompany} Round ${simRound}! Moving you to Round ${simRound + 1} preparation.`);
+        setSimulating(false);
+      }, 700);
+      return;
+    }
+
+    try {
+      const res = await api.post<any>('/api/recovery-roadmap/trigger-failure', {
+        company: simCompany,
+        failed_round_number: simRound,
+        score: simScore,
+        failure_reason: `Attempt score of ${simScore}% did not satisfy ${simCompany} Round ${simRound} cut-off.`,
+      });
+      if (res.data?.data) {
+        setRoadmap(res.data.data);
+        setSimSuccessMsg(`Generated personalized 7-Day Recovery Roadmap for ${simCompany} Round ${simRound}!`);
+        void loadHistory();
+        setTimeout(() => {
+          setShowSimModal(false);
+          setActiveTabMode('RECOVERY');
+          setSearchParams({ mode: 'recovery' });
+        }, 1200);
+      }
+    } catch  {
+      setSimSuccessMsg('Assessment simulation completed. Check roadmap!');
+    } finally {
+      setSimulating(false);
+    }
+  };
+
+  // Submit Mini Quiz
+  const handleGradeMiniQuiz = (dayKey: string, questions: PracticeQuestion[]) => {
+    let correct = 0;
+    questions.forEach((q, idx) => {
+      const chosen = miniQuizAnswers[`${dayKey}_${idx}`];
+      if (chosen === q.correct_option) {
+        correct++;
+      }
+    });
+    setMiniQuizScore((prev) => ({ ...prev, [dayKey]: correct }));
+    setMiniQuizSubmitted((prev) => ({ ...prev, [dayKey]: true }));
+  };
+
+  // Active plan to display (either historical or current active)
+  const displayPlan = viewingHistoricalPlan || roadmap;
+  const activeDay = displayPlan?.days?.[selectedDayIndex] || displayPlan?.days?.[0];
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto font-sans selection:bg-[#0070AD]/30 selection:text-white pb-20">
-      {/* ── TOP-LEVEL 2 ROADMAP MODES SWITCHER ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-2 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200/90 dark:border-white/10 shadow-sm">
-        <div className="flex items-center gap-2 p-1 rounded-xl bg-slate-100 dark:bg-[#070D18] border border-slate-200/80 dark:border-white/5 w-full sm:w-auto">
+    <div className="space-y-6 max-w-7xl mx-auto font-sans selection:bg-[#0070AD]/30 selection:text-white pb-24 px-2 sm:px-4">
+      {/* ── TOP HEADER WITH HIGH-CONTRAST MODE SWITCHER & NO OVERLAPPING ── */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2 p-1 rounded-xl bg-slate-100 dark:bg-[#070D18] border border-slate-200 dark:border-white/10">
           <button
             type="button"
-            onClick={() => {
-              setRoadmapMode('COMPANY');
-              setSearchParams({});
-            }}
-            className={`flex-1 sm:flex-none px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-              roadmapMode === 'COMPANY'
-                ? 'bg-[#0070AD] text-white shadow-md'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            onClick={() => handleTabChange('COMPANY')}
+            className={`px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeTabMode === 'COMPANY'
+                ? 'bg-[#0070AD] text-white shadow-md font-extrabold'
+                : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/5'
             }`}
           >
             <Building2 className="w-4 h-4" />
-            <span>Target Company Placement Roadmap</span>
+            <span>Company Placement Roadmaps</span>
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              setRoadmapMode('RECOVERY');
-              setSearchParams({ mode: 'recovery' });
-            }}
-            className={`flex-1 sm:flex-none px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-              roadmapMode === 'RECOVERY'
-                ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-md'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            onClick={() => handleTabChange('RECOVERY')}
+            className={`px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeTabMode === 'RECOVERY'
+                ? 'bg-gradient-to-r from-rose-600 to-amber-600 text-white shadow-md font-extrabold'
+                : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/5'
             }`}
           >
-            <Flame className="w-4 h-4 text-amber-300 animate-pulse" />
-            <span>7-Day Precision Retest Recovery Roadmap</span>
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-rose-500/20 text-rose-200 border border-rose-500/30">
-              Retest Sprint
-            </span>
+            <Flame className="w-4 h-4 text-amber-500 dark:text-amber-300" />
+            <span>7-Day Recovery Roadmap</span>
+            {roadmap && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-700 dark:text-rose-200 border border-rose-400/30">
+                Active
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleTabChange('HISTORY')}
+            className={`px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+              activeTabMode === 'HISTORY'
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-md font-extrabold'
+                : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/5'
+            }`}
+          >
+            <History className="w-4 h-4" />
+            <span>Roadmap History</span>
+            {historyList.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                {historyList.length}
+              </span>
+            )}
           </button>
         </div>
 
-        <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 px-3 hidden md:block">
-          {roadmapMode === 'COMPANY'
-            ? 'Curated recruitment tracks for your selected target companies'
-            : 'Structured 7-day remediation sprint with scheduled retest date'}
+        {/* Action Controls */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => {
+              setShowDeltaModal(true);
+              void handleCalculateDelta();
+            }}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200 hover:border-[#0070AD] hover:bg-slate-50 dark:hover:bg-white/10 transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
+            <span>Company Switching Delta</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSimModal(true)}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#0070AD] to-[#00C2FF] text-white hover:shadow-md hover:shadow-cyan-500/20 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+          >
+            <Zap className="w-3.5 h-3.5 fill-current" />
+            <span>Simulate Assessment Test</span>
+          </button>
         </div>
       </div>
 
-      {/* ── MODE 1: TARGET COMPANY PLACEMENT ROADMAP ── */}
-      {roadmapMode === 'COMPANY' && (
+      {/* ══════════════════════════════════════════════════════════════
+          MODE 1: COMPANY-WISE PLACEMENT ROADMAP (TIER 1 & TIER 2)
+      ══════════════════════════════════════════════════════════════ */}
+      {activeTabMode === 'COMPANY' && (
         <div className="space-y-6">
-          {/* Company Switcher Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-            <span className="text-xs font-mono font-bold uppercase text-slate-500 dark:text-slate-400 px-2 flex items-center gap-1.5 shrink-0">
-              <Building2 className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-              Select Target Recruiter:
-            </span>
-            {candidateCompanies.map((cName) => {
-              const isSelected = activeCompanyForRoadmap.toLowerCase() === cName.toLowerCase();
-              return (
-                <button
-                  key={cName}
-                  type="button"
-                  onClick={() => setActiveCompanyForRoadmap(cName)}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-2 ${
-                    isSelected
-                      ? 'bg-gradient-to-r from-[#0070AD] to-[#00C2FF] text-white shadow-md'
-                      : 'bg-white/80 dark:bg-[#0B1528] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:border-[#0070AD]/50'
-                  }`}
-                >
-                  <span>🏢 {cName}</span>
-                </button>
-              );
-            })}
+          {/* Tier Selection Pills */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono font-bold uppercase text-slate-500 dark:text-slate-400">
+                  Select Recruiter Tier:
+                </span>
+                <div className="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-[#070D18] border border-slate-200 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTier('tier1');
+                      setSelectedCompanyKey('google');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      activeTier === 'tier1'
+                        ? 'bg-amber-500 text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                    }`}
+                  >
+                    Tier 1 (Product Tech)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTier('tier2');
+                      setSelectedCompanyKey('tcs');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      activeTier === 'tier2'
+                        ? 'bg-[#0070AD] text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                    }`}
+                  >
+                    Tier 2 (Enterprise & IT)
+                  </button>
+                </div>
+              </div>
+
+              <span className="text-xs text-slate-500 font-mono">
+                {activeTier === 'tier1' ? 'Elite Global Brands & High CTC' : 'Mass & Differential Recruiters'}
+              </span>
+            </div>
+
+            {/* Recruiter Selector Buttons */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              {(activeTier === 'tier1' ? TIER_1_COMPANIES : TIER_2_COMPANIES).map((compName) => {
+                const key = compName.toLowerCase();
+                const isSelected = selectedCompanyKey === key;
+                return (
+                  <button
+                    key={compName}
+                    type="button"
+                    onClick={() => setSelectedCompanyKey(key)}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-2 shadow-xs ${
+                      isSelected
+                        ? 'bg-gradient-to-r from-[#0070AD] to-[#00C2FF] text-white shadow-md font-extrabold ring-2 ring-[#0070AD]/30'
+                        : 'bg-white dark:bg-[#0B1528] text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-white/10 hover:border-[#0070AD] hover:bg-slate-50 dark:hover:bg-white/5'
+                    }`}
+                  >
+                    <span>🏢 {compName}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Company Placement Blueprint Hero Card */}
+          {/* Recruiter 8-Section Comprehensive Blueprint */}
           {(() => {
-            const comp = MOCK_COMPANIES.find(
-              (c) => c.name.toLowerCase() === activeCompanyForRoadmap.toLowerCase() || c.id === activeCompanyForRoadmap.toLowerCase()
-            ) || MOCK_COMPANIES[0];
+            const spec = COMPANY_SPECS[selectedCompanyKey] || COMPANY_SPECS['google'];
 
             return (
-              <>
-                <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
-                  className="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-white/95 dark:bg-gradient-to-br dark:from-[#0B1528] dark:via-[#0F1E3A] dark:to-[#091122] border border-slate-200/90 dark:border-white/10 shadow-xl"
-                >
+              <div className="space-y-6">
+                {/* Hero Card */}
+                <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-white dark:bg-gradient-to-br dark:from-[#0B1528] dark:via-[#0F1E3A] dark:to-[#091122] border border-slate-200 dark:border-white/10 shadow-lg">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
-                    <div className="space-y-3 max-w-3xl">
+                    <div className="space-y-2.5 max-w-3xl">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Badge variant="primary" size="sm">
-                          {comp.tier || 'Tier-1 Recruiter'}
-                        </Badge>
-                        <Badge variant="outline" size="sm">
-                          {comp.difficulty || 'Medium - Hard'} Difficulty
-                        </Badge>
-                        <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-                          Avg Package: {comp.avgPackage || '₹12 - 24 LPA'}
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                          {spec.tier}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
+                          Role: {spec.role}
                         </span>
                       </div>
-
                       <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-                        {comp.name} Comprehensive Placement Roadmap
+                        {spec.name} Complete Preparation Roadmap
                       </h1>
-
                       <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                        {comp.about}
+                        Follow this company-calibrated 8-stage roadmap covering every phase from eligibility and aptitude through live coding and technical defense.
                       </p>
-
-                      <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                        <span className="font-bold text-slate-500 dark:text-slate-400">Target Role:</span>
-                        <strong className="text-slate-900 dark:text-white font-mono">{comp.role || targetRole}</strong>
-                        <span className="text-slate-400">•</span>
-                        <span className="font-bold text-slate-500 dark:text-slate-400">Hiring Season:</span>
-                        <span className="text-slate-700 dark:text-slate-300 font-mono">{comp.hiringSeason || 'Active Season'}</span>
-                      </div>
                     </div>
 
-                    <div className="flex flex-col gap-2.5 shrink-0">
-                      <Link
-                        to="/app/assessment"
-                        className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0070AD] to-[#00C2FF] hover:shadow-lg hover:shadow-cyan-500/20 text-white text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-95"
+                    <div className="flex flex-col gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSimCompany(spec.name);
+                          setShowSimModal(true);
+                        }}
+                        className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#0070AD] to-[#00C2FF] hover:shadow-lg hover:shadow-cyan-500/20 text-white text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <Play className="w-4 h-4 fill-current" />
-                        <span>Take {comp.name} Round 1 Test</span>
-                      </Link>
+                        <span>Attempt {spec.name} Assessment</span>
+                      </button>
 
                       <button
                         type="button"
                         onClick={() => {
-                          setRoadmapMode('RECOVERY');
-                          setSearchParams({ mode: 'recovery' });
+                          setDeltaSourceComp(spec.name);
+                          setShowDeltaModal(true);
+                          void handleCalculateDelta();
                         }}
-                        className="px-4 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        className="px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-[#0070AD] text-slate-800 dark:text-slate-200 text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
                       >
-                        <Flame className="w-3.5 h-3.5 text-rose-500" />
-                        <span>Switch to 7-Day Retest Recovery</span>
+                        <ArrowLeftRight className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
+                        <span>Switch from {spec.name}</span>
                       </button>
                     </div>
                   </div>
-                </motion.div>
+                </div>
 
-                {/* 4-Round Recruitment Curriculum */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
-                      <span>{comp.name} 4-Round Placement Hiring Sequence &amp; Syllabus</span>
-                    </h2>
-                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400">Sequential clearance required</span>
+                {/* ── 8 SECTIONS AS REQUESTED ── */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {/* 1. Eligibility Criteria */}
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-bold text-[#0070AD] dark:text-[#00C2FF]">
+                        <GraduationCap className="w-4 h-4" />
+                        <span>1. Eligibility Criteria</span>
+                      </div>
+                      <div className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
+                        <div>
+                          <strong className="text-slate-900 dark:text-white block font-mono text-[11px]">CGPA / Score:</strong>
+                          <span>{spec.eligibility.cgpa}</span>
+                        </div>
+                        <div>
+                          <strong className="text-slate-900 dark:text-white block font-mono text-[11px]">Backlogs:</strong>
+                          <span>{spec.eligibility.backlogs}</span>
+                        </div>
+                        <div>
+                          <strong className="text-slate-900 dark:text-white block font-mono text-[11px]">Academic Gaps:</strong>
+                          <span>{spec.eligibility.gaps}</span>
+                        </div>
+                        <div>
+                          <strong className="text-slate-900 dark:text-white block font-mono text-[11px]">Eligible Branches:</strong>
+                          <span>{spec.eligibility.branches}</span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {/* Round 1 */}
-                    <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                            Round 01
-                          </span>
-                          <span className="text-[11px] font-mono text-slate-400 font-bold">Cutoff: 75%</span>
-                        </div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Online Technical Assessment (OA)</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                          Quantitative Aptitude, Logical Sequencing, and Automata foundation drills.
-                        </p>
-                        <div className="flex flex-wrap gap-1 pt-1">
-                          {['Probability', 'Time & Work', 'Logic Sequences', 'Core CS'].map((t) => (
-                            <span key={t} className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300">
-                              {t}
-                            </span>
-                          ))}
-                        </div>
+                  {/* 2. Required Skills */}
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle className="w-4 h-4" />
+                        <span>2. Required Skills</span>
                       </div>
-                      <Link
-                        to="/app/assessment"
-                        className="w-full py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-[#0070AD] hover:text-white text-xs font-bold text-slate-800 dark:text-slate-200 text-center transition-all flex items-center justify-center gap-1.5"
-                      >
-                        <span>Start OA Mock</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </Link>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {spec.required_skills.map((skill) => (
+                          <span
+                            key={skill}
+                            className="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40"
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                      </div>
                     </div>
+                  </div>
 
-                    {/* Round 2 */}
-                    <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-                            Round 02
-                          </span>
-                          <span className="text-[11px] font-mono text-slate-400 font-bold">2 Problems</span>
-                        </div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Data Structures &amp; Coding Sandbox</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                          Monaco code execution with unit test suites, time complexity, and edge cases.
-                        </p>
-                        <div className="flex flex-wrap gap-1 pt-1">
-                          {(comp.commonTopics?.slice(0, 3) || ['Arrays', 'Graphs', 'Dynamic Programming']).map((t) => (
-                            <span key={t} className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300">
-                              {t}
-                            </span>
-                          ))}
-                        </div>
+                  {/* 3. Aptitude Preparation */}
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-bold text-amber-600 dark:text-amber-400">
+                        <Target className="w-4 h-4" />
+                        <span>3. Aptitude Preparation</span>
                       </div>
-                      <Link
-                        to="/app/coding"
-                        className="w-full py-2 rounded-xl bg-purple-500/10 hover:bg-purple-600 hover:text-white text-xs font-bold text-purple-600 dark:text-purple-300 text-center transition-all flex items-center justify-center gap-1.5"
-                      >
-                        <span>Open Coding Sandbox</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </Link>
+                      <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                        {spec.aptitude}
+                      </p>
                     </div>
+                  </div>
 
-                    {/* Round 3 */}
-                    <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20">
-                            Round 03
-                          </span>
-                          <span className="text-[11px] font-mono text-slate-400 font-bold">Deep Dive</span>
-                        </div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Technical Architecture &amp; CS Core</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                          OS threads, ACID transactions, database indexing, caching &amp; high-level system trade-offs.
-                        </p>
-                        <div className="flex flex-wrap gap-1 pt-1">
-                          {['Indexing', 'Concurrency', 'Normalization', 'REST API'].map((t) => (
-                            <span key={t} className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300">
-                              {t}
-                            </span>
-                          ))}
-                        </div>
+                  {/* 4. Logical Reasoning */}
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-bold text-purple-600 dark:text-purple-400">
+                        <Sparkles className="w-4 h-4" />
+                        <span>4. Logical Reasoning</span>
                       </div>
-                      <Link
-                        to="/app/practice"
-                        className="w-full py-2 rounded-xl bg-teal-500/10 hover:bg-teal-600 hover:text-white text-xs font-bold text-teal-600 dark:text-teal-300 text-center transition-all flex items-center justify-center gap-1.5"
-                      >
-                        <span>Core CS Practice</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </Link>
+                      <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                        {spec.logical_reasoning}
+                      </p>
                     </div>
+                  </div>
 
-                    {/* Round 4 */}
-                    <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between space-y-4">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                            Round 04
-                          </span>
-                          <span className="text-[11px] font-mono text-slate-400 font-bold">STAR Loop</span>
-                        </div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">AI Technical &amp; HR Mock Interview</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                          Real-time webcam face mesh telemetry, voice responses, WPM pacing &amp; recruiter rubric.
-                        </p>
-                        <div className="flex flex-wrap gap-1 pt-1">
-                          {['STAR Stories', 'WPM Pacing', 'Leadership', 'Culture Fit'].map((t) => (
-                            <span key={t} className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-slate-300">
-                              {t}
-                            </span>
-                          ))}
-                        </div>
+                  {/* 5. Programming Fundamentals */}
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-bold text-sky-600 dark:text-sky-400">
+                        <Code2 className="w-4 h-4" />
+                        <span>5. Programming Fundamentals</span>
                       </div>
-                      <Link
-                        to="/app/interview"
-                        className="w-full py-2 rounded-xl bg-amber-500/10 hover:bg-amber-600 hover:text-white text-xs font-bold text-amber-600 dark:text-amber-300 text-center transition-all flex items-center justify-center gap-1.5"
-                      >
-                        <span>Launch Mock Interview</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </Link>
+                      <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                        {spec.programming_fundamentals}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 6. Coding Practice */}
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-bold text-rose-600 dark:text-rose-400">
+                        <Zap className="w-4 h-4" />
+                        <span>6. Coding Practice</span>
+                      </div>
+                      <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                        {spec.coding_practice}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 7. Technical Interview Preparation */}
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>7. Technical Interview</span>
+                      </div>
+                      <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                        {spec.technical_interview}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 8. HR Interview Preparation */}
+                  <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-xs font-bold text-teal-600 dark:text-teal-400">
+                        <Award className="w-4 h-4" />
+                        <span>8. HR Interview</span>
+                      </div>
+                      <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                        {spec.hr_interview}
+                      </p>
                     </div>
                   </div>
                 </div>
-
-                {/* 4-Week Comprehensive Strategy */}
-                <div className="p-6 rounded-2xl bg-white/95 dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <Target className="w-4 h-4 text-emerald-500" />
-                      <span>{comp.name} 4-Week Milestone Preparation Schedule</span>
-                    </h3>
-                    <Badge variant="outline" size="xs">Recommended Pace</Badge>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
-                      <span className="text-[10px] font-mono text-[#0070AD] dark:text-[#00C2FF] font-bold uppercase">Week 01</span>
-                      <h4 className="font-bold text-slate-900 dark:text-white">Foundations &amp; Speed Math</h4>
-                      <p className="text-[11px] text-slate-500">Quantitative problem-solving, number systems, and basic complexity analysis.</p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
-                      <span className="text-[10px] font-mono text-purple-600 dark:text-purple-400 font-bold uppercase">Week 02</span>
-                      <h4 className="font-bold text-slate-900 dark:text-white">DSA &amp; LeetCode Patterns</h4>
-                      <p className="text-[11px] text-slate-500">Sliding window, binary search, tree traversals, and dynamic programming drills.</p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
-                      <span className="text-[10px] font-mono text-teal-600 dark:text-teal-400 font-bold uppercase">Week 03</span>
-                      <h4 className="font-bold text-slate-900 dark:text-white">Core CS &amp; System Concepts</h4>
-                      <p className="text-[11px] text-slate-500">OS processes, SQL query optimization, OOP design patterns and API design.</p>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/5 space-y-1">
-                      <span className="text-[10px] font-mono text-amber-600 dark:text-amber-400 font-bold uppercase">Week 04</span>
-                      <h4 className="font-bold text-slate-900 dark:text-white">Full Mock Loop &amp; Retest</h4>
-                      <p className="text-[11px] text-slate-500">Timed full-length mock OA tests and behavioral speech analysis.</p>
-                    </div>
-                  </div>
-                </div>
-              </>
+              </div>
             );
           })()}
         </div>
       )}
 
-      {/* ── MODE 2: 7-DAY PRECISION RETEST RECOVERY ROADMAP ── */}
-      {roadmapMode === 'RECOVERY' && (
-        <>
-          {/* ================= HERO HEADER ================= */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            className="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-white/95 dark:bg-gradient-to-br dark:from-[#0B1528] dark:via-[#0F1E3A] dark:to-[#091122] border border-slate-200/90 dark:border-white/10 shadow-xl"
-          >
-        <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-br from-[#0070AD]/15 to-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+      {/* ══════════════════════════════════════════════════════════════
+          MODE 2: AI-POWERED 7-DAY RECOVERY ROADMAP
+      ══════════════════════════════════════════════════════════════ */}
+      {activeTabMode === 'RECOVERY' && (
+        <div className="space-y-6">
+          {/* EMPTY STATE IF NO FAILURE OCCURRED YET */}
+          {(!roadmap && !viewingHistoricalPlan) ? (
+            <div className="p-10 sm:p-14 rounded-3xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 text-center max-w-3xl mx-auto shadow-md space-y-6">
+              <div className="w-16 h-16 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                <Flame className="w-8 h-8" />
+              </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
-          <div className="space-y-3 max-w-3xl">
-            {/* Tagline Pill */}
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500/15 via-[#0070AD]/15 to-emerald-500/15 border border-amber-500/30 text-xs font-mono font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
-              <Flame className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
-              <span>Tagline: Fail. Learn. Improve. Prepare. Attempt Again.</span>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
-              AI-Powered 7-Day Placement Recovery & Multi-Company Preparation Roadmap
-            </h1>
-
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              When a first-round test is not passed, our adaptive engine diagnoses topic-level weaknesses, generates a unified seven-day preparation sprint for multiple selected companies, delivers automated test reminders, and benchmarks your re-assessment performance.
-            </p>
-
-            {/* Target Role & Selected Companies Badges */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Target Role:</span>
-              <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/30 font-mono">
-                🎯 {roadmap?.target_role || targetRole || 'Software Developer'}
-              </span>
-
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-2">Selected Companies:</span>
-              {roadmap?.selected_companies.map((comp) => (
-                <span
-                  key={comp}
-                  className="px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/10 font-mono"
-                >
-                  🏢 {comp}
+              <div className="space-y-2">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                  Recovery Roadmap Empty State
                 </span>
-              ))}
+                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                  Your 7-Day Recovery Roadmap
+                </h2>
+                <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">
+                  No recovery roadmap available yet.
+                </p>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => setShowCompanyModal(true)}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[#0070AD] dark:text-[#00C2FF] hover:underline cursor-pointer flex items-center gap-1"
-              >
-                + Edit Companies
-              </button>
-            </div>
-          </div>
-
-          {/* Quick Action Buttons */}
-          <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                const day7 = document.getElementById('day-7-anchor');
-                day7?.scrollIntoView({ behavior: 'smooth' });
-                setActiveDayNumber(7);
-              }}
-              rightIcon={<ArrowRight className="w-4 h-4" />}
-              className="cursor-pointer font-bold shadow-lg shadow-[#0070AD]/25"
-            >
-              Day 7 Assessment Day
-            </Button>
-
-            <div className="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-center gap-2">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF] shrink-0" />
-              <span>Placement Cell Monitored</span>
-            </div>
-          </div>
-        </div>
-      </motion.div>
-
-      {/* ================= FIRST-ROUND ASSESSMENT RESULT DIAGNOSTIC ================= */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.05 }}
-        className="p-5 sm:p-6 rounded-2xl bg-amber-500/[0.04] dark:bg-amber-500/[0.06] border border-amber-500/25 space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <span>First-Round Assessment Analysis: Not Passed (48%)</span>
-                <span className="px-2 py-0.2 rounded text-[10px] font-mono font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25">
-                  Recovery Active
-                </span>
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                AI Result Analysis identified key gaps. You are not blocked — your personalized 7-day multi-company recovery plan has been generated below.
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-lg mx-auto leading-relaxed">
+                Complete a company assessment to unlock your personalized AI recovery roadmap. If you don't clear an assessment, AI will analyze your performance and create a personalized 7-day improvement plan.
               </p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-2 font-mono text-xs">
-            <span className="text-slate-500">Benchmark: 75%</span>
-            <span className="text-slate-400">|</span>
-            <span className="text-amber-600 dark:text-amber-400 font-bold">Your Score: 48%</span>
-          </div>
-        </div>
-
-        {/* Topic Score Breakdown Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-2">
-          {roadmap?.previous_topic_scores.map((ts) => {
-            const isWeak = ts.status.includes('Weak');
-            const isNeeds = ts.status.includes('Needs');
-            const isStrong = ts.status.includes('Strong');
-
-            return (
-              <div
-                key={ts.topic}
-                className="p-3.5 rounded-xl bg-white dark:bg-[#070D18] border border-slate-200/80 dark:border-white/10 space-y-1.5 shadow-sm"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-900 dark:text-white truncate" title={ts.topic}>
-                    {ts.topic}
-                  </span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white">{ts.score}%</span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full ${
-                      isWeak ? 'bg-rose-500' : isNeeds ? 'bg-amber-500' : isStrong ? 'bg-emerald-500' : 'bg-[#0070AD]'
-                    }`}
-                    style={{ width: `${ts.score}%` }}
-                  />
-                </div>
-                <span
-                  className={`inline-block text-[10px] font-bold uppercase tracking-wider ${
-                    isWeak
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : isNeeds
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : isStrong
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-blue-500'
-                  }`}
+              <div className="pt-2 flex items-center justify-center gap-3 flex-wrap">
+                <Link
+                  to="/app/assessment"
+                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#0070AD] to-[#00C2FF] text-white text-xs font-bold hover:shadow-lg hover:shadow-cyan-500/20 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
                 >
-                  {ts.status}
-                </span>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Attempt Company Assessment</span>
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSimModal(true)}
+                  className="px-6 py-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-800 dark:text-slate-200 text-xs font-bold hover:border-[#0070AD] hover:bg-slate-50 transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  <Zap className="w-4 h-4 text-amber-500" />
+                  <span>Simulate Failure Trigger</span>
+                </button>
               </div>
-            );
-          })}
-        </div>
-
-        {/* AI Actionable Summary */}
-        <div className="p-3 rounded-xl bg-white/70 dark:bg-white/[0.03] border border-slate-200/60 dark:border-white/5 text-xs text-slate-700 dark:text-slate-300 leading-relaxed flex items-start gap-2">
-          <Sparkles className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-          <span>
-            <strong>AI Recovery Prescription:</strong> Java fundamentals are identified as a critical gap (35%). Quantitative Aptitude requires speed drills (40%). Logical reasoning speed must be improved (55%). DBMS and Verbal ability are solid and should be maintained with lightweight revisions.
-          </span>
-        </div>
-      </motion.div>
-
-      {/* ================= THE 4 MULTI-COMPANY ARCHITECTURAL PARTS ================= */}
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-200 dark:border-white/10">
-          <div>
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-              Multi-Company Architecture & 4-Part Preparation
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Consolidated preparation for {roadmap?.selected_companies.join(', ')} — prepare common fundamentals once, then drill company-specific patterns.
-            </p>
-          </div>
-
-          {/* Part Navigation Pills */}
-          <div className="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-semibold">
-            {(
-              [
-                { id: 'OVERVIEW', label: 'All 4 Parts' },
-                { id: 'PART_A', label: 'Part A: Common' },
-                { id: 'PART_B', label: 'Part B: Companies' },
-                { id: 'PART_C', label: 'Part C: Weak Areas' },
-                { id: 'TIMELINE', label: '7-Day Timeline' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setPartTab(tab.id)}
-                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                  partTab === tab.id
-                    ? 'bg-[#0070AD] text-white font-bold shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* 4 Parts Display Grid */}
-        {(partTab === 'OVERVIEW' || partTab === 'PART_A' || partTab === 'PART_B' || partTab === 'PART_C') && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Part A: Common Placement Prep */}
-            {(partTab === 'OVERVIEW' || partTab === 'PART_A') && (
-              <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200/90 dark:border-white/10 space-y-3 shadow-md flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0070AD] dark:text-[#00C2FF] bg-[#0070AD]/10 px-2 py-0.5 rounded">
-                      Part A
-                    </span>
-                    <Badge variant="primary" size="xs">Common Core</Badge>
-                  </div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-sm mt-2">
-                    {roadmap?.part_a_common.title}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                    {roadmap?.part_a_common.description}
-                  </p>
-
-                  <div className="mt-3 space-y-2">
-                    {roadmap?.part_a_common.modules.map((m) => (
-                      <div
-                        key={m.id}
-                        className="p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/70 dark:border-white/5 text-xs space-y-1"
-                      >
-                        <div className="flex items-center justify-between font-semibold text-slate-900 dark:text-slate-200">
-                          <span>{m.title}</span>
-                          <span className="font-mono text-[10px] text-slate-400">{m.practice_questions} Qs</span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 truncate">{m.concepts.join(' · ')}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-200 dark:border-white/10 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Shared across all selected companies</span>
-                </div>
-              </div>
-            )}
-
-            {/* Part B: Company-Specific Preparation */}
-            {(partTab === 'OVERVIEW' || partTab === 'PART_B') && (
-              <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200/90 dark:border-white/10 space-y-3 shadow-md flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded">
-                      Part B
-                    </span>
-                    <Badge variant="default" size="xs">Multi-Company</Badge>
-                  </div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-sm mt-2">
-                    {roadmap?.part_b_company.title}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                    {roadmap?.part_b_company.description}
-                  </p>
-
-                  <div className="mt-3 space-y-2 max-h-72 overflow-y-auto no-scrollbar">
-                    {roadmap?.part_b_company.companies.map((c) => (
-                      <div
-                        key={c.company_id}
-                        className="p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/70 dark:border-white/5 text-xs space-y-1"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-slate-900 dark:text-slate-200">🏢 {c.company_name}</span>
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold border border-purple-500/30 text-purple-600 dark:text-purple-400 bg-purple-500/10">
-                            {c.tier}
-                          </span>
-                        </div>
-                        <p className="text-[11px] font-medium text-slate-700 dark:text-slate-300">{c.pattern}</p>
-                        <p className="text-[10px] text-slate-500 truncate">{c.focus}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-200 dark:border-white/10 text-[11px] text-[#0070AD] dark:text-[#00C2FF] font-semibold flex items-center justify-between">
-                  <span>Deduplicated Practice Sets</span>
-                  <Link to="/app/companies" className="hover:underline flex items-center gap-0.5">
-                    <span>Explore Companies</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </Link>
-                </div>
-              </div>
-            )}
-
-            {/* Part C: Weak-Area Recovery */}
-            {(partTab === 'OVERVIEW' || partTab === 'PART_C') && (
-              <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200/90 dark:border-white/10 space-y-3 shadow-md flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded">
-                      Part C
-                    </span>
-                    <Badge variant="warning" size="xs">Remedial Focus</Badge>
-                  </div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-sm mt-2">
-                    {roadmap?.part_c_weak_areas.title}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                    {roadmap?.part_c_weak_areas.description}
-                  </p>
-
-                  <div className="mt-3 space-y-2">
-                    {roadmap?.part_c_weak_areas.remedies.map((r) => (
-                      <div
-                        key={r.topic}
-                        className="p-2.5 rounded-xl bg-amber-500/[0.04] dark:bg-white/[0.02] border border-amber-500/20 text-xs space-y-1"
-                      >
-                        <div className="flex items-center justify-between font-semibold text-amber-700 dark:text-amber-400">
-                          <span>⚠️ {r.topic}</span>
-                          <span className="font-mono text-[10px] text-slate-400">{r.daily_allocation}</span>
-                        </div>
-                        <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-snug">{r.remedy}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-200 dark:border-white/10 text-[11px] text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1.5">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  <span>Targeted for +30% score recovery</span>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* ================= 7-DAY INTERACTIVE TIMELINE ================= */}
-      <div className="space-y-4 pt-4">
-        {/* Progress Bar Header */}
-        <div className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200/90 dark:border-white/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h3 className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
-              <span>7-Day Preparation Sprint Progress</span>
-            </h3>
-            <p className="text-xs text-slate-500">
-              Completed {roadmap?.completed_tasks_count} of {roadmap?.total_tasks_count} preparation tasks across 7 days.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-4 min-w-[220px]">
-            <div className="flex-1 space-y-1">
-              <div className="flex justify-between text-xs font-mono font-bold">
-                <span className="text-slate-500">Progress</span>
-                <span className="text-[#0070AD] dark:text-[#00C2FF]">{progressPercent}%</span>
-              </div>
-              <ProgressBar value={progressPercent} variant="primary" size="sm" />
             </div>
-          </div>
-        </div>
+          ) : (
+            /* ACTIVE OR HISTORICAL 7-DAY RECOVERY PLAN */
+            <div className="space-y-6">
+              {/* Back to Active Banner if viewing historical plan */}
+              {viewingHistoricalPlan && (
+                <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/40 flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-200">
+                    <History className="w-4 h-4" />
+                    <span>Viewing Archived Roadmap for <strong>{viewingHistoricalPlan.failed_company} Round {viewingHistoricalPlan.failed_round_number}</strong></span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setViewingHistoricalPlan(null)}
+                    className="px-3 py-1 rounded-lg text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 transition-colors"
+                  >
+                    Return to Active Roadmap
+                  </button>
+                </div>
+              )}
 
-        {/* 7-Day Stepper Navigation */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
-          {roadmap?.days.map((day) => {
-            const isSelected = day.dayNumber === activeDayNumber;
-            const isCompleted = day.status === 'completed';
-            const isLocked = day.status === 'locked';
+              {/* Failure Diagnostics Banner */}
+              {displayPlan && (
+                <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-slate-900 via-[#0F1E3A] to-[#0B1528] text-white border border-white/10 shadow-xl space-y-4">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                          {displayPlan.failed_round || 'Assessment Failure'}
+                        </span>
+                        <span className="text-xs font-mono text-slate-400">
+                          Target: {displayPlan.failed_company || 'TCS'}
+                        </span>
+                      </div>
+                      <h2 className="text-xl sm:text-2xl font-black">
+                        AI Adaptive 7-Day Precision Recovery Sprint
+                      </h2>
+                      <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+                        {displayPlan.focus_summary || 'Targeted remediation curriculum tailored directly to your score diagnostics.'}
+                      </p>
+                    </div>
 
-            return (
-              <button
-                key={day.dayNumber}
-                type="button"
-                onClick={() => setActiveDayNumber(day.dayNumber)}
-                className={`p-3 rounded-2xl border text-left transition-all cursor-pointer relative ${
-                  isSelected
-                    ? 'bg-[#0070AD]/10 dark:bg-[#0070AD]/20 border-[#0070AD] shadow-md ring-2 ring-[#0070AD]/30'
-                    : isCompleted
-                    ? 'bg-emerald-500/10 border-emerald-500/25 hover:border-emerald-500/40'
-                    : 'bg-white dark:bg-[#0B1528] border-slate-200 dark:border-white/10 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
-                    Day {day.dayNumber}
-                  </span>
-                  {isCompleted ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                  ) : day.dayNumber === 7 ? (
-                    <Award className="w-3.5 h-3.5 text-amber-500" />
-                  ) : isLocked ? (
-                    <Lock className="w-3 h-3 text-slate-400" />
-                  ) : (
-                    <Clock className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
+                    <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-right shrink-0">
+                      <span className="text-[10px] font-mono uppercase text-slate-400 block">Assessment Score</span>
+                      <span className="text-3xl font-black text-rose-400">{displayPlan.previous_assessment_score}%</span>
+                      <span className="text-[10px] text-slate-400 block mt-0.5">Below 70% Benchmark</span>
+                    </div>
+                  </div>
+
+                  {/* Weak topics chips */}
+                  {displayPlan.weak_topics && (
+                    <div className="pt-2 border-t border-white/10 flex items-center gap-2 flex-wrap text-xs">
+                      <span className="text-slate-400 font-mono">Identified Weak Areas:</span>
+                      {displayPlan.weak_topics.map((t) => (
+                        <span
+                          key={t}
+                          className="px-2.5 py-0.5 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/20 font-semibold"
+                        >
+                          ⚠️ {t}
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </div>
+              )}
 
-                <p className="font-bold text-xs text-slate-900 dark:text-white truncate">
-                  {day.dayNumber === 7 ? 'Assessment Day' : day.title.split('—')[1]?.trim() || day.title}
-                </p>
-                <span className="text-[10px] text-slate-500 font-mono block mt-0.5">{day.durationMinutes} mins</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Selected Day Detailed Card */}
-        {activeDay && (
-          <motion.div
-            key={activeDay.dayNumber}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25 }}
-            id={`day-${activeDay.dayNumber}-anchor`}
-            className="p-6 rounded-3xl bg-white dark:bg-[#0B1528] border border-slate-200/90 dark:border-white/10 shadow-lg space-y-5"
-          >
-            {/* Day Header */}
-            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200 dark:border-white/10">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#0070AD]/15 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/30">
-                    {activeDay.category}
-                  </span>
-                  <span className="text-xs text-slate-400 font-mono flex items-center gap-1">
-                    <Clock className="w-3 h-3" />
-                    {activeDay.durationMinutes} Minutes Planned
-                  </span>
-                </div>
-                <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                  {activeDay.title}
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-                  <strong>Goal:</strong> {activeDay.goal}
-                </p>
+              {/* Day Selector Pills (Day 1 to Day 7) */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                {displayPlan?.days?.map((d, idx) => {
+                  const isSelected = selectedDayIndex === idx;
+                  const isDone = d.status === 'completed';
+                  return (
+                    <button
+                      key={d.dayNumber}
+                      type="button"
+                      onClick={() => setSelectedDayIndex(idx)}
+                      className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-2 ${
+                        isSelected
+                          ? 'bg-[#0070AD] text-white shadow-md font-extrabold ring-2 ring-[#0070AD]/30'
+                          : isDone
+                          ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border border-emerald-300'
+                          : 'bg-white dark:bg-[#0B1528] text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-white/10 hover:border-[#0070AD]'
+                      }`}
+                    >
+                      {isDone ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> : <Clock className="w-3.5 h-3.5" />}
+                      <span>Day {d.dayNumber}: {d.category}</span>
+                    </button>
+                  );
+                })}
               </div>
 
-              {activeDay.dayNumber === 7 ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setShowDay7Modal(true)}
-                  rightIcon={<Play className="w-4 h-4" />}
-                  className="font-bold cursor-pointer shadow-lg shadow-[#0070AD]/30"
-                >
-                  Start Recovery Assessment
-                </Button>
-              ) : (
-                <div className="flex items-center gap-1.5 font-mono text-xs text-slate-500">
-                  <span>{activeDay.tasks.filter((t) => t.completed).length} / {activeDay.tasks.length} Completed</span>
+              {/* ── ACTIVE DAY WORKSPACE (LEARNING MATERIALS, PRACTICE QUESTIONS, MINI-ASSESSMENT) ── */}
+              {activeDay && (
+                <div className="space-y-6">
+                  {/* Day Overview Header */}
+                  <div className="p-6 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div>
+                        <span className="text-xs font-mono font-bold uppercase text-[#0070AD] dark:text-[#00C2FF]">
+                          Day {activeDay.dayNumber} Curriculum
+                        </span>
+                        <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-0.5">
+                          {activeDay.title}
+                        </h3>
+                      </div>
+                      <span className="px-3 py-1 rounded-xl text-xs font-mono font-bold bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300">
+                        ⏱️ Estimated Time: {activeDay.durationMinutes} mins
+                      </span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                      <strong>Goal:</strong> {activeDay.goal}
+                    </p>
+                  </div>
+
+                  {/* 1. Learning Materials & Explanations */}
+                  {activeDay.learning_materials && (
+                    <div className="p-6 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm space-y-4">
+                      <div className="flex items-center gap-2 text-sm font-bold text-[#0070AD] dark:text-[#00C2FF]">
+                        <BookOpen className="w-4 h-4" />
+                        <span>Core Learning Materials & Topic Explanation</span>
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                        {activeDay.learning_materials.topic_explanation}
+                      </div>
+
+                      {/* Formulas & Rules */}
+                      {activeDay.learning_materials.key_formulas_or_rules?.length > 0 && (
+                        <div className="space-y-2">
+                          <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase font-mono tracking-wider">
+                            📌 Key Formulas & Rules to Master:
+                          </h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {activeDay.learning_materials.key_formulas_or_rules.map((rule, idx) => (
+                              <div
+                                key={idx}
+                                className="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/30 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2"
+                              >
+                                <Check className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
+                                <span>{rule}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Common Mistakes */}
+                      {activeDay.learning_materials.common_mistakes_to_avoid?.length > 0 && (
+                        <div className="space-y-2">
+                          <h4 className="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase font-mono tracking-wider">
+                            ⚠️ Common Mistakes to Avoid:
+                          </h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {activeDay.learning_materials.common_mistakes_to_avoid.map((mistake, idx) => (
+                              <div
+                                key={idx}
+                                className="p-3 rounded-xl bg-rose-50/70 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/30 text-xs text-rose-900 dark:text-rose-200 flex items-start gap-2"
+                              >
+                                <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
+                                <span>{mistake}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 2. Practice Questions with Answers */}
+                  {activeDay.practice_questions && activeDay.practice_questions.length > 0 && (
+                    <div className="p-6 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                          <CheckSquare className="w-4 h-4" />
+                          <span>Practice Questions ({activeDay.practice_questions.length} Problems)</span>
+                        </div>
+                        <span className="text-xs text-slate-500 font-mono">Solve and verify explanation</span>
+                      </div>
+
+                      <div className="space-y-3">
+                        {activeDay.practice_questions.map((pq, qIdx) => {
+                          const isRevealed = Boolean(revealedSolutions[pq.id]);
+                          return (
+                            <div
+                              key={pq.id}
+                              className="p-4 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 space-y-3"
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
+                                  Q{qIdx + 1}. {pq.question}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRevealedSolutions((prev) => ({
+                                      ...prev,
+                                      [pq.id]: !prev[pq.id],
+                                    }))
+                                  }
+                                  className="text-xs font-bold text-[#0070AD] dark:text-[#00C2FF] hover:underline shrink-0 cursor-pointer"
+                                >
+                                  {isRevealed ? 'Hide Solution' : 'Reveal Solution'}
+                                </button>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                {pq.options.map((opt, oIdx) => (
+                                  <div
+                                    key={oIdx}
+                                    className={`p-2.5 rounded-lg border ${
+                                      isRevealed && oIdx === pq.correct_option
+                                        ? 'bg-emerald-100 text-emerald-900 border-emerald-400 font-bold'
+                                        : 'bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10'
+                                    }`}
+                                  >
+                                    <span className="font-mono font-bold mr-1.5">{String.fromCharCode(65 + oIdx)}.</span>
+                                    <span>{opt}</span>
+                                  </div>
+                                ))}
+                              </div>
+
+                              {isRevealed && (
+                                <motion.div
+                                  initial={{ opacity: 0, height: 0 }}
+                                  animate={{ opacity: 1, height: 'auto' }}
+                                  className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 text-xs text-emerald-900 dark:text-emerald-200"
+                                >
+                                  <strong>💡 Correct Answer: {String.fromCharCode(65 + pq.correct_option)}</strong>
+                                  <p className="mt-1">{pq.explanation}</p>
+                                </motion.div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 3. Daily Mini-Assessment */}
+                  {activeDay.mini_assessment && (
+                    <div className="p-6 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm space-y-4">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <div className="flex items-center gap-2 text-sm font-bold text-amber-600 dark:text-amber-400">
+                          <Zap className="w-4 h-4 fill-current" />
+                          <span>{activeDay.mini_assessment.title}</span>
+                        </div>
+                        {miniQuizSubmitted[`day_${activeDay.dayNumber}`] && (
+                          <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                            Score: {miniQuizScore[`day_${activeDay.dayNumber}`]} / {activeDay.mini_assessment.questions.length}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-4">
+                        {activeDay.mini_assessment.questions.map((mq, mqIdx) => {
+                          const answerKey = `day_${activeDay.dayNumber}_${mqIdx}`;
+                          const selectedOption = miniQuizAnswers[answerKey];
+                          const isSubmitted = Boolean(miniQuizSubmitted[`day_${activeDay.dayNumber}`]);
+
+                          return (
+                            <div
+                              key={mq.id}
+                              className="p-4 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 space-y-3"
+                            >
+                              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                                {mqIdx + 1}. {mq.question}
+                              </p>
+
+                              <div className="space-y-1.5">
+                                {mq.options.map((opt, optIdx) => {
+                                  const isSelected = selectedOption === optIdx;
+                                  const isCorrect = optIdx === mq.correct_option;
+                                  return (
+                                    <button
+                                      key={optIdx}
+                                      type="button"
+                                      disabled={isSubmitted}
+                                      onClick={() =>
+                                        setMiniQuizAnswers((prev) => ({
+                                          ...prev,
+                                          [answerKey]: optIdx,
+                                        }))
+                                      }
+                                      className={`w-full text-left p-3 rounded-lg text-xs font-medium border transition-all flex items-center justify-between ${
+                                        isSubmitted
+                                          ? isCorrect
+                                            ? 'bg-emerald-100 text-emerald-900 border-emerald-400 font-bold'
+                                            : isSelected
+                                            ? 'bg-rose-100 text-rose-900 border-rose-400'
+                                            : 'bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 border-slate-200'
+                                          : isSelected
+                                          ? 'bg-[#0070AD]/10 text-[#0070AD] dark:text-[#00C2FF] border-[#0070AD] font-bold'
+                                          : 'bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-slate-300'
+                                      }`}
+                                    >
+                                      <span>
+                                        <strong className="mr-2 font-mono">{String.fromCharCode(65 + optIdx)}.</strong>
+                                        {opt}
+                                      </span>
+                                      {isSelected && !isSubmitted && <Check className="w-3.5 h-3.5 text-[#0070AD]" />}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {isSubmitted && (
+                                <p className="text-xs text-slate-600 dark:text-slate-400 pt-1">
+                                  <strong>Explanation:</strong> {mq.explanation}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+
+                        {!miniQuizSubmitted[`day_${activeDay.dayNumber}`] && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleGradeMiniQuiz(
+                                `day_${activeDay.dayNumber}`,
+                                activeDay.mini_assessment!.questions
+                              )
+                            }
+                            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold transition-all flex items-center gap-2 cursor-pointer"
+                          >
+                            <Zap className="w-3.5 h-3.5 fill-current" />
+                            <span>Grade Day {activeDay.dayNumber} Mini-Assessment</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 4. Daily Action Tasks Checklist */}
+                  <div className="p-6 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm space-y-3">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <ListTodo className="w-4 h-4 text-[#0070AD]" />
+                      <span>Daily Action Checklist</span>
+                    </h4>
+
+                    <div className="space-y-2">
+                      {activeDay.tasks.map((task) => (
+                        <div
+                          key={task.id}
+                          onClick={() => handleToggleTask(activeDay.dayNumber, task.id)}
+                          className={`p-3 rounded-xl border transition-all flex items-center gap-3 cursor-pointer ${
+                            task.completed
+                              ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300 text-emerald-900 dark:text-emerald-200 line-through'
+                              : 'bg-white dark:bg-[#070D18] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 hover:border-[#0070AD]'
+                          }`}
+                        >
+                          {task.completed ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          ) : (
+                            <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                          )}
+                          <span className="text-xs font-medium">{task.title}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
+          )}
+        </div>
+      )}
 
-            {/* Day 6 Result & Guidance Alert */}
-            {activeDay.dayNumber === 6 && activeDay.day6_result && (
-              <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-[#0070AD]/10 to-transparent border border-emerald-500/30 space-y-1.5">
-                <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-xs">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Day 6 Result Guidance: {activeDay.day6_result.status}</span>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {activeDay.day6_result.guidance}
-                </p>
-                <div className="flex items-center gap-2 pt-1 text-[11px] text-slate-500 font-mono">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-                  <span>Official test schedules and roadmap dispatches are sent directly by your Placement Officer.</span>
-                </div>
-              </div>
-            )}
+      {/* ══════════════════════════════════════════════════════════════
+          MODE 3: IMMUTABLE ROADMAP HISTORY
+      ══════════════════════════════════════════════════════════════ */}
+      {activeTabMode === 'HISTORY' && (
+        <div className="space-y-6">
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                Roadmap Attempt History
+              </h2>
+              <p className="text-xs text-slate-500">
+                Every recovery plan generated from past assessment attempts is archived here without being overwritten.
+              </p>
+            </div>
+            <span className="text-xs font-mono font-bold text-slate-600 dark:text-slate-300">
+              Total Attempts: {historyList.length}
+            </span>
+          </div>
 
-            {/* Day 7 Hero Callout */}
-            {activeDay.dayNumber === 7 && (
-              <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-[#0070AD]/15 via-blue-600/10 to-purple-600/15 border border-[#0070AD]/35 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping" />
-                    <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#0070AD] dark:text-[#00C2FF]">
-                      Day 7 Milestone
-                    </span>
-                  </div>
-                  <span className="text-xs font-mono font-bold text-slate-500">Scheduled Date: {roadmap?.assessment_date}</span>
-                </div>
-
-                <h4 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-                  YOUR NEXT ASSESSMENT IS TODAY!
-                </h4>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-white/70 dark:bg-[#070D18]/80 p-3.5 rounded-xl border border-slate-200/80 dark:border-white/10">
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Target Role</span>
-                    <span className="font-bold text-slate-900 dark:text-white">{roadmap?.target_role}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Companies</span>
-                    <span className="font-bold text-slate-900 dark:text-white">{roadmap?.selected_companies.join(', ')}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Preparation Duration</span>
-                    <span className="font-bold text-slate-900 dark:text-white">7 Days</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Previous Assessment</span>
-                    <span className="font-bold text-rose-500">Not Passed ({roadmap?.previous_assessment_score}%)</span>
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={() => setShowDay7Modal(true)}
-                    rightIcon={<Play className="w-4 h-4" />}
-                    className="font-bold cursor-pointer text-sm shadow-xl shadow-[#0070AD]/30"
-                  >
-                    START ASSESSMENT NOW
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* Interactive Task Checkboxes List */}
-            <div className="space-y-2.5">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Daily Learning & Action Tasks
-              </h4>
-
-              <div className="divide-y divide-slate-100 dark:divide-white/5 border border-slate-200/80 dark:border-white/10 rounded-2xl overflow-hidden bg-slate-50/50 dark:bg-white/[0.01]">
-                {activeDay.tasks.map((task) => (
-                  <div
-                    key={task.id}
-                    onClick={() => void handleToggleTask(activeDay.dayNumber, task.id)}
-                    className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-slate-100/70 dark:hover:bg-white/[0.03] transition-colors cursor-pointer select-none"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="shrink-0 text-[#0070AD] dark:text-[#00C2FF]">
-                        {task.completed ? (
-                          <CheckSquare className="w-5 h-5 text-emerald-500" />
-                        ) : (
-                          <Square className="w-5 h-5 text-slate-400" />
-                        )}
-                      </div>
-                      <span
-                        className={`text-xs sm:text-sm font-medium ${
-                          task.completed
-                            ? 'line-through text-slate-400 dark:text-slate-500'
-                            : 'text-slate-800 dark:text-slate-200'
-                        }`}
-                      >
-                        {task.title}
+          {historyList.length === 0 ? (
+            <div className="p-10 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 text-center space-y-3">
+              <History className="w-8 h-8 text-slate-400 mx-auto" />
+              <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                No archived roadmaps in history.
+              </p>
+              <p className="text-xs text-slate-500">
+                Whenever you fail a company assessment round, a new 7-day roadmap is saved here permanently.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {historyList.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="p-5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-xs hover:border-[#0070AD] transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold bg-slate-100 dark:bg-white/10 text-slate-800 dark:text-slate-200">
+                        Attempt #{historyList.length - idx}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-[#0070AD]/10 text-[#0070AD] dark:text-[#00C2FF]">
+                        🏢 {item.failed_company}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200">
+                        Failed Round {item.failed_round_number}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      {!task.completed && (
-                        <Link
-                          to={
-                            task.title.toLowerCase().includes('assessment') || task.title.toLowerCase().includes('diagnostic')
-                              ? '/app/assessment'
-                              : task.title.toLowerCase().includes('quiz') || task.title.toLowerCase().includes('checkpoint')
-                              ? '/app/reassessment'
-                              : '/app/practice'
-                          }
-                          onClick={(e) => e.stopPropagation()}
-                          className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#0070AD]/10 dark:bg-[#00C2FF]/10 text-[#0070AD] dark:text-[#00C2FF] border border-[#0070AD]/20 dark:border-[#00C2FF]/20 text-[10px] font-mono font-medium hover:bg-[#0070AD]/20 transition-colors"
-                        >
-                          <span>Open Activity</span>
-                          <ArrowRight className="w-2.5 h-2.5" />
-                        </Link>
-                      )}
-                      <span
-                        className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
-                          task.completed
-                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                            : 'bg-slate-200/70 dark:bg-white/10 text-slate-500'
-                        }`}
-                      >
-                        {task.completed ? 'Done' : 'Pending'}
-                      </span>
-                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Score: <strong className="text-rose-600 dark:text-rose-400">{item.previous_score}%</strong> • Generated: {new Date(item.created_at).toLocaleDateString()}
+                    </p>
                   </div>
-                ))}
+
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewingHistoricalPlan(item.plan);
+                        setActiveTabMode('RECOVERY');
+                        setSelectedDayIndex(0);
+                      }}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-[#0070AD] hover:bg-[#005a8c] text-white transition-all flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Inspect Plan</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+          MODAL 1: COMPANY SWITCHING DELTA CALCULATOR
+      ══════════════════════════════════════════════════════════════ */}
+      {showDeltaModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-2xl bg-white dark:bg-[#0B1528] rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+              <div className="flex items-center gap-2">
+                <ArrowLeftRight className="w-5 h-5 text-[#0070AD] dark:text-[#00C2FF]" />
+                <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                  Company Switching Delta Engine
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDeltaModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Switching from one recruiter to another? AI identifies skills you already learned and outputs a delta roadmap covering only the additional requirements.
+            </p>
+
+            {/* Selectors */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                  1. Current / Prepared Company:
+                </label>
+                <select
+                  value={deltaSourceComp}
+                  onChange={(e) => setDeltaSourceComp(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white font-bold"
+                >
+                  <optgroup label="Tier 1">
+                    {TIER_1_COMPANIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </optgroup>
+                  <optgroup label="Tier 2">
+                    {TIER_2_COMPANIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </optgroup>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">
+                  2. Target Switch Company:
+                </label>
+                <select
+                  value={deltaTargetComp}
+                  onChange={(e) => setDeltaTargetComp(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white font-bold"
+                >
+                  <optgroup label="Tier 1">
+                    {TIER_1_COMPANIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </optgroup>
+                  <optgroup label="Tier 2">
+                    {TIER_2_COMPANIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </optgroup>
+                </select>
               </div>
             </div>
 
-            {/* Day Checkpoint */}
-            {activeDay.checkpoint && (
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200/80 dark:border-white/10 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                  <CheckCircle2 className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />
-                  <span>
-                    <strong>Checkpoint:</strong> {activeDay.checkpoint}
-                  </span>
+            <button
+              type="button"
+              disabled={calculatingDelta}
+              onClick={handleCalculateDelta}
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#0070AD] to-[#00C2FF] text-white text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>{calculatingDelta ? 'Computing Skill Delta...' : `Compute Delta: ${deltaSourceComp} ➔ ${deltaTargetComp}`}</span>
+            </button>
+
+            {/* Delta Results */}
+            {deltaResult && (
+              <div className="space-y-4 pt-2 border-t border-slate-200 dark:border-white/10">
+                <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 text-xs text-blue-900 dark:text-blue-200">
+                  {deltaResult.summary}
                 </div>
-                <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-                  {activeDay.checkpoint_completed ? '✓ Cleared' : 'In Progress'}
-                </span>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Retained Skills */}
+                  <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/30 space-y-2">
+                    <span className="text-[11px] font-mono font-bold text-emerald-800 dark:text-emerald-300 uppercase block">
+                      ✅ Already Mastered (Retained):
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {deltaResult.retained_skills.length > 0 ? (
+                        deltaResult.retained_skills.map((s) => (
+                          <span key={s} className="px-2 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200 font-semibold">
+                            {s}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-xs text-slate-500">General coding foundations</span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Missing Skills */}
+                  <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/30 space-y-2">
+                    <span className="text-[11px] font-mono font-bold text-amber-800 dark:text-amber-300 uppercase block">
+                      ⚡ Missing Skills to Bridge:
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {deltaResult.missing_skills.map((s) => (
+                        <span key={s} className="px-2 py-0.5 rounded text-[10px] bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200 font-semibold">
+                          +{s}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3-Step Transition Roadmap */}
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase font-mono">
+                    Transition Action Plan:
+                  </h4>
+                  {deltaResult.delta_roadmap.map((st) => (
+                    <div
+                      key={st.step}
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs space-y-1"
+                    >
+                      <strong className="text-slate-900 dark:text-white block font-semibold">
+                        Step {st.step}: {st.title}
+                      </strong>
+                      <p className="text-slate-600 dark:text-slate-400">{st.desc}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </motion.div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* ================= DAY 7 COMPARISON & ADAPTIVE RECOMMENDATIONS ================= */}
-      {roadmap?.day7_comparison && (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#0B1528] border border-emerald-500/30 shadow-xl space-y-6"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
-            <div>
+      {/* ══════════════════════════════════════════════════════════════
+          MODAL 2: ASSESSMENT TEST SIMULATOR (PASS / FAIL TRIGGER)
+      ══════════════════════════════════════════════════════════════ */}
+      {showSimModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-lg bg-white dark:bg-[#0B1528] rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl p-6 sm:p-8 space-y-5"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
               <div className="flex items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
-                  Day 7 Evaluation Complete
-                </span>
-                <span className="text-xs text-slate-400 font-mono">
-                  {new Date(roadmap.day7_comparison.evaluated_at).toLocaleDateString()}
-                </span>
-              </div>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1">
-                Recovery Mock Test Comparison & Score Delta
-              </h3>
-              <p className="text-xs text-slate-500">
-                Direct before-and-after comparison of your first assessment vs Day 7 recovery performance.
-              </p>
-            </div>
-
-            <div className="text-right">
-              <span className="text-xs font-mono text-slate-400 block">Overall Score Jump</span>
-              <span className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
-                {roadmap.day7_comparison.overall_delta}
-              </span>
-              <span className="text-[11px] text-slate-500 block font-mono">
-                {roadmap.day7_comparison.previous_score}% → {roadmap.day7_comparison.new_score}%
-              </span>
-            </div>
-          </div>
-
-          {/* Topic-Wise Comparison Table */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-white/10">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-100 dark:bg-[#070D18] text-slate-500 font-semibold border-b border-slate-200 dark:border-white/10">
-                <tr>
-                  <th className="p-3">Topic / Subject</th>
-                  <th className="p-3">Previous Score (Day 1)</th>
-                  <th className="p-3">New Score (Day 7)</th>
-                  <th className="p-3">Improvement Delta</th>
-                  <th className="p-3 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-white/5">
-                {roadmap.day7_comparison.topics.map((t) => (
-                  <tr key={t.topic} className="hover:bg-slate-50 dark:hover:bg-white/[0.02]">
-                    <td className="p-3 font-bold text-slate-900 dark:text-white">{t.topic}</td>
-                    <td className="p-3 font-mono text-rose-500 font-bold">{t.previous_score}%</td>
-                    <td className="p-3 font-mono text-emerald-600 dark:text-emerald-400 font-bold text-sm">
-                      {t.new_score}%
-                    </td>
-                    <td className="p-3 font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {t.delta}
-                    </td>
-                    <td className="p-3 text-right">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-                        {t.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Adaptive Recommendation Card */}
-          {roadmap.adaptive_recommendation && (
-            <div className="p-5 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-[#0070AD]/10 to-transparent border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <h4 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-emerald-500" />
-                  <span>{roadmap.adaptive_recommendation.title}</span>
-                </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  {roadmap.adaptive_recommendation.summary}
-                </p>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  {roadmap.adaptive_recommendation.next_step}
-                </p>
-              </div>
-
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => navigate(roadmap.adaptive_recommendation?.action_route || '/app/practice/coding')}
-                className="font-bold cursor-pointer shrink-0"
-              >
-                {roadmap.adaptive_recommendation.action_label}
-              </Button>
-            </div>
-          )}
-        </motion.div>
-      )}
-        </>
-      )}
-
-      {/* ================= MODAL: MULTI-COMPANY SELECTION ================= */}
-      {showCompanyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
-          <div className="w-full max-w-xl rounded-3xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-2xl p-6 sm:p-7 space-y-5 text-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
-              <div>
-                <h3 className="font-black text-base sm:text-lg text-slate-900 dark:text-white">
-                  Select Multiple Target Companies
+                <Zap className="w-5 h-5 text-amber-500 fill-current" />
+                <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                  Company Assessment Simulator
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Select one or more companies. The system combines common topics and provides company-specific drills without duplicate effort.
-                </p>
               </div>
               <button
                 type="button"
-                onClick={() => setShowCompanyModal(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-white cursor-pointer"
+                onClick={() => setShowSimModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {ALL_COMPANIES.map((comp) => {
-                const isSelected = selectedCompanyIds.includes(comp.id);
-                return (
-                  <button
-                    key={comp.id}
-                    type="button"
-                    onClick={() => {
-                      if (isSelected) {
-                        if (selectedCompanyIds.length > 1) {
-                          setSelectedCompanyIds(selectedCompanyIds.filter((c) => c !== comp.id));
-                        }
-                      } else {
-                        setSelectedCompanyIds([...selectedCompanyIds, comp.id]);
-                      }
-                    }}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between ${
-                      isSelected
-                        ? 'bg-[#0070AD]/15 border-[#0070AD] text-[#0070AD] dark:text-[#00C2FF] font-bold'
-                        : 'bg-slate-50 dark:bg-white/[0.02] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    <span>🏢 {comp.name}</span>
-                    {isSelected ? <Check className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" /> : null}
-                  </button>
-                );
-              })}
-            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Simulate taking a placement assessment round for any company. Choose to pass (moves to next round) or fail (triggers round-specific 7-day adaptive roadmap).
+            </p>
 
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 text-[11px] text-slate-500">
-              💡 <strong>Smart Multi-Company Engine:</strong> Common Aptitude, DSA, and Core CS will be scheduled once. Separate company rounds will be tailored in Part B.
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-white/10">
-              <Button variant="outline" size="sm" onClick={() => setShowCompanyModal(false)}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleSaveCompanies}
-                isLoading={savingCompanies}
-                className="font-bold cursor-pointer"
-              >
-                Save Companies & Regenerate
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================= MODAL: DAY 7 RECOVERY MOCK ASSESSMENT ================= */}
-      {showDay7Modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="w-full max-w-xl rounded-3xl bg-white dark:bg-[#0B1528] border border-[#0070AD]/40 shadow-2xl p-6 sm:p-7 space-y-5 text-xs">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10">
+            <div className="space-y-3">
               <div>
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0070AD] dark:text-[#00C2FF]">
-                  Day 7 Recovery Mock Test
-                </span>
-                <h3 className="font-black text-base sm:text-lg text-slate-900 dark:text-white">
-                  Question {mockStep + 1} of {mockQuestions.length}
-                </h3>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">Company</label>
+                <select
+                  value={simCompany}
+                  onChange={(e) => setSimCompany(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white font-bold"
+                >
+                  <optgroup label="Tier 1 Companies">
+                    {TIER_1_COMPANIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </optgroup>
+                  <optgroup label="Tier 2 Companies">
+                    {TIER_2_COMPANIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </optgroup>
+                </select>
               </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">Assessment Round</label>
+                <select
+                  value={simRound}
+                  onChange={(e) => setSimRound(Number(e.target.value))}
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-300 dark:border-white/10 text-slate-900 dark:text-white font-bold"
+                >
+                  <option value={1}>Round 1: Online Aptitude & Cognitive Test</option>
+                  <option value={2}>Round 2: Technical Coding & DSA Test</option>
+                  <option value={3}>Round 3: Tech & HR Interview</option>
+                </select>
+              </div>
+
+              <div>
+                <div className="flex justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  <span>Simulated Test Score:</span>
+                  <span className="font-mono font-bold text-rose-600">{simScore}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="20"
+                  max="95"
+                  value={simScore}
+                  onChange={(e) => setSimScore(Number(e.target.value))}
+                  className="w-full accent-rose-500 cursor-pointer"
+                />
+              </div>
+            </div>
+
+            {simSuccessMsg && (
+              <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 text-xs text-blue-900 dark:text-blue-200 font-semibold">
+                {simSuccessMsg}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => setShowDay7Modal(false)}
-                className="p-1 rounded-full text-slate-400 hover:text-white cursor-pointer"
+                disabled={simulating}
+                onClick={() => handleSimulateAssessment(false)}
+                className="py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
               >
-                <X className="w-5 h-5" />
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Simulate Failure (Generate Roadmap)</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={simulating}
+                onClick={() => handleSimulateAssessment(true)}
+                className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Simulate Pass (Next Round)</span>
               </button>
             </div>
-
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-2">
-              <p className="text-sm font-bold text-slate-900 dark:text-white leading-relaxed">
-                {mockQuestions[mockStep].q}
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              {mockQuestions[mockStep].options.map((opt, idx) => {
-                const isChosen = mockAnswers[mockStep] === idx;
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => setMockAnswers({ ...mockAnswers, [mockStep]: idx })}
-                    className={`w-full p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between text-xs ${
-                      isChosen
-                        ? 'bg-[#0070AD]/15 border-[#0070AD] text-[#0070AD] dark:text-[#00C2FF] font-bold'
-                        : 'bg-white dark:bg-[#070D18] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200 hover:border-[#0070AD]/50'
-                    }`}
-                  >
-                    <span>{opt}</span>
-                    {isChosen && <Check className="w-4 h-4 text-[#0070AD] dark:text-[#00C2FF]" />}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-white/10">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setMockStep(Math.max(0, mockStep - 1))}
-                disabled={mockStep === 0}
-              >
-                Previous
-              </Button>
-
-              {mockStep < mockQuestions.length - 1 ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setMockStep(mockStep + 1)}
-                  disabled={mockAnswers[mockStep] === undefined}
-                >
-                  Next Question
-                </Button>
-              ) : (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={handleSubmitMockTest}
-                  isLoading={submittingMock}
-                  className="font-bold cursor-pointer"
-                >
-                  Submit & Evaluate Score Delta
-                </Button>
-              )}
-            </div>
-          </div>
+          </motion.div>
         </div>
       )}
-
     </div>
   );
 };

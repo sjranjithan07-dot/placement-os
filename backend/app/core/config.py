@@ -13,6 +13,9 @@ load_dotenv(_BACKEND_DIR / '.env', override=False)
 @dataclass(frozen=True)
 class Settings:
     secret: str = os.getenv('APP_SECRET', 'development-only-change-before-deploying')
+    supabase_jwt_secret: str | None = os.getenv('SUPABASE_JWT_SECRET')
+    supabase_url: str = os.getenv('SUPABASE_URL', '')
+    supabase_publishable_key: str = os.getenv('SUPABASE_PUBLISHABLE_KEY', '')
     database_url: str = os.getenv('DATABASE_URL', '')
     # Absolute path to the SQLite DB inside backend/
     database_path: str = os.getenv('DATABASE_PATH') or str(_BACKEND_DIR / 'placementai.db')

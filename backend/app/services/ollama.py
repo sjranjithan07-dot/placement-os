@@ -84,7 +84,11 @@ def chat_with_provider(messages: list[dict[str, str]], timeout: int = 20, allow_
         request = Request(
             GROQ_URL,
             data=json.dumps(body).encode('utf-8'),
-            headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {settings.groq_api_key}'},
+            headers={
+                'Content-Type': 'application/json',
+                'Authorization': f'Bearer {settings.groq_api_key}',
+                'User-Agent': 'PlacementOS/2.0 (https://placementos.local)',
+            },
             method='POST',
         )
         try:
@@ -195,6 +199,7 @@ def transcribe(audio: bytes, filename: str, content_type: str, language: str | N
         request = Request(GROQ_TRANSCRIPTION_URL, data=b''.join(chunks), headers={
             'Content-Type': f'multipart/form-data; boundary={boundary}',
             'Authorization': f'Bearer {settings.groq_api_key}',
+            'User-Agent': 'PlacementOS/2.0 (https://placementos.local)',
         }, method='POST')
         try:
             with urlopen(request, timeout=timeout) as response:

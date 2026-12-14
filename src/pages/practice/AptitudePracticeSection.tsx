@@ -2,12 +2,9 @@ import React, { useState, useMemo } from 'react';
 import {
   BrainCircuit,
   Search,
-  Filter,
   CheckCircle2,
   XCircle,
-  Clock,
   ArrowRight,
-  TrendingUp,
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';

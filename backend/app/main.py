@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
+from .routers.deps import authenticated_caller_or_service
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from .core.config import settings
@@ -75,11 +76,29 @@ def health():
     return {'data': {'service': 'placementai-fastapi', 'status': 'ok'}, 'status': 200}
 
 @app.post('/api/institutional/notifications/task-completion-email', tags=['notifications'])
-def institutional_task_completion_email(payload: notifications.TaskCompletionEmailIn):
-    return notifications.handle_task_completion_email(payload)
+def institutional_task_completion_email(
+    payload: notifications.TaskCompletionEmailIn,
+    caller: dict = Depends(authenticated_caller_or_service)
+):
+    if caller.get('role') not in ('internal_service', 'admin'):
+        user_email = caller.get('email', '').strip().lower()
+        if payload.userEmail and payload.userEmail.strip().lower() != user_email:
+            raise HTTPException(403, 'Cannot dispatch notification emails for other candidate accounts')
+    return notifications.handle_task_completion_email(payload, caller=caller)
 
 @app.post('/api/institutional/notifications/welcome-email', tags=['notifications'])
-def institutional_welcome_email(payload: dict):
+def institutional_welcome_email(
+    payload: dict,
+    caller: dict = Depends(authenticated_caller_or_service)
+):
+    if caller.get('role') not in ('internal_service', 'admin'):
+        user_email = caller.get('email', '').strip().lower()
+        target_email = (payload.get('userEmail') or '').strip().lower()
+        if target_email and target_email != user_email:
+            raise HTTPException(403, 'Cannot dispatch notification emails for other candidate accounts')
     from .services.welcome_email import send_welcome_email
-    return send_welcome_email(payload.get('userId', ''), payload.get('userName', ''), payload.get('userEmail', ''))
+    target_uid = caller.get('id') if caller.get('role') != 'internal_service' else payload.get('userId', '')
+    target_name = payload.get('userName') or caller.get('name', 'Candidate')
+    target_email = caller.get('email') if caller.get('role') != 'internal_service' else payload.get('userEmail', '')
+    return send_welcome_email(target_uid, target_name, target_email)
 

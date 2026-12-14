@@ -1,4 +1,5 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { useAuthStore } from './store/authStore';
 import { BrowserRouter, useLocation } from 'react-router-dom';
 import AppRoutes from './routes';
 import { SmoothScrollProvider } from './providers/SmoothScrollProvider';
@@ -31,6 +32,18 @@ const CopilotOnAllowedRoutes: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  useEffect(() => {
+    if (window.location.pathname.includes('/callback')) {
+      return;
+    }
+    const token = localStorage.getItem('placement_os_token');
+    if (token) {
+      void useAuthStore.getState().verifySession();
+    } else {
+      useAuthStore.getState().logout();
+    }
+  }, []);
+
   return (
     <BrowserRouter>
       <ErrorBoundary>

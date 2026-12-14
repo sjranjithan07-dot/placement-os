@@ -53,6 +53,90 @@ def get_company_summary(user: dict = Depends(get_current_user)):
     }
 
 
+@router.get('/all-attempts')
+def get_all_user_attempts(user: dict = Depends(get_current_user)):
+    """Returns all verified assessment attempts completed by the student, combining session evaluations and recovery records."""
+    from ..database import connection, load
+    results = []
+    with connection() as db:
+        # 1. Fetch interview_sessions with evaluation_reports
+        rows = db.execute(
+            """
+            SELECT s.id, s.company_id, s.job_role_id, s.assessment_type, s.assessment_title,
+                   s.attempt_number, s.score, s.max_score, s.accuracy, s.duration_seconds,
+                   s.status, s.started_at, s.completed_at,
+                   e.topic_breakdown, e.weak_topics, e.strengths, e.ai_feedback, e.delta_from_previous
+            FROM interview_sessions s
+            LEFT JOIN evaluation_reports e ON e.session_id = s.id
+            WHERE s.user_id = ?
+            ORDER BY s.completed_at DESC
+            """,
+            (user["id"],)
+        ).fetchall()
+        for r in rows:
+            tb = load(r["topic_breakdown"]) if r["topic_breakdown"] else {}
+            wt = load(r["weak_topics"]) if r["weak_topics"] else []
+            st = load(r["strengths"]) if r["strengths"] else []
+            comp = (r["company_id"] or "TCS").capitalize()
+            score = round(float(r["score"] or 0))
+            is_passed = score >= 70
+            results.append({
+                "id": r["id"],
+                "company": comp,
+                "tier": "Tier 1 Recruiter" if comp.lower() in ("google", "microsoft", "amazon", "adobe", "oracle") else "Tier 2 Recruiter",
+                "roundNumber": 1 if "round-1" in (r["assessment_title"] or "").lower() or "aptitude" in (r["assessment_type"] or "").lower() else (2 if "round-2" in (r["assessment_title"] or "").lower() or "code" in (r["assessment_type"] or "").lower() else 3),
+                "roundTitle": r["assessment_title"] or f"{comp} Assessment",
+                "score": score,
+                "passingBenchmark": 70,
+                "status": "PASSED" if is_passed else "RECOVERY_ACTIVE",
+                "date": (r["completed_at"] or r["started_at"] or "").split("T")[0] or "Recent",
+                "timeSpentMinutes": max(1, round((r["duration_seconds"] or 1800) / 60)),
+                "topicScores": [{"topic": k, "score": round(v), "benchmark": 70, "status": "Mastered" if v >= 80 else ("Passed" if v >= 70 else "Weak Area")} for k, v in tb.items()] if tb else [
+                    {"topic": "Diagnostic Assessment", "score": score, "benchmark": 70, "status": "Mastered" if score >= 80 else ("Passed" if is_passed else "Weak Area")}
+                ],
+                "keyStrengths": st if st else ["Assessment completed and verified."],
+                "weakAreas": wt if wt else ([] if is_passed else ["Foundational speed and accuracy"]),
+                "recommendation": r["ai_feedback"] or ("Cleared qualification cutoff!" if is_passed else "7-Day Recovery Roadmap available for this attempt.")
+            })
+
+        # 2. Fetch recovery_roadmaps if not already represented
+        rec_rows = db.execute(
+            """
+            SELECT id, failed_company, failed_round, failed_round_number, previous_score, status, created_at, payload
+            FROM recovery_roadmaps
+            WHERE user_id = ?
+            ORDER BY created_at DESC
+            """,
+            (user["id"],)
+        ).fetchall()
+        for rr in rec_rows:
+            plan = load(rr["payload"]) if rr["payload"] else {}
+            if not any(x["id"] == rr["id"] for x in results):
+                comp = (rr["failed_company"] or plan.get("failed_company") or "TCS").capitalize()
+                score = round(float(rr["previous_score"] or 45))
+                is_passed = score >= 70
+                results.append({
+                    "id": rr["id"],
+                    "company": comp,
+                    "tier": "Tier 1 Recruiter" if comp.lower() in ("google", "microsoft", "amazon", "adobe", "oracle") else "Tier 2 Recruiter",
+                    "roundNumber": rr["failed_round_number"] or 1,
+                    "roundTitle": rr["failed_round"] or plan.get("failed_round") or f"{comp} Round {rr['failed_round_number'] or 1} Assessment",
+                    "score": score,
+                    "passingBenchmark": 70,
+                    "status": "PASSED" if is_passed else "RECOVERY_ACTIVE",
+                    "date": (rr["created_at"] or "").split("T")[0] or "Recent",
+                    "timeSpentMinutes": 50,
+                    "topicScores": [{"topic": ts.get("topic", "Topic"), "score": round(ts.get("score", score)), "benchmark": 70, "status": "Mastered" if ts.get("score", 0) >= 80 else ("Passed" if ts.get("score", 0) >= 70 else "Weak Area")} for ts in plan.get("previous_topic_scores", [])] or [
+                        {"topic": "Diagnostic Round", "score": score, "benchmark": 70, "status": "Weak Area"}
+                    ],
+                    "keyStrengths": ["Real assessment failure recorded for recovery"],
+                    "weakAreas": plan.get("weak_topics", ["Core topic reinforcement"]),
+                    "recommendation": f"AI 7-Day Precision Recovery Sprint generated for {comp}."
+                })
+
+    return {"status": 200, "data": results}
+
+
 @router.get('/revision-queue')
 def get_user_revision_queue(
     company_id: Optional[str] = Query(None),

@@ -4,7 +4,12 @@ import CodingPracticePage from './CodingPracticePage';
 import InterviewPracticePage from './InterviewPracticePage';
 import CoreCsPracticeSection from './CoreCsPracticeSection';
 import AptitudePracticeSection from './AptitudePracticeSection';
-import { Code2, Video, Database, BrainCircuit } from 'lucide-react';
+import {
+  Code2,
+  Video,
+  Database,
+  BrainCircuit,
+} from 'lucide-react';
 
 export const PracticePage: React.FC = () => {
   const location = useLocation();

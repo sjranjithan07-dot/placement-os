@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { ArrowRight, Globe, Search } from 'lucide-react';
+import {
+  ArrowRight,
+} from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { PlacementOSBrandLogo, CapgeminiThemeToggle } from '../components/common/CapgeminiBrand';
 import { CorporateFooter } from '../components/common/CorporateFooter';

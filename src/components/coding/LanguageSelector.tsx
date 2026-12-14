@@ -1,5 +1,8 @@
 import React from 'react';
-import { ChevronDown, Code } from 'lucide-react';
+import {
+  ChevronDown,
+  Code,
+} from 'lucide-react';
 
 export interface LanguageOption {
   id: string;

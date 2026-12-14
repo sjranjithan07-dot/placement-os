@@ -1,8 +1,11 @@
 import React from 'react';
 import Timer from './Timer';
 import Button from '../ui/Button';
-import Badge from '../ui/Badge';
-import { Send, ShieldCheck } from 'lucide-react';
+
+import {
+  Send,
+  ShieldCheck,
+} from 'lucide-react';
 
 export interface AssessmentHeaderProps {
   title: string;

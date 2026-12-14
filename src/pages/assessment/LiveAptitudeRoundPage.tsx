@@ -2,19 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Clock3,
-  LoaderCircle,
   Send,
   Trophy,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
   ArrowRight,
-  RotateCcw,
-  ShieldCheck,
   ChevronRight,
-  Flame,
-  Award,
-  Sparkles
+  Sparkles,
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';

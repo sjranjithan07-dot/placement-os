@@ -1,22 +1,14 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
+  Settings,
+  ClipboardList,
   LayoutDashboard,
-  Code2,
-  Brain,
-  Video,
   FileText,
   Building2,
-  Compass,
-  LineChart,
   User,
-  Settings,
-  Sparkles,
   AlertTriangle,
-  RotateCcw,
-  Smile,
   Map,
-  ClipboardList,
 } from 'lucide-react';
 import { useUserStore } from '../../store/userStore';
 import { useAuthStore } from '../../store/authStore';

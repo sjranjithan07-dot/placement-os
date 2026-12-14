@@ -1,6 +1,10 @@
 import React from 'react';
 import Card from '../ui/Card';
-import { Check, Lock, ChevronRight } from 'lucide-react';
+import {
+  Check,
+  Lock,
+  ChevronRight,
+} from 'lucide-react';
 
 export type JourneyStatus = 'completed' | 'current' | 'locked';
 

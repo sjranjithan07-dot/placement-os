@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, RotateCcw, Volume2, VolumeX, Maximize2, Sparkles } from 'lucide-react';
+import {
+  Play,
+  Pause,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  Sparkles,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const SCENE_DURATIONS = [20000, 20000, 20000, 20000, 25000, 15000]; // ms
@@ -29,7 +36,7 @@ export const PlacementOSInteractiveDemo: React.FC<{ onStartAssessment?: () => vo
   const musicGainRef = useRef<GainNode | null>(null);
   const musicIntervalRef = useRef<number | null>(null);
 
-  const sceneStartTimeRef = useRef<number>(Date.now());
+  const sceneStartTimeRef = useRef<number>(0);
   const elapsedBeforeSceneRef = useRef<number>(0);
   const pausedSceneElapsedRef = useRef<number>(0);
 

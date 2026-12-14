@@ -1,8 +1,9 @@
-from fastapi import Depends, HTTPException
+import hmac
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from ..core.config import settings
 from ..database import connection
-from ..core.security import decode_token
+from ..core.security import decode_token, decode_token_claims
 
 bearer = HTTPBearer(auto_error=False)
 def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)) -> dict:
@@ -11,35 +12,38 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
     user_id = decode_token(token_str)
     with connection() as db:
         row = db.execute('SELECT id,name,email,created_at FROM users WHERE id=?',(user_id,)).fetchone()
-        if not row and token_str.count('.') == 2:
-            import base64
-            import json
+        if not row:
             from datetime import datetime, UTC
             from ..database import dump
             try:
-                parts = token_str.split('.')
-                claims = json.loads(base64.urlsafe_b64decode(parts[1] + '=' * (-len(parts[1]) % 4)))
-                email = claims.get('email', '').strip().lower()
+                # Claims are already cryptographically verified by decode_token above
+                claims = decode_token_claims(token_str)
+                email = str(claims.get('email', '')).strip().lower()
                 metadata = claims.get('user_metadata') or {}
-                name = metadata.get('full_name') or metadata.get('name') or (email.split('@')[0] if email else 'Student')
+                name = metadata.get('full_name') or metadata.get('name') or claims.get('name') or (email.split('@')[0] if email else 'Student')
                 now = datetime.now(UTC).isoformat()
                 if email:
                     existing = db.execute('SELECT id,name,email,created_at FROM users WHERE id=? OR LOWER(email)=?', (user_id, email)).fetchone()
                     if existing:
                         row = existing
                 if not row:
+                    clean_email = email if email else f"user_{user_id[:8]}@placementos.local"
+                    app_metadata = claims.get('app_metadata') or {}
+                    provider = str(app_metadata.get('provider') or 'session').strip().lower()
+                    if not provider.isalnum():
+                        provider = 'session'
                     db.execute(
                         'INSERT INTO users (id, name, email, password_hash, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?)',
-                        (user_id, name, email, 'supabase:google', now, now)
+                        (user_id, name, clean_email, f'supabase:{provider}', now, now)
                     )
                     default_profile = {
-                        'id': user_id, 'name': name, 'email': email,
+                        'id': user_id, 'name': name, 'email': clean_email,
                         'targetRole': 'Software Engineer', 'targetCompanies': [],
                         'scores': {}, 'skills': [], 'projects': [], 'internships': [],
                         'plan': 'pro', 'onboarding_completed': False
                     }
                     db.execute('INSERT INTO profiles (user_id, payload) VALUES (?, ?)', (user_id, dump(default_profile)))
-                    row = {'id': user_id, 'name': name, 'email': email, 'created_at': now}
+                    row = {'id': user_id, 'name': name, 'email': clean_email, 'created_at': now}
             except Exception:
                 pass
 
@@ -82,3 +86,25 @@ def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(bear
 
 get_current_user = current_user
 
+
+
+def authenticated_caller_or_service(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer)
+) -> dict:
+    """Verifies that the request comes from an authenticated candidate, admin, or internal service."""
+    # 1. Check internal service key (e.g. from Spring Boot institutional service)
+    internal_key = request.headers.get('x-internal-service-key') or request.headers.get('x-service-key')
+    if internal_key and hmac.compare_digest(internal_key, settings.secret):
+        return {
+            'id': 'internal_service',
+            'role': 'internal_service',
+            'email': settings.email_from,
+            'name': 'PlacementOS Internal Service'
+        }
+
+    # 2. Check user bearer token
+    if credentials:
+        return current_user(credentials)
+
+    raise HTTPException(401, 'Authentication required to dispatch notifications')

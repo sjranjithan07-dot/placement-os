@@ -1,6 +1,9 @@
 import React from 'react';
 import Card from '../ui/Card';
-import { Terminal, Trash2 } from 'lucide-react';
+import {
+  Terminal,
+  Trash2,
+} from 'lucide-react';
 
 export interface ConsoleOutputProps {
   logs: string[];

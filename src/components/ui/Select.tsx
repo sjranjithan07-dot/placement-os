@@ -1,5 +1,7 @@
 import React, { useId } from 'react';
-import { ChevronDown } from 'lucide-react';
+import {
+  ChevronDown,
+} from 'lucide-react';
 
 export interface SelectOption {
   value: string;

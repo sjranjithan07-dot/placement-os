@@ -1,7 +1,9 @@
 import React from 'react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
-import { Bookmark } from 'lucide-react';
+import {
+  Bookmark,
+} from 'lucide-react';
 
 export interface QuestionOption {
   id: string;

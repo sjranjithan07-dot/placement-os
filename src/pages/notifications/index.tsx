@@ -1,6 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Bell, CheckCircle2, Clock3, Mail, Info, AlertTriangle, Zap, Trophy, BrainCircuit, Filter, CheckCheck } from 'lucide-react';
+import { motion } from 'framer-motion';
+import {
+  Bell,
+  CheckCircle2,
+  Clock3,
+  Mail,
+  CheckCheck,
+  Info,
+  AlertTriangle,
+  Zap,
+  Trophy,
+  BrainCircuit,
+} from 'lucide-react';
 import api from '../../services/api';
 
 type Notice = {

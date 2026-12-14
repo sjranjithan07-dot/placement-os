@@ -1,6 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles, CheckCircle2, ShieldCheck } from 'lucide-react';
+import {
+  Sparkles,
+} from 'lucide-react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import { InterviewQuestion as QuestionType } from '../../data/mockInterviewQuestions';

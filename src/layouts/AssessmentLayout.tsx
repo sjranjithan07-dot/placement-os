@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Shield, LogOut, Maximize2, Minimize2, AlertCircle } from 'lucide-react';
+import {
+  Shield,
+  LogOut,
+  Maximize2,
+  Minimize2,
+  AlertCircle,
+} from 'lucide-react';
 import Modal from '../components/ui/Modal';
 import Button from '../components/ui/Button';
 import Badge from '../components/ui/Badge';

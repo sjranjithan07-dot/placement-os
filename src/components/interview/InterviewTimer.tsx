@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Timer as TimerIcon } from 'lucide-react';
+import {
+  Timer as TimerIcon,
+} from 'lucide-react';
 
 export interface InterviewTimerProps {
   recommendedSeconds?: number; // e.g. 120s for 2-minute answer

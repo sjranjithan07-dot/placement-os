@@ -3,36 +3,31 @@ import { Outlet, NavLink, useLocation, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
 import {
-  LayoutDashboard,
-  Compass,
-  FileText,
-  Building2,
-  Code2,
-  Video,
-  Smile,
-  Sparkles,
-  LineChart,
-  Map,
   User,
   Settings,
   PanelLeftClose,
   PanelLeftOpen,
-  Home,
-  BrainCircuit,
   Search,
   Bell,
   Menu,
   X,
   LogOut,
-  CheckCircle2,
-  AlertTriangle,
-  RotateCcw,
-  ClipboardList,
   Shield,
-  MessageSquarePlus,
-  Users,
   Mail,
-  GraduationCap,
+  Icon,
+  LayoutDashboard,
+  Compass,
+  FileText,
+  Building2,
+  Code2,
+  Smile,
+  LineChart,
+  Map,
+  Home,
+  AlertTriangle,
+  ClipboardList,
+  ClipboardCheck,
+  MessageSquarePlus,
 } from 'lucide-react';
 import Tooltip from '../components/ui/Tooltip';
 import Badge from '../components/ui/Badge';
@@ -58,7 +53,7 @@ const primaryNavItems: NavItem[] = [
   { label: 'Journey', path: '/app/journey', icon: Compass },
   { label: 'Assessments', path: '/app/assessment', icon: ClipboardList, badge: 'Diagnostic' },
   { label: 'Skill Gaps', path: '/app/skill-gaps', icon: AlertTriangle, badge: 'Focus' },
-  { label: 'Git & LeetCode Analyser', path: '/app/code-intelligence', icon: Code2, badge: 'Git/LC' },
+  { label: 'Git & LeetCode Analytics', path: '/app/code-intelligence', icon: Code2 },
   { label: 'Practice Hub', path: '/app/practice', icon: Code2 },
   { label: 'Adaptive Roadmap', path: '/app/roadmap', icon: Map },
   { label: 'Progress Tracking', path: '/app/progress', icon: LineChart, badge: 'Live' },
@@ -67,7 +62,7 @@ const primaryNavItems: NavItem[] = [
 const secondaryNavItems: NavItem[] = [
   { label: 'ATS Resume Scorer', path: '/app/resume', icon: FileText, badge: 'ATS' },
   { label: 'Target Companies', path: '/app/companies', icon: Building2 },
-  { label: 'Reassessment Calibrator', path: '/app/reassessment', icon: RotateCcw, badge: 'Calibrate' },
+  { label: 'Assessment Log', path: '/app/reassessment', icon: ClipboardCheck, badge: 'Log' },
   { label: 'Soft Skills', path: '/app/soft-skills', icon: Smile },
 ];
 
@@ -196,22 +191,22 @@ export const AppLayout: React.FC = () => {
         aria-label="Desktop Sidebar Navigation"
         className={`
           hidden md:flex flex-col bg-white/90 dark:bg-[#050811]/90 backdrop-blur-md border-r border-slate-200/80 dark:border-white/[0.08] transition-all duration-300 ease-in-out shrink-0 select-none z-30 shadow-xl
-          ${isCollapsed ? 'w-20' : 'w-64'}
+          ${isCollapsed ? 'w-20' : 'w-72'}
         `}
       >
         {/* Brand & Collapse Header */}
-        <div className={`h-[4.5rem] flex items-center border-b border-slate-200/80 dark:border-white/[0.08] transition-all ${isCollapsed ? 'px-2 justify-center gap-1.5' : 'px-4 justify-between'}`}>
+        <div className={`h-[4.5rem] flex items-center border-b border-slate-200/80 dark:border-white/[0.08] transition-all ${isCollapsed ? 'px-2 justify-center gap-1.5' : 'px-3 justify-between gap-2'}`}>
           <Link
             to="/app/dashboard"
             aria-label="Placement OS Homepage"
-            className="flex items-center gap-3 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070AD] rounded-lg p-1"
+            className="flex items-center min-w-0 flex-1 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070AD] rounded-lg py-1"
           >
             {isCollapsed ? (
               <div className="w-9 h-9 rounded-xl bg-[#0070AD]/10 dark:bg-white/10 flex items-center justify-center shadow-sm shrink-0" aria-hidden="true">
                 <PlacementOSAceIcon className="w-6 h-6" color="#0070AD" />
               </div>
             ) : (
-              <PlacementOSBrandLogo showSubtitle={true} />
+              <PlacementOSBrandLogo showSubtitle={true} compact={true} />
             )}
           </Link>
 

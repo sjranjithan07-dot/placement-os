@@ -1,5 +1,9 @@
 import React from 'react';
-import { ArrowUp, ArrowDown, Minus } from 'lucide-react';
+import {
+  ArrowUp,
+  ArrowDown,
+  Minus,
+} from 'lucide-react';
 
 export interface ImprovementIndicatorProps {
   delta: number;

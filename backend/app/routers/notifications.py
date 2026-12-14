@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..core.config import settings
 from ..database import connection
-from .deps import current_user
+from .deps import current_user, authenticated_caller_or_service
 
 router = APIRouter(prefix='/api/notifications', tags=['candidate notifications'])
 
@@ -84,13 +84,23 @@ class TaskCompletionEmailIn(BaseModel):
 
 
 @router.post('/task-completion-email')
-def handle_task_completion_email(payload: TaskCompletionEmailIn):
+def handle_task_completion_email(
+    payload: TaskCompletionEmailIn,
+    caller: dict = Depends(authenticated_caller_or_service)
+):
     """Deliver assessment result email notification to candidate via SMTP and record in outbox."""
+    if caller.get('role') not in ('internal_service', 'admin'):
+        user_email = caller.get('email', '').strip().lower()
+        if payload.userEmail and payload.userEmail.strip().lower() != user_email:
+            raise HTTPException(403, 'Cannot dispatch notification emails for other candidate accounts')
     from ..services.welcome_email import send_assessment_completion_email
+    target_uid = caller.get('id') if caller.get('role') != 'internal_service' else (payload.userId or "candidate_user")
+    target_name = payload.userName or caller.get('name', 'Candidate')
+    target_email = caller.get('email') if caller.get('role') != 'internal_service' else payload.userEmail
     res = send_assessment_completion_email(
-        user_id=payload.userId or "candidate_user",
-        user_name=payload.userName or "Candidate",
-        user_email=payload.userEmail,
+        user_id=target_uid,
+        user_name=target_name,
+        user_email=target_email,
         target_company=payload.targetCompany,
         target_role=payload.targetRole or "Software Engineer",
         assessment_title=payload.assessmentTitle,

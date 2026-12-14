@@ -5,22 +5,18 @@ import {
   VideoOff,
   Mic,
   MicOff,
-  Shield,
   CheckCircle2,
   AlertTriangle,
   AlertCircle,
   Eye,
   Smile,
   Activity,
-  Sparkles,
   Layers,
   Info,
   ChevronDown,
   ChevronUp,
   RefreshCw,
-  Sliders,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 
 export interface CameraPreviewProps {
   candidateName?: string;
@@ -70,7 +66,7 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({
   const analyserRef = useRef<AnalyserNode | null>(null);
 
   // Dynamic hardware FPS tracking
-  const lastFrameTimeRef = useRef<number>(performance.now());
+  const lastFrameTimeRef = useRef<number>(0);
   const fpsHistoryRef = useRef<number[]>([]);
   const [measuredFps, setMeasuredFps] = useState<number>(0);
 
@@ -81,7 +77,7 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({
     detectedCount: 0,
     goodLightingCount: 0,
     fpsSamples: [] as number[],
-    sessionStarted: Date.now(),
+    sessionStarted: 0,
   });
 
   // Hardware states
@@ -172,6 +168,8 @@ export const CameraPreview: React.FC<CameraPreviewProps> = ({
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
+      lastFrameTimeRef.current = performance.now();
+      sessionStatsRef.current.sessionStarted = Date.now();
       setCameraOn(true);
       setAudioOn(true);
 

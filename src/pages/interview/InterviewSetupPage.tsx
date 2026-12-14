@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Video,
   Mic,
@@ -8,20 +8,15 @@ import {
   Clock,
   Sparkles,
   CheckCircle2,
-  AlertTriangle,
   ArrowRight,
   ArrowLeft,
   Settings,
   Wifi,
   Volume2,
-  Sliders,
-  Cpu,
-  RefreshCw,
-  Eye,
-  Check,
   Building,
   Briefcase,
-  Layers,
+  Sliders,
+  Check,
 } from 'lucide-react';
 
 import Card from '../../components/ui/Card';

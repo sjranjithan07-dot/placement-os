@@ -1,6 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Clock } from 'lucide-react';
+import {
+  Clock,
+} from 'lucide-react';
 import ProgressBar from '../ui/ProgressBar';
 
 export interface InterviewProgressProps {

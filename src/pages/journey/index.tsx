@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -13,22 +13,16 @@ import {
   Video,
   FileCheck,
   Compass,
-  Award,
-  ChevronRight,
-  TrendingUp,
-  RotateCcw,
   BarChart2,
   Play,
   Check,
-  Zap,
   ExternalLink,
-  ShieldCheck,
-  AlertCircle,
-  HelpCircle,
-  Briefcase,
-  Layers,
   Star,
   Trophy,
+  Award,
+  RotateCcw,
+  ShieldCheck,
+  Briefcase,
 } from 'lucide-react';
 
 import Card from '../../components/ui/Card';
@@ -40,6 +34,8 @@ import Modal from '../../components/ui/Modal';
 import { useJourneyStore, TargetCompanyInfo } from '../../store/useJourneyStore';
 import { useUserStore } from '../../store/userStore';
 import MasterAssessmentLogView from '../../components/journey/MasterAssessmentLog';
+import { TargetCompanyModal } from '../../components/companies/TargetCompanyModal';
+import { MOCK_COMPANIES as ALL_COMPANIES_CATALOG } from '../../data/companies';
 
 const MOCK_COMPANIES: TargetCompanyInfo[] = [
   { name: 'Google', role: 'Software Engineer', ctc: '₹36 - 48 LPA', tier: 'Tier-1 Product', driveDays: 18, location: 'Bangalore / Hyderabad' },
@@ -97,40 +93,62 @@ export const JourneyPage: React.FC = () => {
   }, [profile?.scores, syncWithUserScores]);
 
   // Generate list of companies based on user's interests from onboarding
-  const availableCompanies = targetCompanies && targetCompanies.length > 0 
-    ? targetCompanies.map(compName => {
-        const mock = MOCK_COMPANIES.find(c => c.name.toLowerCase() === compName.toLowerCase());
-        if (mock) return mock;
-        return {
-          name: compName,
-          role: userRole || 'Software Engineer',
-          ctc: '₹12 - 25 LPA',
-          tier: 'High-Growth Tech',
-          driveDays: 20,
-          location: 'Pan India'
-        } as TargetCompanyInfo;
-      })
-    : MOCK_COMPANIES;
+  const rawTargetsList = (profile?.targetCompanies && profile.targetCompanies.length > 0)
+    ? profile.targetCompanies
+    : (targetCompanies || []);
 
-  // Initialize store with candidate's primary company first, or first selected company
-  useEffect(() => {
-    if (availableCompanies.length > 0) {
-      const preferred = profile?.targetCompany || targetCompanies?.[0];
-      if (preferred) {
-        const match = availableCompanies.find(
-          c => c.name.toLowerCase() === preferred.toLowerCase()
-        );
-        if (match && match.name !== targetCompany) {
-          setTargetCompany(match);
-          return;
-        }
+  const availableCompanies = useMemo(() => {
+    if (rawTargetsList.length === 0) return MOCK_COMPANIES;
+    return rawTargetsList.map(compKey => {
+      const lowerKey = compKey.toLowerCase();
+      const catalogMatch = ALL_COMPANIES_CATALOG.find(
+        c => c.id.toLowerCase() === lowerKey || c.name.toLowerCase() === lowerKey
+      );
+      const mock = MOCK_COMPANIES.find(
+        c => c.name.toLowerCase() === lowerKey || (catalogMatch && c.name.toLowerCase() === catalogMatch.name.toLowerCase())
+      );
+      if (mock) return mock;
+      if (catalogMatch) {
+        return {
+          name: catalogMatch.name,
+          role: catalogMatch.role || userRole || 'Software Engineer',
+          ctc: catalogMatch.avgPackage || '₹12 - 25 LPA',
+          tier: catalogMatch.tier || 'Product Engineering',
+          driveDays: 21,
+          location: 'Pan India',
+        } as TargetCompanyInfo;
       }
-      const isCurrentInList = availableCompanies.some(c => c.name === targetCompany);
-      if (!isCurrentInList) {
+      return {
+        name: compKey,
+        role: userRole || 'Software Engineer',
+        ctc: '₹12 - 25 LPA',
+        tier: 'High-Growth Tech',
+        driveDays: 20,
+        location: 'Pan India'
+      } as TargetCompanyInfo;
+    });
+  }, [rawTargetsList, userRole]);
+
+  // Only auto-select primary company on mount or when the saved primary/targets list actually changes
+  const lastPrimaryRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (availableCompanies.length === 0) return;
+    const preferred = (profile?.targetCompany || rawTargetsList?.[0] || '').toLowerCase();
+    const isCurrentValid = availableCompanies.some(c => c.name.toLowerCase() === targetCompany.toLowerCase());
+
+    if (!isCurrentValid || (preferred && preferred !== lastPrimaryRef.current)) {
+      const match = availableCompanies.find(
+        c => c.name.toLowerCase() === preferred
+      ) || ALL_COMPANIES_CATALOG.find(c => c.id.toLowerCase() === preferred);
+      if (match) {
+        const resolved = availableCompanies.find(c => c.name.toLowerCase() === match.name.toLowerCase()) || availableCompanies[0];
+        setTargetCompany(resolved);
+      } else {
         setTargetCompany(availableCompanies[0]);
       }
+      lastPrimaryRef.current = preferred;
     }
-  }, [profile?.targetCompany, targetCompanies, availableCompanies, setTargetCompany, targetCompany]);
+  }, [profile?.targetCompany, rawTargetsList, availableCompanies, setTargetCompany]);
 
 
   return (
@@ -218,49 +236,69 @@ export const JourneyPage: React.FC = () => {
         <>
           {/* Target Companies Interactive Switcher Tabs */}
           {availableCompanies.length > 0 && (
-            <div className="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200 dark:border-white/10 shadow-xs flex-wrap">
-              <div className="flex items-center gap-2 overflow-x-auto py-1 px-1">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white/95 dark:bg-[#0B1528]/85 border border-slate-200 dark:border-white/10 shadow-xs">
+              <div className="flex flex-wrap items-center gap-2 py-0.5 px-0.5">
                 <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider shrink-0 mr-1 flex items-center gap-1.5">
                   <Building2 className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-              <span>Target Tracks ({availableCompanies.length}):</span>
-            </span>
-            {availableCompanies.map((comp) => {
-              const isActive = comp.name.toLowerCase() === targetCompany.toLowerCase();
-              const isPrimary = (profile?.targetCompany && profile.targetCompany.toLowerCase() === comp.name.toLowerCase()) ||
-                (!profile?.targetCompany && targetCompanies?.[0]?.toLowerCase() === comp.name.toLowerCase());
-              return (
-                <button
-                  key={comp.name}
-                  onClick={() => setTargetCompany(comp)}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                    isActive
-                      ? 'bg-[#0070AD] dark:bg-[#00C2FF] text-white dark:text-black shadow-sm font-bold scale-[1.02]'
-                      : 'bg-slate-100 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
-                  }`}
-                >
-                  {isPrimary && <Star className={`w-3.5 h-3.5 ${isActive ? 'fill-amber-300 text-amber-300 dark:fill-amber-900 dark:text-amber-900' : 'fill-amber-400 text-amber-400'}`} />}
-                  <span>{comp.name}</span>
-                  {isPrimary && (
-                    <span className={`text-[10px] px-1 py-0.2 rounded font-bold ${
-                      isActive ? 'bg-black/20 text-white dark:text-black' : 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
-                    }`}>
-                      Primary
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                  <span>Target Tracks ({availableCompanies.length}):</span>
+                </span>
+                {availableCompanies.map((comp) => {
+                  const isActive = comp.name.toLowerCase() === targetCompany.toLowerCase();
+                  const primaryKey = (profile?.targetCompany || rawTargetsList?.[0] || '').toLowerCase();
+                  const catalogMatch = ALL_COMPANIES_CATALOG.find(
+                    c => c.id.toLowerCase() === primaryKey || c.name.toLowerCase() === primaryKey
+                  );
+                  const isPrimary =
+                    primaryKey === comp.name.toLowerCase() ||
+                    (catalogMatch && catalogMatch.name.toLowerCase() === comp.name.toLowerCase());
+                  return (
+                    <button
+                      key={comp.name}
+                      type="button"
+                      onClick={() => setTargetCompany(comp)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                        isActive
+                          ? 'bg-[#0070AD] dark:bg-[#00C2FF] text-white dark:text-slate-950 shadow-sm font-bold ring-2 ring-[#0070AD]/25'
+                          : 'bg-slate-100 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:border-[#0070AD]/40 dark:hover:border-white/20 hover:bg-slate-50'
+                      }`}
+                    >
+                      {isActive && <Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />}
+                      {isPrimary && (
+                        <Star
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            isActive
+                              ? 'fill-amber-300 text-amber-300 dark:fill-amber-900 dark:text-amber-900'
+                              : 'fill-amber-400 text-amber-400'
+                          }`}
+                        />
+                      )}
+                      <span>{comp.name}</span>
+                      {isPrimary && (
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
+                            isActive
+                              ? 'bg-[#005a8c] text-white dark:bg-black/20 dark:text-slate-950'
+                              : 'bg-amber-500/20 text-amber-700 dark:text-amber-400'
+                          }`}
+                        >
+                          Primary
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
 
-          <button
-            onClick={() => setIsCompanyModalOpen(true)}
-            className="text-xs font-semibold text-[#0070AD] dark:text-[#00C2FF] hover:underline px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.05] transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer ml-auto"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>Manage All Companies</span>
-          </button>
-        </div>
-      )}
+              <button
+                type="button"
+                onClick={() => setIsCompanyModalOpen(true)}
+                className="text-xs font-semibold text-[#0070AD] dark:text-[#00C2FF] hover:underline px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.05] transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer self-end sm:self-center"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Manage All Companies</span>
+              </button>
+            </div>
+          )}
 
       {/* ==========================================
           1. TARGET HEADER BANNER
@@ -1246,63 +1284,27 @@ export const JourneyPage: React.FC = () => {
       </Modal>
 
       {/* ==========================================
-          MODAL 2: SWITCH COMPANY TARGET
+          MODAL 2: MANAGE ALL TARGET COMPANIES
       ========================================== */}
-      <Modal
+      <TargetCompanyModal
         isOpen={isCompanyModalOpen}
         onClose={() => setIsCompanyModalOpen(false)}
-        title="Switch Target Recruitment Track"
-        description="Select an employer to recalibrate the placement journey and rounds."
-        maxWidth="md"
-        footer={
-          <Button variant="secondary" size="sm" onClick={() => setIsCompanyModalOpen(false)}>
-            Close
-          </Button>
-        }
-      >
-        <div className="space-y-2.5">
-          {availableCompanies.map((comp) => {
-            const isSelected = targetCompany === comp.name;
-            return (
-              <div
-                key={comp.name}
-                onClick={() => {
-                  setTargetCompany(comp);
-                  setIsCompanyModalOpen(false);
-                }}
-                className={`
-                  p-3.5 rounded-xl border flex items-center justify-between cursor-pointer transition-all
-                  ${isSelected
-                    ? 'bg-primary-50 dark:bg-primary-950/40 border-primary-500 shadow-glow-primary text-slate-900 dark:text-white'
-                    : 'bg-white dark:bg-[#08080C] border-slate-200 dark:border-[#222228] text-slate-600 dark:text-[#8E8EA0] hover:bg-slate-50 dark:hover:bg-[#111116] hover:text-slate-900 dark:hover:text-white'
-                  }
-                `}
-              >
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">{comp.name}</h4>
-                    {isSelected && (
-                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-primary-500/20 text-[#0070AD] dark:text-primary-300 font-mono font-medium">
-                        Active Target
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-[#8E8EA0]">
-                    {comp.role} • <span className="text-emerald-600 dark:text-emerald-400 font-mono font-medium">{comp.ctc}</span>
-                  </p>
-                  <p className="text-[10px] text-slate-500 dark:text-[#636375] font-mono">
-                    {comp.location} • Drive in {comp.driveDays} days
-                  </p>
-                </div>
-
-                <Badge variant={isSelected ? 'primary' : 'outline'} size="sm">
-                  {comp.tier}
-                </Badge>
-              </div>
+        onSaved={(_targets, primary) => {
+          if (primary) {
+            const match = ALL_COMPANIES_CATALOG.find(
+              c => c.id.toLowerCase() === primary.toLowerCase() || c.name.toLowerCase() === primary.toLowerCase()
             );
-          })}
-        </div>
-      </Modal>
+            setTargetCompany({
+              name: match?.name || primary,
+              role: match?.role || userRole || 'Software Engineer',
+              ctc: match?.avgPackage || '₹12 - 25 LPA',
+              tier: match?.tier || 'Product Engineering',
+              driveDays: 21,
+              location: 'Pan India',
+            });
+          }
+        }}
+      />
 
       {/* ==========================================
           MODAL 3: PLACEMENT REPORT PREVIEW

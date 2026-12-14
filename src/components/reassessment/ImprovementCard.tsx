@@ -1,5 +1,7 @@
 import React from 'react';
-import { ArrowRight, TrendingUp } from 'lucide-react';
+import {
+  ArrowRight,
+} from 'lucide-react';
 import Card from '../ui/Card';
 import ImprovementIndicator from '../ui/ImprovementIndicator';
 import { SkillComparisonItem } from '../../types/reassessment';

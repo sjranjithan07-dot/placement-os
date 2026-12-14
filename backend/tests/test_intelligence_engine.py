@@ -156,6 +156,14 @@ class IntelligenceEngineTests(unittest.TestCase):
     # 6. Practice Task Completion Persistence
     def test_roadmap_task_toggle_persistence(self):
         """Toggling task completion in the adaptive roadmap must persist."""
+        # Each test gets a fresh candidate, so create the failed attempt that
+        # activates the roadmap before checking task persistence.
+        self.client.post('/api/assessments/submit', json={
+            'roundId': 'round-1',
+            'score': 54.0,
+            'topicScores': {'Quantitative Aptitude': 45.0, 'Java Programming': 40.0},
+            'timeSeconds': 1800,
+        }, headers=self.headers)
         curr = self.client.get('/api/recovery-roadmap/current', headers=self.headers).json()['data']
         day1 = curr['days'][0]
         task_id = day1['tasks'][0]['id']

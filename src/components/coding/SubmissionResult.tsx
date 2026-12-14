@@ -1,7 +1,11 @@
 import React from 'react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
-import { CheckCircle2, XCircle, AlertOctagon, Clock } from 'lucide-react';
+import {
+  CheckCircle2,
+  XCircle,
+  Clock,
+} from 'lucide-react';
 
 export type SubmissionStatus = 'Accepted' | 'Wrong Answer' | 'Time Limit Exceeded' | 'Runtime Error' | 'Evaluating';
 

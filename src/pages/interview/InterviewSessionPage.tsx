@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building, Shield, Sparkles, CheckCircle2, Award, Info } from 'lucide-react';
+import {
+  Building,
+  Shield,
+  Sparkles,
+} from 'lucide-react';
 import InterviewWelcome from '../../components/interview/InterviewWelcome';
 import InterviewProgress from '../../components/interview/InterviewProgress';
 import InterviewQuestion from '../../components/interview/InterviewQuestion';

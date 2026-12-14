@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { CheckCircle2, LoaderCircle, AlertCircle, ArrowLeft } from 'lucide-react';
+import {
+  CheckCircle2,
+  LoaderCircle,
+  AlertCircle,
+  ArrowLeft,
+} from 'lucide-react';
 import api from '../../services/api';
 import { useAuthStore, isAdminUser, isCandidateOnboarded, type AuthUser } from '../../store/authStore';
 import { useUserStore } from '../../store/userStore';
@@ -76,12 +81,7 @@ export const GoogleCallbackPage: React.FC = () => {
         userStoreState.syncFromAuth(user);
         await userStoreState.fetchProfileFromBackend();
 
-        // Dispatch welcome / login notification email via Spring Boot institutional service
-        api.post('/api/institutional/notifications/welcome-email', {
-          userId: user.id,
-          userName: user.name,
-          userEmail: user.email,
-        }).catch(() => {});
+        // Welcome email is handled automatically by the backend only upon first-time registration.
 
         const isUserAdmin = isAdminUser(user);
         const hasCompletedOnboarding = isCandidateOnboarded(user, userStoreState.profile);

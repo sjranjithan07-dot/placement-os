@@ -1,3 +1,4 @@
+import jwt
 """
 Automated test suite verifying Supabase Auth and Google Login integration.
 
@@ -27,9 +28,8 @@ from backend.app.database import init_db, connection, dump, load
 from backend.app.main import app
 
 
-def make_supabase_jwt(sub: str, email: str, name: str = "", exp: int | None = None, role: str = "authenticated") -> str:
-    """Helper to synthesize a mock 3-part Supabase Auth JWT."""
-    header = base64.urlsafe_b64encode(json.dumps({"typ": "JWT", "alg": "HS256"}).encode()).decode().rstrip("=")
+def make_supabase_jwt(sub: str, email: str, name: str = "", exp: int | None = None, role: str = "authenticated", secret: str | None = None) -> str:
+    """Helper to synthesize a 3-part Supabase Auth JWT with valid HMAC cryptographic signature."""
     payload_data = {
         "sub": sub,
         "email": email,
@@ -44,9 +44,8 @@ def make_supabase_jwt(sub: str, email: str, name: str = "", exp: int | None = No
             "providers": ["google"]
         }
     }
-    payload = base64.urlsafe_b64encode(json.dumps(payload_data).encode()).decode().rstrip("=")
-    mock_signature = "mock_supabase_sig_abc123"
-    return f"{header}.{payload}.{mock_signature}"
+    signing_key = secret if secret is not None else settings.secret
+    return jwt.encode(payload_data, signing_key, algorithm="HS256")
 
 
 class SupabaseAuthIntegrationTests(unittest.TestCase):
@@ -184,3 +183,38 @@ class SupabaseAuthIntegrationTests(unittest.TestCase):
         self.assertEqual(data['role'], 'admin')
         self.assertEqual(data['admin_role'], 'SUPER_ADMIN')
         self.assertTrue(data['onboarding_completed'])
+
+    # 8. Cryptographic verification tests: forged and tampered JWTs must be rejected with 401
+    def test_forged_supabase_jwt_rejected(self):
+        """A 3-part JWT signed with an attacker's key must be rejected with 401."""
+        sub = str(uuid4())
+        email = "attacker@malicious.com"
+        forged_token = make_supabase_jwt(sub=sub, email=email, secret="untrusted-attacker-secret-key-12345")
+        res = self.client.get('/api/auth/me', headers={'Authorization': f'Bearer {forged_token}'})
+        self.assertEqual(res.status_code, 401)
+
+    def test_tampered_payload_jwt_rejected(self):
+        """Modifying the payload of a valid JWT invalidates signature and must return 401."""
+        sub = str(uuid4())
+        valid_token = make_supabase_jwt(sub=sub, email="student@placementos.edu")
+        parts = valid_token.split('.')
+        # Tamper the subject claim
+        tampered_payload = base64.urlsafe_b64encode(json.dumps({'sub': 'attacker-id', 'exp': int(time.time()) + 3600}).encode()).decode().rstrip('=')
+        tampered_token = f"{parts[0]}.{tampered_payload}.{parts[2]}"
+        res = self.client.get('/api/auth/me', headers={'Authorization': f'Bearer {tampered_token}'})
+        self.assertEqual(res.status_code, 401)
+
+    def test_unsigned_dummy_signature_jwt_rejected(self):
+        """A 3-part JWT with dummy unverified signature must be rejected with 401."""
+        header = base64.urlsafe_b64encode(json.dumps({"typ": "JWT", "alg": "HS256"}).encode()).decode().rstrip("=")
+        payload = base64.urlsafe_b64encode(json.dumps({"sub": str(uuid4()), "exp": int(time.time()) + 3600}).encode()).decode().rstrip("=")
+        dummy_token = f"{header}.{payload}.mock_supabase_sig_abc123"
+        res = self.client.get('/api/auth/me', headers={'Authorization': f'Bearer {dummy_token}'})
+        self.assertEqual(res.status_code, 401)
+
+    def test_forged_admin_impersonation_blocked(self):
+        """Forged token containing configured admin email cannot impersonate admin."""
+        admin_email = settings.admin_emails[0]
+        forged_admin_token = make_supabase_jwt(sub=str(uuid4()), email=admin_email, secret="bogus-key")
+        res = self.client.get('/api/auth/me', headers={'Authorization': f'Bearer {forged_admin_token}'})
+        self.assertEqual(res.status_code, 401)

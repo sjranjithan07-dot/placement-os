@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+
 import {
   Clock,
   Bookmark,
@@ -11,10 +11,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Layers,
-  HelpCircle,
   Maximize2,
   Minimize2,
-  Shield,
   BarChart2,
   BrainCircuit,
   FileText,

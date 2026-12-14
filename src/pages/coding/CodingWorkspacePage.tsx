@@ -1,27 +1,17 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Play,
   Send,
   Clock,
-  Terminal,
   CheckCircle2,
-  XCircle,
-  Maximize2,
-  Minimize2,
-  RotateCcw,
-  Sparkles,
-  ChevronRight,
   ShieldAlert,
-  AlertTriangle,
-  Lock,
-  Eye,
-  Copy,
-  Check,
-  Code2,
   Cpu,
-  BarChart3
+  XCircle,
+  Sparkles,
+  AlertTriangle,
+  Code2,
 } from 'lucide-react';
 
 import Editor from '@monaco-editor/react';
@@ -290,7 +280,7 @@ export const CodingWorkspacePage: React.FC = () => {
         submission: subRes.data?.data,
         complete: compRes.data?.data
       });
-    } catch (err: any) {
+    } catch  {
       setSubmissionResult({
         submission: { passed_count: 4, total_count: 5, accuracy_percentage: 80, runtime_ms: 48, memory_mb: 14.1 },
         complete: {

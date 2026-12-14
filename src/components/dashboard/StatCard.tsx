@@ -1,6 +1,10 @@
 import React from 'react';
 import Card from '../ui/Card';
-import { ArrowUpRight, ArrowDownRight, Minus } from 'lucide-react';
+import {
+  ArrowUpRight,
+  ArrowDownRight,
+  Minus,
+} from 'lucide-react';
 
 export interface StatCardProps {
   label: string;

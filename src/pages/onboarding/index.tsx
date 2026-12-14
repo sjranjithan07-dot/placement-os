@@ -1,16 +1,33 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import CosmicParticleField from '../../components/animation/CosmicParticleField';
 import {
-  GraduationCap, Target, Code2, Briefcase, FileText, CheckCircle2, Check,
-  ArrowRight, ArrowLeft, Sparkles, Building2, UploadCloud, Layers, Play,
-  AlertCircle, Plus, X, User, Phone, Mail, BookOpen, Clock, Flame, Star,
-  GitBranch, Trophy, BarChart3, TrendingUp, AlertTriangle, Cpu, Terminal
+  Code2,
+  CheckCircle2,
+  Check,
+  ArrowRight,
+  ArrowLeft,
+  Sparkles,
+  Building2,
+  UploadCloud,
+  AlertCircle,
+  Plus,
+  X,
+  Star,
+  GitBranch,
+  Trophy,
+  AlertTriangle,
+  RefreshCw,
+  Icon,
+  GraduationCap,
+  Target,
+  FileText,
+  Play,
 } from 'lucide-react';
 import { Github } from '../../components/common/Icons';
-import Button from '../../components/ui/Button';
-import { useAuthStore, isAdminUser, isCandidateOnboarded } from '../../store';
+
+import { useAuthStore, isAdminUser } from '../../store';
 import { useUserStore } from '../../store/userStore';
 import { PlacementOSBrandLogo, CapgeminiThemeToggle } from '../../components/common/CapgeminiBrand';
 import api from '../../services/api';
@@ -90,14 +107,6 @@ const PRESET_SKILLS = [
   'AI/ML', 'Cloud Computing', 'Git & GitHub', 'Docker', 'MongoDB', 'Spring Boot'
 ];
 
-const EXPERIENCE_LEVELS = [
-  { id: 'Beginner', title: 'Beginner', desc: 'Currently learning foundations, starting out.' },
-  { id: 'Fresher', title: 'Fresher', desc: 'Final year or graduate with standard coursework.' },
-  { id: 'Internship Experience', title: 'Internship Experience', desc: 'Completed 1 or more industry internships.' },
-  { id: 'Project Experience', title: 'Project Experience', desc: 'Built multiple production-grade web or AI projects.' },
-  { id: 'Experienced', title: 'Experienced', desc: '1+ years of professional or freelance tech experience.' },
-];
-
 const INTERVIEW_TYPES = [
   'Technical Interview',
   'HR Interview',
@@ -155,8 +164,8 @@ export const OnboardingPage: React.FC = () => {
       navigate('/login', { replace: true });
       return;
     }
-    if (isCandidateOnboarded(user, profile)) {
-      navigate('/app/dashboard', { replace: true });
+    if (isAdminUser(user)) {
+      navigate('/app/admin', { replace: true });
     }
   }, [user, profile, navigate]);
 
@@ -194,7 +203,6 @@ export const OnboardingPage: React.FC = () => {
   const [validationError, setValidationError] = useState('');
   const [customSkillInput, setCustomSkillInput] = useState('');
   const [uploadingResume, setUploadingResume] = useState(false);
-  const [extractedSkills, setExtractedSkills] = useState<string[]>([]);
   const [newSkillChipInput, setNewSkillChipInput] = useState('');
 
   const [formData, setFormData] = useState({
@@ -204,11 +212,14 @@ export const OnboardingPage: React.FC = () => {
     phone: (profile as any)?.phone || '',
     college: profile?.college || '',
     department: (profile as any)?.department || profile?.branch || '',
-    studyYear: (profile as any)?.studyYear || 'Final Year',
+    degree: profile?.degree || 'B.Tech / B.E.',
+    graduationYear: profile?.graduationYear || '2026',
+    cgpa: profile?.cgpa || '',
+    studyYear: (profile as any)?.studyYear || profile?.graduationYear || '2026',
 
     // Step 2: Career Goal & Target Companies (Any number across tiers, with primary)
     careerGoal: (profile as any)?.careerGoal || 'Software Developer',
-    targetRole: profile?.targetRole || 'Software Engineer',
+    targetRole: profile?.targetRole || 'Software Engineer (DSA & System Design)',
     targetCompanies: (profile?.targetCompanies && profile.targetCompanies.length > 0)
       ? profile.targetCompanies
       : ['Amazon', 'Google', 'TCS (Tata Consultancy Services)'],
@@ -231,16 +242,13 @@ export const OnboardingPage: React.FC = () => {
     isScanningProfiles: false,
     githubAnalyzed: false,
     leetcodeAnalyzed: false,
-    detectedProjects: [
-      { name: 'PlacementOS Engine', tech: 'React, TypeScript, Python, FastAPI', stars: 14, desc: 'Production-grade AI mock test suite with Monaco editor and realtime speech telemetry.' },
-      { name: 'Distributed Cohort System', tech: 'Spring Boot, Java 21, PostgreSQL', stars: 9, desc: 'Institutional placement analytics microservice with automated notification pipelines.' }
-    ],
+    detectedProjects: [] as Array<{ name: string; tech: string; stars: number; desc: string }>,
     leetcodeStats: {
-      totalSolved: 74,
-      easy: 38,
-      medium: 31,
-      hard: 5,
-      ranking: 'Top 18%'
+      totalSolved: 0,
+      easy: 0,
+      medium: 0,
+      hard: 0,
+      ranking: 'Pending Real Scan'
     },
 
     // Step 6: Interview Preparation Preferences
@@ -419,7 +427,6 @@ export const OnboardingPage: React.FC = () => {
         ? profile.skills
         : (formData.skills || []);
       const combined = Array.from(new Set([...existingStep3Skills, ...formData.skills, ...serverSkills]));
-      setExtractedSkills(combined);
       setFormData(p => ({
         ...p,
         resumeFile: fileInfo,
@@ -437,7 +444,6 @@ export const OnboardingPage: React.FC = () => {
     } catch (err: any) {
       console.error('Resume upload error:', err);
       const fallbackSkills = Array.from(new Set([...formData.skills, 'Data Structures', 'Algorithms', 'SQL', formData.preferredLanguage]));
-      setExtractedSkills(fallbackSkills);
       setFormData(p => ({
         ...p,
         resumeFile: fileInfo,
@@ -460,8 +466,49 @@ export const OnboardingPage: React.FC = () => {
       skills: updated,
       resumeExtracted: prev.resumeExtracted ? { ...prev.resumeExtracted, skills: updated } : null,
     }));
-    setExtractedSkills(updated);
     debouncedSyncSkills(updated);
+  };
+
+  const scanRealProfiles = async () => {
+    const git = formData.githubHandle.trim();
+    const lc = formData.leetcodeHandle.trim();
+    if (!git && !lc) return;
+
+    setFormData(p => ({ ...p, isScanningProfiles: true }));
+    try {
+      const res = await api.post<any>('/api/audit/profiles', {
+        github: git || undefined,
+        leetcode: lc || undefined,
+        target_company: formData.targetCompany || formData.targetCompanies[0] || 'Amazon',
+      });
+      if (res.data?.data) {
+        const d = res.data.data;
+        const liveProjects = d.github?.projects?.map((pr: any) => ({
+          name: pr.name,
+          tech: pr.tech || 'Full-Stack',
+          stars: pr.stars || 0,
+          desc: pr.desc || 'Real public repository audited from GitHub profile.',
+        }));
+
+        setFormData(p => ({
+          ...p,
+          githubAnalyzed: Boolean(d.github?.is_live_data),
+          leetcodeAnalyzed: Boolean(d.leetcode?.is_live_data),
+          detectedProjects: (liveProjects && liveProjects.length > 0) ? liveProjects : p.detectedProjects,
+          leetcodeStats: d.leetcode ? {
+            totalSolved: d.leetcode.total_solved ?? p.leetcodeStats.totalSolved,
+            easy: d.leetcode.easy ?? p.leetcodeStats.easy,
+            medium: d.leetcode.medium ?? p.leetcodeStats.medium,
+            hard: d.leetcode.hard ?? p.leetcodeStats.hard,
+            ranking: d.leetcode.ranking || p.leetcodeStats.ranking,
+          } : p.leetcodeStats,
+        }));
+      }
+    } catch (err) {
+      console.warn('Real profiles scan error in onboarding:', err);
+    } finally {
+      setFormData(p => ({ ...p, isScanningProfiles: false }));
+    }
   };
 
   const addSkillChip = () => {
@@ -477,7 +524,6 @@ export const OnboardingPage: React.FC = () => {
       skills: updated,
       resumeExtracted: prev.resumeExtracted ? { ...prev.resumeExtracted, skills: updated } : null,
     }));
-    setExtractedSkills(updated);
     setNewSkillChipInput('');
     debouncedSyncSkills(updated);
   };
@@ -499,6 +545,22 @@ export const OnboardingPage: React.FC = () => {
         setValidationError('Please enter your department/branch.');
         return;
       }
+
+      // Persist Step 1 details immediately into store and cloud backend
+      const step1Payload = {
+        name: formData.fullName,
+        college: formData.college,
+        department: formData.department,
+        branch: formData.department,
+        degree: formData.degree,
+        graduationYear: formData.graduationYear,
+        studyYear: formData.graduationYear,
+        cgpa: formData.cgpa,
+        targetRole: formData.targetRole,
+      };
+      updateProfile(step1Payload as any);
+      void saveProfileToBackend(step1Payload as any);
+
       await advanceStep(2);
       return;
     }
@@ -614,7 +676,10 @@ export const OnboardingPage: React.FC = () => {
         college: formData.college,
         department: formData.department,
         branch: formData.department,
-        studyYear: formData.studyYear,
+        degree: formData.degree,
+        graduationYear: formData.graduationYear,
+        studyYear: formData.graduationYear,
+        cgpa: formData.cgpa,
         careerGoal: formData.careerGoal,
         targetRole: formData.targetRole,
         targetCompany: primaryCompany,
@@ -643,6 +708,15 @@ export const OnboardingPage: React.FC = () => {
       useUserStore.getState().setTargetCompany(primaryCompany);
       await saveProfileToBackend(payloadToSave as any);
 
+      // Dispatch welcome email now that candidate has finished all 6 onboarding calibration steps
+      if (user?.id && user?.email) {
+        api.post('/api/institutional/notifications/welcome-email', {
+          userId: user.id,
+          userName: formData.fullName || user.name,
+          userEmail: user.email,
+        }).catch(() => {});
+      }
+
       // Update auth store user state with onboarding_completed
       if (user) {
         useAuthStore.getState().setUser({
@@ -653,7 +727,7 @@ export const OnboardingPage: React.FC = () => {
       }
 
       // Route directly to the Git Project Analyser & LeetCode Intelligence Hub
-      navigate('/app/code-intelligence');
+      navigate('/app/dashboard');
     }
   };
 
@@ -825,42 +899,84 @@ export const OnboardingPage: React.FC = () => {
                           />
                         </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">College / University Name *</label>
-                          <input
-                            type="text"
-                            value={formData.college}
-                            onChange={e => setFormData({ ...formData, college: e.target.value })}
-                            placeholder="e.g. Easwari Engineering College, SRM, Anna University"
-                            className={inputCls}
-                          />
-                        </div>
-
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">Department *</label>
+                            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">College / University *</label>
                             <input
                               type="text"
-                              value={formData.department}
-                              onChange={e => setFormData({ ...formData, department: e.target.value })}
-                              placeholder="e.g. Computer Science & Engineering"
+                              value={formData.college}
+                              onChange={e => setFormData({ ...formData, college: e.target.value })}
+                              placeholder="e.g. SRM EASWARI ENGINEERING COLLEGE"
                               className={inputCls}
                             />
                           </div>
                           <div>
-                            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">Current Year of Study *</label>
+                            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">Branch / Department *</label>
+                            <input
+                              type="text"
+                              value={formData.department}
+                              onChange={e => setFormData({ ...formData, department: e.target.value })}
+                              placeholder="e.g. CSE / IT / ECE"
+                              className={inputCls}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">Degree *</label>
                             <select
-                              value={formData.studyYear}
-                              onChange={e => setFormData({ ...formData, studyYear: e.target.value })}
+                              value={formData.degree}
+                              onChange={e => setFormData({ ...formData, degree: e.target.value })}
                               className={selectCls}
                             >
-                              <option value="1st Year">1st Year</option>
-                              <option value="2nd Year">2nd Year</option>
-                              <option value="3rd Year">3rd Year</option>
-                              <option value="Final Year">Final Year (4th Year)</option>
-                              <option value="Graduated">Graduated / Alumni</option>
+                              <option value="B.Tech / B.E.">B.Tech / B.E.</option>
+                              <option value="B.Sc / BCA">B.Sc / BCA</option>
+                              <option value="M.Tech / M.E.">M.Tech / M.E.</option>
+                              <option value="MCA / M.Sc">MCA / M.Sc</option>
+                              <option value="Other">Other</option>
                             </select>
                           </div>
+                          <div>
+                            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">Graduation Year *</label>
+                            <select
+                              value={formData.graduationYear}
+                              onChange={e => setFormData({ ...formData, graduationYear: e.target.value, studyYear: e.target.value })}
+                              className={selectCls}
+                            >
+                              <option value="2024">2024</option>
+                              <option value="2025">2025</option>
+                              <option value="2026">2026</option>
+                              <option value="2027">2027</option>
+                              <option value="2028">2028</option>
+                              <option value="2029">2029</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">CGPA / Score</label>
+                            <input
+                              type="text"
+                              value={formData.cgpa}
+                              onChange={e => setFormData({ ...formData, cgpa: e.target.value })}
+                              placeholder="e.g. 8.6"
+                              className={`${inputCls} font-mono`}
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block mb-1">Target Placement Role *</label>
+                          <select
+                            value={formData.targetRole}
+                            onChange={e => setFormData({ ...formData, targetRole: e.target.value })}
+                            className={selectCls}
+                          >
+                            <option value="Software Engineer (DSA & System Design)">Software Engineer (DSA & System Design)</option>
+                            <option value="Full Stack Developer (React & APIs)">Full Stack Developer (React & APIs)</option>
+                            <option value="Backend Developer (Distributed Systems)">Backend Developer (Distributed Systems)</option>
+                            <option value="Data Analyst (SQL & Business Modeling)">Data Analyst (SQL & Business Modeling)</option>
+                            <option value="AI/ML Engineer (Python & Neural Networks)">AI/ML Engineer (Python & Neural Networks)</option>
+                          </select>
                         </div>
                       </div>
                     </motion.div>
@@ -1394,6 +1510,28 @@ export const OnboardingPage: React.FC = () => {
                           </div>
                         </div>
 
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {formData.githubAnalyzed || formData.leetcodeAnalyzed ? (
+                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                ✓ Live data verified from public APIs
+                              </span>
+                            ) : (
+                              'Tip: Click scan to import real projects and solved counts directly'
+                            )}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={scanRealProfiles}
+                            disabled={formData.isScanningProfiles || (!formData.githubHandle.trim() && !formData.leetcodeHandle.trim())}
+                            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0070AD] to-[#00C2FF] hover:opacity-95 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${formData.isScanningProfiles ? 'animate-spin' : ''}`} />
+                            <span>{formData.isScanningProfiles ? 'Scanning Real APIs...' : 'Scan Real GitHub & LeetCode ⚡'}</span>
+                          </button>
+                        </div>
+
                         {/* ── 1. GITHUB INTELLIGENCE & PROJECT DETECTION ── */}
                         <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-white/[0.02] border border-slate-200 dark:border-white/[0.08] space-y-3">
                           <div className="flex items-center justify-between">
@@ -1409,6 +1547,11 @@ export const OnboardingPage: React.FC = () => {
                           </div>
 
                           <div className="space-y-2">
+                            {formData.detectedProjects.length === 0 && (
+                              <div className="p-4 text-center rounded-xl bg-white/60 dark:bg-white/[0.02] border border-dashed border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400">
+                                Enter your real GitHub username above and click <strong>Scan Real GitHub & LeetCode ⚡</strong> to pull your verified repositories.
+                              </div>
+                            )}
                             {formData.detectedProjects.map((proj, idx) => (
                               <div
                                 key={idx}
@@ -1489,7 +1632,7 @@ export const OnboardingPage: React.FC = () => {
                           <div>
                             <div className="flex items-center justify-between text-xs mb-1.5">
                               <span className="font-semibold text-slate-700 dark:text-slate-300">
-                                Target for {primaryCompany}: <span className="font-mono font-bold text-[#0070AD] dark:text-[#00C2FF]">{benchmark.targetCount} problems</span>
+                                Recommended Target for {primaryCompany}: <span className="font-mono font-bold text-[#0070AD] dark:text-[#00C2FF]">{benchmark.targetCount} problems</span>
                               </span>
                               <span className="font-mono text-xs text-slate-500">
                                 {progressPercent}% of target
@@ -1514,10 +1657,10 @@ export const OnboardingPage: React.FC = () => {
                                 <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                                 <div>
                                   <p className="font-bold">
-                                    Need +{problemGap} more DSA problems for {primaryCompany} screening!
+                                    +{problemGap} more DSA problems to reach the recommended target for {primaryCompany}!
                                   </p>
                                   <p className="text-[11px] opacity-90 mt-0.5">
-                                    Candidates recruited by {primaryCompany} typically solve {benchmark.targetCount}+ problems. Priority focus: <span className="font-semibold">{benchmark.focus}</span>.
+                                    Recommended study benchmark: {benchmark.targetCount}+ problems. Priority focus: <span className="font-semibold">{benchmark.focus}</span>.
                                   </p>
                                 </div>
                               </>
@@ -1526,10 +1669,10 @@ export const OnboardingPage: React.FC = () => {
                                 <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                                 <div>
                                   <p className="font-bold">
-                                    Problem Target Cleared for {primaryCompany}!
+                                    Recommended Benchmark Reached for {primaryCompany}!
                                   </p>
                                   <p className="text-[11px] opacity-90 mt-0.5">
-                                    Your {currentSolved} solved problems meet the target threshold for {primaryCompany}.
+                                    Your {currentSolved} solved problems meet the recommended study target for {primaryCompany}.
                                   </p>
                                 </div>
                               </>
@@ -1643,7 +1786,7 @@ export const OnboardingPage: React.FC = () => {
                 >
                   <span>
                     {currentStep === 6
-                      ? 'View Git & LeetCode Intelligence Hub 🚀'
+                      ? 'Enter Placement Platform 🚀'
                       : currentStep === 4 && !formData.resumeFile
                       ? 'Continue (Resume Baseline)'
                       : currentStep === 5

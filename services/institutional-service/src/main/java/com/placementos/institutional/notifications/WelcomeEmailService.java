@@ -179,6 +179,16 @@ public class WelcomeEmailService {
 
         // 1. Idempotency Check: prevent duplicate welcome emails
         try {
+            List<Map<String, Object>> userRows = jdbcTemplate.queryForList(
+                "SELECT welcome_email_sent FROM public.users WHERE id = ? OR LOWER(email) = ?",
+                userId, cleanEmail
+            );
+            if (!userRows.isEmpty() && Boolean.TRUE.equals(userRows.get(0).get("welcome_email_sent"))) {
+                log.info("Welcome email already marked sent for user {} ({})", userId, cleanEmail);
+                response.put("status", "already_recorded");
+                return response;
+            }
+
             List<Map<String, Object>> existing = jdbcTemplate.queryForList(
                 "SELECT id, status FROM public.email_outbox WHERE user_id = ? AND email_type = 'WELCOME_EMAIL'",
                 userId
@@ -237,14 +247,18 @@ public class WelcomeEmailService {
             log.info("JavaMailSender not active; welcome email queued for {}", cleanEmail);
         }
 
-        // 5. Update final status in outbox
+        // 5. Update final status in outbox and users table
         try {
             jdbcTemplate.update(
                 "UPDATE public.email_outbox SET status = ?, sent_at = ? WHERE id = ?",
                 deliveryStatus, sentAt, outboxId
             );
+            jdbcTemplate.update(
+                "UPDATE public.users SET welcome_email_sent = TRUE WHERE id = ? OR LOWER(email) = ?",
+                userId, cleanEmail
+            );
         } catch (Exception ex) {
-            log.warn("Could not update final outbox status: {}", ex.getMessage());
+            log.warn("Could not update final outbox status or welcome_email_sent flag: {}", ex.getMessage());
         }
 
         response.put("status", deliveryStatus);

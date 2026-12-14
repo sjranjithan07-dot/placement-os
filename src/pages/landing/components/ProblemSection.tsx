@@ -1,7 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import { Badge } from '../../../components/ui/Badge';
 import { Card } from '../../../components/ui/Card';
-import { Search, Users, Map } from 'lucide-react';
+import {
+  Icon,
+  Search,
+  Users,
+  Map,
+} from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 

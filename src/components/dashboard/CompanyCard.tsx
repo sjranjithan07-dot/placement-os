@@ -2,7 +2,10 @@ import React from 'react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
-import { Building2, ArrowRight } from 'lucide-react';
+import {
+  Building2,
+  ArrowRight,
+} from 'lucide-react';
 
 export interface CompanyCardProps {
   name: string;

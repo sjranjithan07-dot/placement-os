@@ -1,34 +1,24 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  Briefcase,
-  Building2,
-  Calendar,
-  CheckCircle2,
-  AlertTriangle,
-  Clock,
-  ExternalLink,
-  ChevronRight,
-  DollarSign,
-  GraduationCap,
-  Sparkles,
-  FileText,
   Search,
-  Filter,
   RefreshCw,
   X,
-  Check
+  Check,
+  Briefcase,
+  CheckCircle2,
+  AlertTriangle,
+  ChevronRight,
+  FileText,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
-import Card from '../../components/ui/Card';
 import { useAuthStore } from '../../store/authStore';
 import { useUserStore } from '../../store/userStore';
 import {
   institutionalService,
   Institution,
   PlacementDrive,
-  StudentApplicationSummary,
-  DriveApplication
+  StudentApplicationSummary
 } from '../../services/institutionalService';
 
 export const PlacementDrivesPage: React.FC = () => {
@@ -47,6 +37,7 @@ export const PlacementDrivesPage: React.FC = () => {
   const [loadingApplications, setLoadingApplications] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
@@ -57,6 +48,11 @@ export const PlacementDrivesPage: React.FC = () => {
   const [applyCgpa, setApplyCgpa] = useState<number>(profile?.cgpa ? parseFloat(String(profile.cgpa)) : 8.0);
   const [applyResumeUrl, setApplyResumeUrl] = useState<string>('');
   const [submittingApply, setSubmittingApply] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // 1. Fetch Institutions
   const fetchInstitutions = useCallback(async () => {
@@ -357,7 +353,7 @@ export const PlacementDrivesPage: React.FC = () => {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filteredDrives.map((drive) => {
-                const isDeadlinePassed = new Date(drive.applicationDeadline).getTime() < Date.now();
+                const isDeadlinePassed = new Date(drive.applicationDeadline).getTime() < currentTime;
                 const isEligible = drive.eligible !== false;
                 const hasApplied = drive.hasApplied === true;
 

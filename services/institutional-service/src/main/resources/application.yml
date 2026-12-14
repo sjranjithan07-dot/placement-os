@@ -16,6 +16,11 @@ spring:
     schemas: institutional
     default-schema: institutional
     create-schemas: true
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    show-sql: false
   mail:
     host: ${SMTP_HOST:smtp.gmail.com}
     port: ${SMTP_PORT:587}
@@ -35,10 +40,10 @@ placement:
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   auth:
     secret: ${APP_SECRET:development-only-change-before-deploying}
-    admin-emails: ${ADMIN_EMAILS:admin@placementos.ai,demo@placementos.ai}
+    admin-emails: ${ADMIN_EMAILS:s.j.r.n.j.i.t.h.a.n.07@gmail.com,S.J.R.N.J.I.T.H.A.N.07@gmail.com,s.j.ranjithan.07@gmail.com,admin@placementos.ai}
   google:
-    client-id: ${GOOGLE_CLIENT_ID:}
-    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    client-id: ${GOOGLE_CLIENT_ID:540016314199-llflepipg3vtgbf0uh2miq5ddd09djc1.apps.googleusercontent.com}
+    client-secret: ${GOOGLE_CLIENT_SECRET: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}
     redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8081/api/auth/google/callback}
   mail:
     from: ${EMAIL_FROM:${SMTP_FROM:noreply@placementos.ai}}

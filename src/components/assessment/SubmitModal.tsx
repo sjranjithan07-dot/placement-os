@@ -1,7 +1,9 @@
 import React from 'react';
 import Modal from '../ui/Modal';
 import Button from '../ui/Button';
-import { AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import {
+  AlertTriangle,
+} from 'lucide-react';
 
 export interface SubmitModalProps {
   isOpen: boolean;

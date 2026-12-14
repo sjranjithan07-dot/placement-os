@@ -12,19 +12,16 @@ import {
   ExternalLink,
   RotateCcw,
   Sparkles,
-  Trophy,
   ArrowRight,
-  Calendar,
   Layers,
-  FileCheck
+  FileCheck,
 } from 'lucide-react';
-import Button from '../../components/ui/Button';
+
 import Badge from '../../components/ui/Badge';
 import api from '../../services/api';
 import {
   Blueprint,
   Round,
-  Role,
   EvidenceItem,
   getBlueprintForCompany,
   DEFAULT_RECOVERY_PLAN

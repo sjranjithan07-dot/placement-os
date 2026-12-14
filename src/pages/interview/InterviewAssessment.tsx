@@ -5,7 +5,9 @@ import QuestionPanel from '../../components/interview/QuestionPanel';
 import RecordingIndicator from '../../components/interview/RecordingIndicator';
 import AIAnalysis from '../../components/interview/AIAnalysis';
 import Button from '../../components/ui/Button';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import {
+  ArrowRight,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useBrowserSpeech } from '../../hooks/useBrowserSpeech';
 import { useUserStore } from '../../store/userStore';

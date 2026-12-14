@@ -2,7 +2,13 @@ import React from 'react';
 import Card from '../ui/Card';
 import Button from '../ui/Button';
 import Badge from '../ui/Badge';
-import { Sparkles, ArrowRight, CheckCircle2, AlertTriangle, Lightbulb } from 'lucide-react';
+import {
+  Sparkles,
+  ArrowRight,
+  CheckCircle2,
+  AlertTriangle,
+  Lightbulb,
+} from 'lucide-react';
 
 export type InsightSeverity = 'critical' | 'improvement' | 'strength' | 'tip';
 

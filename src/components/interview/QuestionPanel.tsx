@@ -1,7 +1,10 @@
 import React from 'react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
-import { Volume2, Sparkles, MessageSquare } from 'lucide-react';
+import {
+  Volume2,
+  MessageSquare,
+} from 'lucide-react';
 
 export interface QuestionPanelProps {
   questionNumber: number;

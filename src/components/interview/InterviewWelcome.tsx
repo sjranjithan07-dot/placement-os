@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ShieldCheck, Video, Mic, FileText, CheckCircle2, AlertCircle, ArrowRight, Sparkles } from 'lucide-react';
+import {
+  ShieldCheck,
+  Video,
+  Mic,
+  Sparkles,
+  FileText,
+  ArrowRight,
+} from 'lucide-react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';

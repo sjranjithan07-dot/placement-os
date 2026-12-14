@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import Card from '../ui/Card';
-import Badge from '../ui/Badge';
-import { CheckCircle2, XCircle, Clock } from 'lucide-react';
+
+import {
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
 
 export interface TestCaseItem {
   id: string;

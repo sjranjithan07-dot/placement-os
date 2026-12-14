@@ -1,6 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Terminal, CheckCircle2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Terminal,
+  CheckCircle2,
+} from 'lucide-react';
 import { PlacementOSBrandLogo } from './CapgeminiBrand';
 
 export const CorporateFooter: React.FC = () => {

@@ -1,5 +1,10 @@
 import React from 'react';
-import { CheckCircle2, AlertTriangle, AlertCircle, HelpCircle } from 'lucide-react';
+import {
+  CheckCircle2,
+  AlertTriangle,
+  AlertCircle,
+  HelpCircle,
+} from 'lucide-react';
 import { EvidenceItem } from '../../types/skills';
 import Badge from './Badge';
 

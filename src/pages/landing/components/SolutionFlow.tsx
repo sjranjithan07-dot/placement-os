@@ -1,6 +1,15 @@
 import React, { useEffect, useRef } from 'react';
 import { Badge } from '../../../components/ui/Badge';
-import { FileText, Code2, Briefcase, Activity, CheckCircle, Target, Sparkles } from 'lucide-react';
+import {
+  Icon,
+  FileText,
+  Code2,
+  Briefcase,
+  Activity,
+  CheckCircle,
+  Target,
+  Sparkles,
+} from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 

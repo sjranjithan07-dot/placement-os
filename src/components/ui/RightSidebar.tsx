@@ -6,19 +6,20 @@ import {
   BookOpen,
   ChevronRight,
   Target,
+  TrendingUp,
+  Clock,
+  Star,
+  Icon,
   Code2,
   Map,
   FileText,
   Building2,
   ClipboardList,
+  ClipboardCheck,
   LineChart,
   AlertTriangle,
-  RotateCcw,
   Smile,
   Compass,
-  TrendingUp,
-  Clock,
-  Star,
 } from 'lucide-react';
 import { useUserStore } from '../../store/userStore';
 
@@ -40,7 +41,7 @@ const ALL_QUICK_LINKS: QuickLink[] = [
   { label: 'Progress',      path: '/app/progress',    icon: LineChart,     color: 'text-primary'     },
   { label: 'ATS Resume',    path: '/app/resume',      icon: FileText,      color: 'text-orange-500'  },
   { label: 'Companies',     path: '/app/companies',   icon: Building2,     color: 'text-teal-500'    },
-  { label: 'Reassessment',  path: '/app/reassessment',icon: RotateCcw,     color: 'text-pink-500'    },
+  { label: 'Assessment Log', path: '/app/reassessment', icon: ClipboardCheck, color: 'text-amber-500' },
   { label: 'Soft Skills',   path: '/app/soft-skills', icon: Smile,         color: 'text-lime-500'    },
   { label: 'Journey',       path: '/app/journey',     icon: Compass,       color: 'text-cyan-500'    },
 ];

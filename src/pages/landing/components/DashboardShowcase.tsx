@@ -1,6 +1,19 @@
 import React, { useEffect, useRef } from 'react';
 import { Badge } from '../../../components/ui/Badge';
-import { LayoutDashboard, Compass, Building2, Terminal, Bot, Map, History, User, Search, Bell, Sparkles } from 'lucide-react';
+import {
+  Search,
+  Bell,
+  Sparkles,
+  Icon,
+  LayoutDashboard,
+  Compass,
+  Building2,
+  Terminal,
+  Bot,
+  Map,
+  History,
+  User,
+} from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 

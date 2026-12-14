@@ -1,7 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Home, Compass, ArrowLeft } from 'lucide-react';
+import {
+  Home,
+  Compass,
+  ArrowLeft,
+} from 'lucide-react';
 
 export const NotFoundPage: React.FC = () => {
   return (

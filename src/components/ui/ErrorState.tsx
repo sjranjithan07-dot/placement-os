@@ -1,5 +1,8 @@
 import React from 'react';
-import { AlertCircle, RotateCcw } from 'lucide-react';
+import {
+  AlertCircle,
+  RotateCcw,
+} from 'lucide-react';
 import Button from './Button';
 
 export interface ErrorStateProps {

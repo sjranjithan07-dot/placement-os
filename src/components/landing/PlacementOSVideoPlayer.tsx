@@ -1,6 +1,9 @@
 import React from 'react';
 import { PlacementOSInteractiveDemo } from './PlacementOSInteractiveDemo';
-import { Play, ExternalLink } from 'lucide-react';
+import {
+  Play,
+  ExternalLink,
+} from 'lucide-react';
 
 export const PlacementOSVideoPlayer: React.FC = () => {
   return (

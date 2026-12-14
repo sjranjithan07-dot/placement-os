@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { api } from '../services/api';
+import { useUserStore } from './userStore';
 
 export interface AuthUser {
   id: string;
@@ -59,6 +60,8 @@ export const useAuthStore = create<AuthState>()(
       verifySession: async () => {
         const token = localStorage.getItem('placement_os_token');
         if (!token) {
+          localStorage.removeItem('career_os_auth');
+          localStorage.removeItem('career_os_user');
           set({ isAuthenticated: false, user: null, isLoading: false });
           return false;
         }
@@ -67,9 +70,23 @@ export const useAuthStore = create<AuthState>()(
           const verifiedUser = (res as any)?.data || res;
           set({ isAuthenticated: true, user: verifiedUser, isLoading: false });
           return true;
-        } catch (error) {
+        } catch  {
           localStorage.removeItem('placement_os_token');
+          localStorage.removeItem('career_os_auth');
+          localStorage.removeItem('career_os_user');
+          localStorage.removeItem('placementos_notifications');
+          localStorage.removeItem('placementos_assessment_logs');
+          localStorage.removeItem('career_os_journey');
+          localStorage.removeItem('onboarding_completed');
+          try {
+            Object.keys(localStorage).forEach((key) => {
+              if (key.includes('onboarding') || key.includes('career_os') || key.includes('placementos_')) {
+                localStorage.removeItem(key);
+              }
+            });
+          } catch  {}
           set({ isAuthenticated: false, user: null, isLoading: false });
+          useUserStore.getState().resetProfile();
           return false;
         }
       },
@@ -81,21 +98,16 @@ export const useAuthStore = create<AuthState>()(
           const result = (await api.post<{ user: AuthUser; token: string }>('/api/auth/login', { email, password })).data;
           localStorage.setItem('placement_os_token', result.token);
           set({ isAuthenticated: true, isLoading: false, user: result.user });
-          const userStore = (await import('./userStore')).useUserStore.getState();
+          const userStore = useUserStore.getState();
           userStore.syncFromAuth(result.user);
           await userStore.fetchProfileFromBackend();   // ← pull full profile from DB
 
-          // Dispatch welcome / login notification email via Spring Boot institutional service
-          api.post('/api/institutional/notifications/welcome-email', {
-            userId: result.user.id,
-            userName: result.user.name,
-            userEmail: result.user.email,
-          }).catch(() => {});
+          // Welcome email is sent only upon first-time registration, never on subsequent logins.
 
           return { success: true };
         } catch (error: any) {
           set({ isLoading: false });
-          const detail = error?.response?.data?.detail || error?.response?.data?.data?.error?.message || 'Invalid email or password.';
+          const detail = error?.message || error?.response?.data?.detail || error?.response?.data?.data?.error?.message || 'Invalid email or password.';
           return { success: false, error: detail };
         }
       },
@@ -118,13 +130,13 @@ export const useAuthStore = create<AuthState>()(
           const result = (await api.post<{ user: AuthUser; token: string }>('/api/auth/admin-key-login', { admin_key: trimmedKey })).data;
           localStorage.setItem('placement_os_token', result.token);
           set({ isAuthenticated: true, isLoading: false, user: result.user });
-          const userStore = (await import('./userStore')).useUserStore.getState();
+          const userStore = useUserStore.getState();
           userStore.syncFromAuth(result.user);
           await userStore.fetchProfileFromBackend();
           return { success: true };
         } catch (error: any) {
           set({ isLoading: false });
-          const detail = error?.response?.data?.detail || 'Invalid Admin Secret Key. Access denied.';
+          const detail = error?.message || error?.response?.data?.detail || 'Invalid Admin Secret Key. Access denied.';
           return { success: false, error: detail };
         }
       },
@@ -135,12 +147,12 @@ export const useAuthStore = create<AuthState>()(
           const result = (await api.post<{ user: AuthUser; token: string }>('/api/auth/admin-login', { email, password })).data;
           localStorage.setItem('placement_os_token', result.token);
           set({ isAuthenticated: true, isLoading: false, user: result.user });
-          const userStore = (await import('./userStore')).useUserStore.getState();
+          const userStore = useUserStore.getState();
           userStore.syncFromAuth(result.user);
           return { success: true };
         } catch (error: any) {
           set({ isLoading: false });
-          const detail = error?.response?.data?.detail || error?.response?.data?.data?.error?.message || 'Administrative authentication failed. Access denied.';
+          const detail = error?.message || error?.response?.data?.detail || error?.response?.data?.data?.error?.message || 'Administrative authentication failed. Access denied.';
           return { success: false, error: detail };
         }
       },
@@ -155,7 +167,7 @@ export const useAuthStore = create<AuthState>()(
           result.user.onboarding_completed = false;
 
           set({ isAuthenticated: true, isLoading: false, user: result.user });
-          const userStore = (await import('./userStore')).useUserStore.getState();
+          const userStore = useUserStore.getState();
           userStore.resetProfile();
           userStore.syncFromAuth(result.user);
           await userStore.fetchProfileFromBackend();
@@ -214,17 +226,25 @@ export const useAuthStore = create<AuthState>()(
         localStorage.removeItem('placementos_notifications');
         localStorage.removeItem('career_os_journey');
         localStorage.removeItem('onboarding_completed');
+        try {
+          // Clear all user-specific onboarding cache so candidate starts from process 1 upon login
+          Object.keys(localStorage).forEach((key) => {
+            if (key.includes('onboarding') || key.includes('career_os')) {
+              localStorage.removeItem(key);
+            }
+          });
+        } catch {
+          // Ignore storage access errors
+        }
         set({ isAuthenticated: false, user: null, isLoading: false });
-        import('./userStore').then((m) => m.useUserStore.getState().resetProfile());
+        useUserStore.getState().resetProfile();
       },
 
       setUser: (user) => {
         set({ user, isAuthenticated: !!user });
         if (user) {
-          import('./userStore').then((m) => {
-            m.useUserStore.getState().syncFromAuth(user);
-            m.useUserStore.getState().fetchProfileFromBackend();
-          });
+          useUserStore.getState().syncFromAuth(user);
+          void useUserStore.getState().fetchProfileFromBackend();
         }
       },
     }),

@@ -1,6 +1,11 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Building2, TrendingUp, Zap, Target } from 'lucide-react';
+import {
+  Building2,
+  TrendingUp,
+  Zap,
+  Target,
+} from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 
 const TIER_DATA = [

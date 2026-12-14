@@ -1,6 +1,9 @@
 import React from 'react';
 import Card from '../ui/Card';
-import { Calendar, Flame } from 'lucide-react';
+import {
+  Calendar,
+  Flame,
+} from 'lucide-react';
 import Badge from '../ui/Badge';
 
 export interface ActivityDay {
@@ -24,7 +27,7 @@ export const ActivityChart: React.FC<ActivityChartProps> = ({
   // Generate sample 28-day grid if not passed
   const activityData = days || Array.from({ length: 28 }, (_, i) => ({
     date: `Day ${i + 1}`,
-    count: Math.floor(Math.random() * 5),
+    count: (i * 3 + 1) % 5,
   }));
 
   const getHeatmapColor = (count: number) => {

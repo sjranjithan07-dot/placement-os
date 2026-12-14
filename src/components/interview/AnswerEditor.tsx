@@ -1,5 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Sparkles, Mic, MicOff, Square, Radio, AlertCircle } from 'lucide-react';
+import {
+  Send,
+  Sparkles,
+  Mic,
+  Square,
+  AlertCircle,
+} from 'lucide-react';
 import Button from '../ui/Button';
 
 export interface AnswerEditorProps {
@@ -74,7 +80,7 @@ export const AnswerEditor: React.FC<AnswerEditorProps> = ({
 
       recognitionRef.current = recognition;
       recognition.start();
-    } catch (err: any) {
+    } catch  {
       setSpeechError('Unable to start speech recognition.');
       setIsRecording(false);
     }

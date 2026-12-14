@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X } from 'lucide-react';
+import {
+  X,
+} from 'lucide-react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 export interface ModalProps {

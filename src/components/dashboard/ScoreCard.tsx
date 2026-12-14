@@ -2,7 +2,10 @@ import React from 'react';
 import Card from '../ui/Card';
 import ProgressRing from '../ui/ProgressRing';
 import Badge from '../ui/Badge';
-import { Sparkles, TrendingUp } from 'lucide-react';
+import {
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react';
 
 export interface ScoreCategory {
   name: string;

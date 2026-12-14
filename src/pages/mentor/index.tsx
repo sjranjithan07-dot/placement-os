@@ -1,20 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Sparkles,
   Send,
   User,
-  Bot,
   RefreshCw,
   ArrowRight,
-  Code2,
-  Video,
-  FileText,
-  Building2,
   Copy,
   Check,
   Volume2,
   VolumeX,
   Mic,
+  Icon,
+  Sparkles,
+  Code2,
+  Video,
+  FileText,
+  Building2,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';

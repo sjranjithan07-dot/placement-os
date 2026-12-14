@@ -1,6 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ClipboardList, FileText, Building2 } from 'lucide-react';
+import {
+  ClipboardList,
+  FileText,
+  Building2,
+} from 'lucide-react';
 import Card from '../../../components/ui/Card';
 
 export const ActionGrid: React.FC = () => {

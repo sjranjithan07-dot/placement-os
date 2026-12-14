@@ -8,14 +8,15 @@ import {
   RotateCcw,
   Sparkles,
   BarChart2,
-  BrainCircuit,
-  FileText,
-  PieChart,
   BookOpen,
   ChevronRight,
   Zap,
   Calendar,
   Layers,
+  Icon,
+  BrainCircuit,
+  FileText,
+  PieChart,
 } from 'lucide-react';
 import {
   ResponsiveContainer,

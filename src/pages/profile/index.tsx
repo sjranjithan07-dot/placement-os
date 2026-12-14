@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  User,
   GraduationCap,
   Briefcase,
   Code2,
@@ -8,15 +7,11 @@ import {
   Target,
   Edit3,
   Building2,
-  Calendar,
-  ExternalLink,
-  Mail,
-  MapPin,
-  Sparkles,
   CheckCircle2,
   X,
-  Plus,
   Save,
+  Calendar,
+  Sparkles,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';

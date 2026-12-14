@@ -1,5 +1,8 @@
 import React from 'react';
-import { Inbox, ArrowRight } from 'lucide-react';
+import {
+  Inbox,
+  ArrowRight,
+} from 'lucide-react';
 import Button from './Button';
 
 export interface EmptyStateProps {

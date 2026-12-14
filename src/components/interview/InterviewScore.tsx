@@ -2,7 +2,9 @@ import React from 'react';
 import Card from '../ui/Card';
 import ProgressRing from '../ui/ProgressRing';
 import Badge from '../ui/Badge';
-import { Award, CheckCircle, Target } from 'lucide-react';
+import {
+  Award,
+} from 'lucide-react';
 
 export interface ScoreDimension {
   dimension: string;

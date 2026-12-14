@@ -1,5 +1,10 @@
 import React from 'react';
-import { Search, Bell, Sparkles, Menu } from 'lucide-react';
+import {
+  Search,
+  Bell,
+  Sparkles,
+  Menu,
+} from 'lucide-react';
 import Breadcrumb, { BreadcrumbItem } from './Breadcrumb';
 import Badge from '../ui/Badge';
 

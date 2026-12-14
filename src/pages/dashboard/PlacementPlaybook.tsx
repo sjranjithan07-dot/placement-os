@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { BookOpen, AlertCircle, Users, Code, Building, Star, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  BookOpen,
+  AlertCircle,
+  Users,
+  Code,
+  Building,
+  Star,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 

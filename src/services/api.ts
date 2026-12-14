@@ -27,7 +27,20 @@ export class ApiService {
       return;
     }
     localStorage.removeItem('placement_os_token');
-    try { localStorage.removeItem('placement_auth_storage'); } catch (_) {}
+    localStorage.removeItem('career_os_auth');
+    localStorage.removeItem('career_os_user');
+    localStorage.removeItem('placementos_assessment_logs');
+    localStorage.removeItem('placementos_notifications');
+    localStorage.removeItem('career_os_journey');
+    localStorage.removeItem('onboarding_completed');
+    try {
+      localStorage.removeItem('placement_auth_storage');
+      Object.keys(localStorage).forEach((key) => {
+        if (key.includes('onboarding') || key.includes('career_os') || key.includes('placementos_')) {
+          localStorage.removeItem(key);
+        }
+      });
+    } catch  {}
     const currentPath = window.location.pathname;
     if (!currentPath.startsWith('/login') && !currentPath.startsWith('/register')) {
       window.location.href = '/login';

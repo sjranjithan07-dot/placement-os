@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -8,28 +8,19 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertTriangle,
-  Sparkles,
-  ExternalLink,
-  Layers,
-  Building2,
-  Terminal,
-  RefreshCw,
-  Cpu,
-  Star,
-  Check,
-  ChevronRight,
-  TrendingUp,
-  Flame,
   ShieldCheck,
   AlertCircle,
   FolderGit2,
-  ListTodo,
-  Boxes
+  Boxes,
+  Sparkles,
+  Building2,
+  RefreshCw,
+  Flame,
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import { useUserStore } from '../../store/userStore';
 import { useAuthStore } from '../../store/authStore';
-import { getCompanyDsaBenchmark } from '../onboarding';
+import { getCompanyDsaBenchmark, TIER_TARGET_COMPANIES } from '../onboarding';
 import api from '../../services/api';
 import { Github } from '../../components/common/Icons';
 
@@ -42,113 +33,136 @@ export const CodeIntelligencePage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<IntelligenceTab>('github');
 
-  const primaryCompany = profile?.targetCompany || profile?.targetCompanies?.[0] || 'Amazon';
-  const benchmark = getCompanyDsaBenchmark(primaryCompany);
+  const candidateCompanies = (profile?.targetCompanies && profile.targetCompanies.length > 0)
+    ? profile.targetCompanies
+    : [profile?.targetCompany || 'Amazon', 'Google', 'Microsoft', 'Zoho', 'TCS'];
+
+  const [selectedCompany, setSelectedCompany] = useState<string>(
+    profile?.targetCompany || profile?.targetCompanies?.[0] || 'Amazon'
+  );
+  const benchmark = getCompanyDsaBenchmark(selectedCompany);
+
+  const featuredCompanies = useMemo(() => {
+    const list = new Set<string>();
+    candidateCompanies.forEach(c => list.add(c));
+    ['Amazon', 'Google', 'Microsoft', 'Zoho', 'TCS', 'Accenture', 'Flipkart', 'Meta', 'Adobe'].forEach(c => list.add(c));
+    return Array.from(list);
+  }, [candidateCompanies]);
+
+  const handleSwitchCompany = (compName: string) => {
+    setSelectedCompany(compName);
+    useUserStore.getState().setTargetCompany(compName);
+    void fetchAuditData(compName);
+  };
 
   const [githubHandle, setGithubHandle] = useState<string>(
-    (profile as any)?.github || (profile as any)?.githubRepo || 'ranjithan-dev'
+    (profile as any)?.github || (profile as any)?.githubRepo || ''
   );
   const [leetcodeHandle, setLeetcodeHandle] = useState<string>(
-    (profile as any)?.leetcode || 'ranjithan_code'
+    (profile as any)?.leetcode || ''
   );
+  const [githubApiKey, setGithubApiKey] = useState<string>(
+    () => localStorage.getItem('placementos_github_token') || ''
+  );
+  const [showApiKeyInput, setShowApiKeyInput] = useState<boolean>(false);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [auditSuccess, setAuditSuccess] = useState(false);
+  const [isLiveGithub, setIsLiveGithub] = useState<boolean>(false);
+  const [isLiveLeetCode, setIsLiveLeetCode] = useState<boolean>(false);
+  const [githubUserAvatar, setGithubUserAvatar] = useState<string | null>(null);
+  const [githubUserBio, setGithubUserBio] = useState<string | null>(null);
 
-  // GitHub Analysis Data
+  // GitHub Analysis Data (Strictly Real Data, Zero Fake Placeholders)
   const [githubAudit, setGithubAudit] = useState({
-    verdict: `⚠️ Innum Major Production Projects Thevai for ${primaryCompany}`,
-    advice: `Indha projects basic full-stack & microservice level-la irukku, but ${primaryCompany} tier-1 interview shortlist-ku idhellaam mattum podhadhu! Innum major production-grade projects panni vechiko (e.g. Distributed Caching, High-Concurrency Queue, Event-Driven Architecture).`,
-    suitabilityRating: 'Moderate Fit (Needs 1 Major Distributed Systems Project)',
+    verdict: `Awaiting Real GitHub Analysis for ${selectedCompany}`,
+    advice: `Enter your real GitHub username above and click 'Analyze Real Profiles 🚀' to scan your live repositories. Only verified public code will be evaluated.`,
+    suitabilityRating: 'Pending Live Profile Scan',
     missingMajorProjects: [
-      { title: 'Distributed Key-Value Store / Cache', tech: 'Go or Java, Raft Consensus, gRPC', reason: `Evaluates concurrency and fault tolerance for ${primaryCompany}` },
-      { title: 'High-Throughput Message Queue / Event Bus', tech: 'Kafka / RabbitMQ, Redis, Node or Python', reason: `Demonstrates event-driven scale tested at ${primaryCompany}` },
-      { title: 'Large Scale Database Indexing / Sharding Simulation', tech: 'PostgreSQL, Redis, B-Tree implementation', reason: `Demonstrates deep database internals for ${primaryCompany}` }
+      { title: 'Distributed Key-Value Store / Cache', tech: 'Go or Java, Raft Consensus, gRPC', reason: `Evaluates concurrency and fault tolerance for ${selectedCompany}` },
+      { title: 'High-Throughput Message Queue / Event Bus', tech: 'Kafka / RabbitMQ, Redis, Node or Python', reason: `Demonstrates event-driven scale tested at ${selectedCompany}` },
+      { title: 'Large Scale Database Indexing / Sharding Simulation', tech: 'PostgreSQL, Redis, B-Tree implementation', reason: `Demonstrates deep database internals for ${selectedCompany}` }
     ],
     architectureChecklist: [
-      { item: 'Multi-Tier REST Architecture', status: true },
-      { item: 'Type Safety & Schema Validation', status: true },
-      { item: 'Docker Containerization Ready', status: true },
+      { item: 'Multi-Tier REST Architecture', status: false },
+      { item: 'Type Safety & Schema Validation', status: false },
+      { item: 'Docker Containerization Ready', status: false },
       { item: 'High-Concurrency Caching / Queue', status: false }
     ],
-    projects: [
-      {
-        name: 'PlacementOS Engine',
-        tech: 'React, TypeScript, FastAPI, Python',
-        stars: 14,
-        desc: 'Production-grade AI mock test suite with Monaco editor, speech telemetry, and real-time proctoring.',
-        category: 'Full-Stack Platform',
-        repoUrl: `https://github.com/${githubHandle}/placementos-engine`,
-        suitabilityScore: 78,
-        tags: ['FastAPI Backend', 'Monaco Code Runner', 'Speech Telemetry']
-      },
-      {
-        name: 'Distributed Cohort System',
-        tech: 'Spring Boot, Java 21, PostgreSQL',
-        stars: 9,
-        desc: 'Institutional placement analytics microservice with automated notification pipelines and audit trails.',
-        category: 'Backend Microservices',
-        repoUrl: `https://github.com/${githubHandle}/distributed-cohort-system`,
-        suitabilityScore: 82,
-        tags: ['Spring Boot 3', 'PostgreSQL DB', 'Email Outbox Pipeline']
-      }
-    ]
+    projects: [] as Array<{
+      name: string;
+      tech: string;
+      stars: number;
+      forks?: number;
+      desc: string;
+      category: string;
+      repoUrl: string;
+      suitabilityScore: number;
+      tags: string[];
+    }>
   });
 
-  // LeetCode Analysis Data
+  // LeetCode Analysis Data (Strictly Real Data, Zero Fake Placeholders)
   const [leetcodeStats, setLeetcodeStats] = useState({
-    totalSolved: 74,
-    easy: 38,
-    medium: 31,
-    hard: 5,
-    acceptanceRate: '68.4%',
-    ranking: 'Top 18%',
-    topicPriorities: [
-      { topic: 'Trees & Binary Search Trees', weight: 'High (28%)', status: 'Needs 12 more mediums' },
-      { topic: 'Sliding Window & Two Pointers', weight: 'High (24%)', status: 'Needs 8 more mediums' },
-      { topic: 'Dynamic Programming & Memoization', weight: 'High (22%)', status: 'Needs 15 more mediums' },
-      { topic: 'Heaps & Priority Queues', weight: 'Medium (16%)', status: 'Needs 6 more mediums' },
-      { topic: 'Graph Traversal (BFS/DFS)', weight: 'Medium (10%)', status: 'Needs 5 more mediums' }
-    ]
+    totalSolved: 0,
+    easy: 0,
+    medium: 0,
+    hard: 0,
+    acceptanceRate: 'N/A',
+    ranking: 'Unlinked',
+    topicPriorities: [] as Array<{ topic: string; weight?: string; priority?: string; status: string }>
   });
 
   const [newRepoInput, setNewRepoInput] = useState('');
 
-  // Fetch or trigger audit from backend
-  const fetchAuditData = async () => {
+  // Fetch or trigger real live audit from backend
+  const fetchAuditData = async (compOverride?: string) => {
+    const compToAudit = compOverride || selectedCompany;
     setIsRefreshing(true);
+    if (githubApiKey.trim()) {
+      localStorage.setItem('placementos_github_token', githubApiKey.trim());
+    }
     try {
       const res = await api.post<any>('/api/audit/profiles', {
-        github: githubHandle,
-        leetcode: leetcodeHandle,
-        target_company: primaryCompany
+        github: githubHandle.trim() || undefined,
+        leetcode: leetcodeHandle.trim() || undefined,
+        target_company: compToAudit,
+        api_key: githubApiKey.trim() || undefined,
       });
       if (res.data?.data) {
         const data = res.data.data;
         if (data.github) {
+          setIsLiveGithub(Boolean(data.github.is_live_data));
+          if (data.github.user_avatar) setGithubUserAvatar(data.github.user_avatar);
+          if (data.github.user_bio) setGithubUserBio(data.github.user_bio);
+
           setGithubAudit(prev => ({
             ...prev,
             verdict: data.github.verdict || prev.verdict,
             advice: data.github.advice || prev.advice,
             suitabilityRating: data.github.suitability_rating || prev.suitabilityRating,
             missingMajorProjects: data.github.missing_major_projects || prev.missingMajorProjects,
-            projects: data.github.projects || prev.projects
+            projects: (Array.isArray(data.github.projects) && data.github.projects.length > 0)
+              ? data.github.projects
+              : prev.projects
           }));
         }
         if (data.leetcode) {
+          setIsLiveLeetCode(Boolean(data.leetcode.is_live_data));
           setLeetcodeStats(prev => ({
             ...prev,
-            totalSolved: data.leetcode.total_solved || 74,
-            easy: data.leetcode.easy || 38,
-            medium: data.leetcode.medium || 31,
-            hard: data.leetcode.hard || 5,
-            ranking: data.leetcode.ranking || 'Top 18%',
+            totalSolved: data.leetcode.total_solved ?? prev.totalSolved,
+            easy: data.leetcode.easy ?? prev.easy,
+            medium: data.leetcode.medium ?? prev.medium,
+            hard: data.leetcode.hard ?? prev.hard,
+            ranking: data.leetcode.ranking || prev.ranking,
+            acceptanceRate: data.leetcode.acceptance_rate || 'N/A',
             topicPriorities: data.leetcode.topic_priorities || prev.topicPriorities
           }));
         }
       }
       setAuditSuccess(true);
-      setTimeout(() => setAuditSuccess(false), 3000);
+      setTimeout(() => setAuditSuccess(false), 4000);
     } catch (err) {
       console.warn('Backend audit sync error:', err);
     } finally {
@@ -172,13 +186,13 @@ export const CodeIntelligencePage: React.FC = () => {
         ...prev.projects,
         {
           name,
-          tech: 'TypeScript, Python, Docker',
+          tech: 'Not analyzed',
           stars: 3,
-          desc: 'Verified repository added from candidate GitHub profile.',
-          category: 'Software Application',
+          desc: 'Manually added repository — not yet verified by live audit.',
+          category: 'Unverified Entry',
           repoUrl: `https://github.com/${githubHandle}/${name.toLowerCase().replace(/\s+/g, '-')}`,
-          suitabilityScore: 70,
-          tags: ['Git Verified', 'Clean Architecture']
+          suitabilityScore: 0,
+          tags: ['Manual Entry', 'Unverified']
         }
       ]
     }));
@@ -197,7 +211,7 @@ export const CodeIntelligencePage: React.FC = () => {
                 POST-CALIBRATION AUDIT
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                Target: <strong>{primaryCompany}</strong> ({benchmark.tier})
+                Target: <strong>{selectedCompany}</strong> ({benchmark.tier})
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
@@ -211,7 +225,7 @@ export const CodeIntelligencePage: React.FC = () => {
 
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
             <button
-              onClick={fetchAuditData}
+              onClick={() => void fetchAuditData()}
               disabled={isRefreshing}
               className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-white/10 transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
             >
@@ -226,6 +240,62 @@ export const CodeIntelligencePage: React.FC = () => {
               <span>Continue to Skill Gaps</span>
               <ArrowRight className="w-4 h-4" />
             </button>
+          </div>
+        </div>
+
+        {/* ── 🏢 COMPANY SWITCHER BAR (SWITCH ACROSS ALL RECRUITERS) ── */}
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none flex-1">
+            <span className="text-xs font-mono font-bold uppercase text-slate-500 dark:text-slate-400 px-1 flex items-center gap-1.5 shrink-0">
+              <Building2 className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
+              Target Recruiter:
+            </span>
+            {featuredCompanies.map((cName) => {
+              const isSelected = selectedCompany.toLowerCase() === cName.toLowerCase();
+              return (
+                <button
+                  key={cName}
+                  type="button"
+                  onClick={() => handleSwitchCompany(cName)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 shadow-xs ${
+                    isSelected
+                      ? 'bg-gradient-to-r from-[#0070AD] to-[#00C2FF] text-white shadow-md font-extrabold ring-2 ring-[#0070AD]/30'
+                      : 'bg-slate-100 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 hover:border-[#0070AD] hover:bg-slate-50 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <span>🏢 {cName}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Full Company Dropdown for all 31+ companies */}
+          <div className="flex items-center gap-2 shrink-0 self-end lg:self-auto">
+            <label htmlFor="company-quick-select" className="text-xs text-slate-400 font-mono hidden sm:inline">
+              All Recruiters:
+            </label>
+            <select
+              id="company-quick-select"
+              value={selectedCompany}
+              onChange={(e) => handleSwitchCompany(e.target.value)}
+              className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-[#0070AD] cursor-pointer"
+            >
+              <optgroup label="Tier 1 — Elite Global & Product Tech">
+                {TIER_TARGET_COMPANIES[0].companies.map((c) => (
+                  <option key={c} value={c}>🏢 {c} (Tier 1)</option>
+                ))}
+              </optgroup>
+              <optgroup label="Tier 2 — High Growth & Unicorn Product">
+                {TIER_TARGET_COMPANIES[1].companies.map((c) => (
+                  <option key={c} value={c}>🏢 {c} (Tier 2)</option>
+                ))}
+              </optgroup>
+              <optgroup label="Tier 3 — Global IT & Enterprise Services">
+                {TIER_TARGET_COMPANIES[2].companies.map((c) => (
+                  <option key={c} value={c}>🏢 {c} (Tier 3)</option>
+                ))}
+              </optgroup>
+            </select>
           </div>
         </div>
 
@@ -246,7 +316,7 @@ export const CodeIntelligencePage: React.FC = () => {
                   Target Company
                 </p>
                 <p className="text-xl font-black text-slate-900 dark:text-white mt-1">
-                  {primaryCompany}
+                  {selectedCompany}
                 </p>
                 <span className="text-[10px] text-amber-500 font-bold block mt-0.5">
                   {benchmark.tier}
@@ -265,10 +335,10 @@ export const CodeIntelligencePage: React.FC = () => {
                   Git Repositories
                 </p>
                 <p className="text-xl font-black text-slate-900 dark:text-white mt-1">
-                  {githubAudit.projects.length} Verified
+                  {githubAudit.projects.length > 0 ? `${githubAudit.projects.length} Verified` : '0 Linked'}
                 </p>
-                <span className="text-[10px] text-emerald-500 font-bold block mt-0.5">
-                  Full-Stack Architectures
+                <span className={`text-[10px] font-bold block mt-0.5 ${githubAudit.projects.length > 0 ? 'text-emerald-500' : 'text-slate-400'}`}>
+                  {githubAudit.projects.length > 0 ? 'Real Public Repos' : 'Enter GitHub Handle'}
                 </span>
               </div>
               <div className="w-11 h-11 rounded-xl bg-slate-900/10 text-slate-900 dark:bg-white/10 dark:text-white flex items-center justify-center">
@@ -284,10 +354,14 @@ export const CodeIntelligencePage: React.FC = () => {
                   LeetCode Solved
                 </p>
                 <p className="text-xl font-black text-slate-900 dark:text-white mt-1">
-                  {leetcodeStats.totalSolved} Problems
+                  {leetcodeStats.totalSolved > 0 ? `${leetcodeStats.totalSolved} Problems` : '0 Solved'}
                 </p>
-                <span className="text-[10px] text-sky-500 font-bold block mt-0.5">
-                  {leetcodeStats.ranking} • {leetcodeStats.acceptanceRate} Acc.
+                <span className={`text-[10px] font-bold block mt-0.5 ${leetcodeStats.totalSolved > 0 ? 'text-sky-500' : 'text-slate-400'}`}>
+                  {leetcodeStats.totalSolved > 0
+                    ? (leetcodeStats.acceptanceRate !== 'N/A'
+                        ? `${leetcodeStats.ranking} • ${leetcodeStats.acceptanceRate} Acc.`
+                        : leetcodeStats.ranking)
+                    : 'Enter LeetCode Handle'}
                 </span>
               </div>
               <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
@@ -306,7 +380,7 @@ export const CodeIntelligencePage: React.FC = () => {
                   {problemGap > 0 ? `+${problemGap} Needed` : 'Target Cleared ✓'}
                 </p>
                 <span className="text-[10px] text-slate-400 block mt-0.5">
-                  Target: {benchmark.targetCount} problems
+                  Recommended Target: {benchmark.targetCount} problems
                 </span>
               </div>
               <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${problemGap > 0 ? 'bg-amber-500/10 text-amber-500' : 'bg-emerald-500/10 text-emerald-500'}`}>
@@ -314,6 +388,103 @@ export const CodeIntelligencePage: React.FC = () => {
               </div>
             </div>
           </Card>
+        </div>
+
+        {/* ── ⚡ LIVE GITHUB & LEETCODE REAL PROFILE CONNECTOR ── */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-white/95 dark:bg-[#0B1528]/95 border border-slate-200 dark:border-white/10 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-white/[0.08]">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-[#0070AD]/10 text-[#0070AD] dark:bg-[#00C2FF]/10 dark:text-[#00C2FF] flex items-center justify-center font-bold">
+                ⚡
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>Live Profile Analysis Engine</span>
+                  {isLiveGithub && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                      ✓ Real GitHub Connected
+                    </span>
+                  )}
+                  {isLiveLeetCode && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                      ✓ Real LeetCode Connected
+                    </span>
+                  )}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Connect your real GitHub & LeetCode usernames to perform live API analysis against {selectedCompany} standards.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowApiKeyInput(!showApiKeyInput)}
+              className="text-xs text-[#0070AD] dark:text-[#00C2FF] hover:underline font-semibold flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+            >
+              <span>{showApiKeyInput ? 'Hide API Token' : '+ Add GitHub API Token (Optional)'}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1">
+                <Github className="w-3.5 h-3.5" />
+                <span>GitHub Username / URL</span>
+              </label>
+              <input
+                type="text"
+                value={githubHandle}
+                onChange={(e) => setGithubHandle(e.target.value)}
+                placeholder="e.g. torvalds or your username"
+                className="w-full px-3.5 py-2 text-xs bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0070AD]"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1">
+                <Code2 className="w-3.5 h-3.5 text-amber-500" />
+                <span>LeetCode Username / URL</span>
+              </label>
+              <input
+                type="text"
+                value={leetcodeHandle}
+                onChange={(e) => setLeetcodeHandle(e.target.value)}
+                placeholder="e.g. neal_wu or your username"
+                className="w-full px-3.5 py-2 text-xs bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0070AD]"
+              />
+            </div>
+
+            <div className="flex items-end">
+              <button
+                type="button"
+                onClick={() => void fetchAuditData()}
+                disabled={isRefreshing}
+                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0070AD] to-[#00C2FF] hover:opacity-95 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                <span>{isRefreshing ? 'Analyzing Live Profiles...' : 'Analyze Real Profiles 🚀'}</span>
+              </button>
+            </div>
+          </div>
+
+          {showApiKeyInput && (
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/10 space-y-1">
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 block">
+                GitHub Personal Access Token (Optional)
+              </label>
+              <input
+                type="password"
+                value={githubApiKey}
+                onChange={(e) => setGithubApiKey(e.target.value)}
+                placeholder="ghp_xxxxxxxxxxxxxxxxxxxx (increases rate limit to 5,000 requests/hr)"
+                className="w-full px-3.5 py-2 text-xs bg-white dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 rounded-lg text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-1 focus:ring-[#0070AD]"
+              />
+              <span className="text-[10px] text-slate-400 block">
+                Note: Standard public analysis works without a token. Token is only recommended for heavy repository indexing.
+              </span>
+            </div>
+          )}
         </div>
 
         {/* ── 🚀 SHIFT / SWITCH TABS: Git Project Analyser vs LeetCode Analyser ── */}
@@ -397,6 +568,15 @@ export const CodeIntelligencePage: React.FC = () => {
                   </div>
 
                   <div className="space-y-3">
+                    {githubAudit.projects.length === 0 && (
+                      <div className="p-8 text-center rounded-2xl bg-white dark:bg-[#0B1528] border border-dashed border-slate-300 dark:border-white/10 space-y-2">
+                        <FolderGit2 className="w-8 h-8 text-slate-400 mx-auto" />
+                        <h4 className="text-sm font-bold text-slate-800 dark:text-white">No Public Repositories Analyzed Yet</h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                          Enter your real GitHub username above and click <span className="font-semibold text-[#0070AD] dark:text-[#00C2FF]">Analyze Real Profiles 🚀</span> to import and evaluate your verified public repositories.
+                        </p>
+                      </div>
+                    )}
                     {githubAudit.projects.map((proj, idx) => (
                       <Card
                         key={idx}
@@ -464,9 +644,9 @@ export const CodeIntelligencePage: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider font-mono flex items-center gap-2">
                       <Boxes className="w-4 h-4 text-amber-500" />
-                      <span>Major Projects Thevai (Recommended to Add)</span>
+                      <span>Recommended Production Projects (Priority Additions)</span>
                     </h3>
-                    <span className="text-xs text-amber-500 font-bold">Priority for {primaryCompany}</span>
+                    <span className="text-xs text-amber-500 font-bold">Priority for {selectedCompany}</span>
                   </div>
 
                   <div className="space-y-3">
@@ -583,7 +763,7 @@ export const CodeIntelligencePage: React.FC = () => {
                     <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-white/[0.06]">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-700 dark:text-slate-300">
-                          Progress to {primaryCompany} Threshold ({benchmark.targetCount} problems)
+                          Progress to Recommended Target ({benchmark.targetCount} problems)
                         </span>
                         <span className="font-mono font-bold text-[#0070AD] dark:text-[#00C2FF]">
                           {progressPercent}%
@@ -613,13 +793,13 @@ export const CodeIntelligencePage: React.FC = () => {
                       <div>
                         <p className="text-sm font-bold">
                           {problemGap > 0
-                            ? `Screening Gap: +${problemGap} More Problems Needed for ${primaryCompany}`
-                            : `Benchmark Cleared for ${primaryCompany}!`}
+                            ? `Study Gap: +${problemGap} More Problems to Recommended Target`
+                            : `Recommended Benchmark Reached for ${selectedCompany}!`}
                         </p>
                         <p className="text-xs opacity-90 mt-1 leading-relaxed">
                           {problemGap > 0
-                            ? `Candidates securing offers at ${primaryCompany} (${benchmark.tier}) typically solve a median of ${benchmark.targetCount}+ questions with heavy coverage in Medium-level DSA.`
-                            : `Your ${leetcodeStats.totalSolved} solved problems put you above the median benchmark for ${primaryCompany}.`}
+                            ? `Recommended study target for ${selectedCompany} (${benchmark.tier}): ~${benchmark.targetCount} problems, focused on ${benchmark.focus}. This is a preparation benchmark, not an official cutoff.`
+                            : `You've reached the recommended study benchmark of ${benchmark.targetCount} problems for ${selectedCompany}.`}
                         </p>
                       </div>
                     </div>
@@ -631,17 +811,22 @@ export const CodeIntelligencePage: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider font-mono flex items-center gap-2">
                       <Flame className="w-4 h-4 text-rose-500" />
-                      <span>{primaryCompany} High Frequency Topics</span>
+                      <span>{selectedCompany} Recommended Focus Topics</span>
                     </h3>
-                    <span className="text-xs text-rose-500 font-bold">Interview Weightage</span>
+                    <span className="text-xs text-rose-500 font-bold">Study Priority</span>
                   </div>
 
                   <Card className="p-5 border-slate-200 dark:border-white/10 bg-white dark:bg-[#0B1528] space-y-3 shadow-sm">
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      To close your {problemGap} problem gap effectively, prioritize these topics tested in {primaryCompany} technical rounds:
+                      To close your {problemGap} problem gap effectively, prioritize these recommended focus topics for {selectedCompany} technical rounds:
                     </p>
 
                     <div className="space-y-2.5">
+                      {leetcodeStats.topicPriorities.length === 0 && (
+                        <p className="text-xs text-slate-400 dark:text-slate-500 py-2">
+                          Run a live LeetCode audit above to load recommended focus topics for {selectedCompany}.
+                        </p>
+                      )}
                       {leetcodeStats.topicPriorities.map((item, idx) => (
                         <div
                           key={idx}
@@ -654,7 +839,7 @@ export const CodeIntelligencePage: React.FC = () => {
                             </p>
                           </div>
                           <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md bg-[#0070AD]/10 text-[#0070AD] dark:bg-[#00C2FF]/10 dark:text-[#00C2FF]">
-                            {item.weight}
+                            {item.weight || item.priority}
                           </span>
                         </div>
                       ))}

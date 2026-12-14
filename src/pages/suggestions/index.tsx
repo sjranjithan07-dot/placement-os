@@ -4,21 +4,23 @@ import {
   Lightbulb,
   Send,
   MessageSquarePlus,
-  Sparkles,
   CheckCircle2,
   Clock,
   Building2,
+  ShieldCheck,
+  RefreshCw,
+  Icon,
+  Sparkles,
   Code2,
   Layers,
   Bug,
   MessageCircle,
-  ShieldCheck,
-  RefreshCw
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import api from '../../services/api';
+import { useAuthStore } from '../../store/authStore';
 
 export interface StudentSuggestion {
   id: string;
@@ -57,6 +59,7 @@ const TARGET_COMPANIES = [
 ];
 
 export const SuggestionBoxPage: React.FC = () => {
+  const { user } = useAuthStore();
   const [category, setCategory] = useState('feature');
   const [targetCompany, setTargetCompany] = useState('General Platform');
   const [title, setTitle] = useState('');
@@ -95,6 +98,13 @@ export const SuggestionBoxPage: React.FC = () => {
     setErrorNotice('');
 
     try {
+      // 1. Submit feedback to Spring Boot backend
+      await api.post('/api/feedback', {
+        feedback_message: message.trim(),
+        email: user?.email || '',
+      }).catch(() => {});
+
+      // 2. Also register in local suggestions
       const res = await api.post<StudentSuggestion>('/api/suggestions', {
         category,
         title: title.trim(),

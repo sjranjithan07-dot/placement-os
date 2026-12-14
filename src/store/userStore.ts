@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { UserProfile, SkillCategoryGroup } from '../types/user';
-import { MOCK_USER } from '../data/user';
+
 import api from '../services/api';
 
 export interface UserStoreState {
@@ -73,6 +73,8 @@ export const createBlankProfile = (): UserProfile => ({
 
 export const useUserStore = create<UserStoreState>()(
   persist(
+
+
     (set, get) => ({
       profile: createBlankProfile(),
       targetRole: '',
@@ -199,16 +201,16 @@ export const useUserStore = create<UserStoreState>()(
           const res = await api.get<UserProfile>('/api/profile');
           const remote = res.data;
           const rawSkills = (remote as any)?.skills;
-          const currentSkills = get().skills;
-          let safeSkills: SkillCategoryGroup = currentSkills;
+          const currState = get();
+          let safeSkills: SkillCategoryGroup = currState.skills;
           if (Array.isArray(rawSkills)) {
             safeSkills = {
-              ...currentSkills,
+              ...currState.skills,
               technical: rawSkills,
             };
           } else if (rawSkills && typeof rawSkills === 'object') {
             safeSkills = {
-              ...currentSkills,
+              ...currState.skills,
               ...rawSkills,
             };
           }
@@ -243,16 +245,16 @@ export const useUserStore = create<UserStoreState>()(
           const res = await api.put<UserProfile>('/api/profile', updates);
           const saved = res.data;
           const rawSkills = (saved as any)?.skills;
-          const currentSkills = get().skills;
-          let safeSkills: SkillCategoryGroup = currentSkills;
+          const currState = get();
+          let safeSkills: SkillCategoryGroup = currState.skills;
           if (Array.isArray(rawSkills)) {
             safeSkills = {
-              ...currentSkills,
+              ...currState.skills,
               technical: rawSkills,
             };
           } else if (rawSkills && typeof rawSkills === 'object') {
             safeSkills = {
-              ...currentSkills,
+              ...currState.skills,
               ...rawSkills,
             };
           }

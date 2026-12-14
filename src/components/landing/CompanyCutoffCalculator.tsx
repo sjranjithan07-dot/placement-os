@@ -1,20 +1,14 @@
 import React, { useState, useId } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+
 import { Link } from 'react-router-dom';
 import {
-  Building2,
-  TrendingUp,
   Sparkles,
   ArrowRight,
   ShieldCheck,
   AlertTriangle,
   CheckCircle2,
   Sliders,
-  DollarSign,
-  Layers,
-  ChevronRight,
   Target,
-  Zap,
 } from 'lucide-react';
 import AnimatedScore from '../animation/AnimatedScore';
 

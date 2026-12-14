@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ScreenType, QuestionData } from '../../types';
+import { ScreenType } from '../../types';
 import { MOCK_QUESTIONS } from '../../data/mockData';
 
 interface PracticeWorkspaceViewProps {

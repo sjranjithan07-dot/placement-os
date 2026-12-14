@@ -1,6 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Clock, Sparkles, CheckCircle2, Zap } from 'lucide-react';
+import {
+  ArrowRight,
+  Clock,
+  Zap,
+} from 'lucide-react';
 import Card from './Card';
 import Badge from './Badge';
 import Button from './Button';

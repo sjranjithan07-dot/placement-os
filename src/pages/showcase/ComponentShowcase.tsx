@@ -31,7 +31,6 @@ import {
 
 import {
   QuestionCard,
-  Timer,
   QuestionNavigator,
   AssessmentHeader,
   SubmitModal,
@@ -61,7 +60,16 @@ import {
   RadialChartWrapper,
 } from '../../components/charts';
 
-import { Sparkles, Terminal, Shield, Play, Layers, Compass, Code2, Video, BarChart3, Check } from 'lucide-react';
+import {
+  Sparkles,
+  Shield,
+  Play,
+  Layers,
+  Compass,
+  Code2,
+  Video,
+  BarChart3,
+} from 'lucide-react';
 
 export const ComponentShowcase: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState('all');

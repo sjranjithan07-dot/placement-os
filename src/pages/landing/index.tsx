@@ -18,8 +18,8 @@ import {
   Compass,
   Play,
   Eye,
-  Terminal,
   Menu,
+  Terminal,
 } from 'lucide-react';
 import { PlacementOSBrandLogo, CapgeminiThemeToggle } from '../../components/common/CapgeminiBrand';
 import { CorporateFooter } from '../../components/common/CorporateFooter';

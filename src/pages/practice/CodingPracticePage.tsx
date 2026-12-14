@@ -2,20 +2,12 @@ import React, { useState, useMemo } from 'react';
 import {
   Code2,
   Search,
-  Filter,
   CheckCircle2,
   Clock,
   Circle,
-  Play,
-  ArrowUpRight,
-  Sparkles,
-  Layers,
-  ChevronRight,
-  Terminal,
-  ExternalLink,
   X,
-  Bookmark,
-  TrendingUp,
+  Play,
+  Terminal,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -23,7 +15,7 @@ import Modal from '../../components/ui/Modal';
 import { useNavigate } from 'react-router-dom';
 
 import { MOCK_CODING_PROBLEMS, MOCK_TOPIC_STATS } from '../../data/coding';
-import { CodingProblem, TopicStatBreakdown } from '../../types/coding';
+import { CodingProblem } from '../../types/coding';
 
 export type PracticeProblem = CodingProblem;
 export const MOCK_PRACTICE_PROBLEMS = MOCK_CODING_PROBLEMS;
@@ -31,7 +23,7 @@ export const TOPIC_STATS = MOCK_TOPIC_STATS;
 
 export const CodingPracticePage: React.FC = () => {
   const navigate = useNavigate();
-  const [problems, setProblems] = useState<PracticeProblem[]>(MOCK_PRACTICE_PROBLEMS);
+  const [problems, setProblems] = useState<PracticeProblem[]>(() => MOCK_PRACTICE_PROBLEMS.map((p) => ({ ...p, status: 'Unsolved' })));
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTopic, setSelectedTopic] = useState<string>('All');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('All');
@@ -253,12 +245,12 @@ export const CodingPracticePage: React.FC = () => {
 
           {/* Company Filter */}
           <div>
-            <label htmlFor="filter-coding-company" className="text-[10px] uppercase font-mono text-[#636375] block mb-1">Company</label>
+            <label htmlFor="filter-coding-company" className="text-[10px] uppercase font-mono text-slate-500 dark:text-[#9CA3AF] block mb-1">Company</label>
             <select
               id="filter-coding-company"
               value={selectedCompany}
               onChange={(e) => setSelectedCompany(e.target.value)}
-              className="w-full bg-[#14141C] border border-[#242430] text-xs text-[#C0C0D4] rounded-lg px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              className="w-full bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-[#CBD5E1] rounded-lg px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
             >
               <option value="All">All Companies</option>
               <option value="Google">Google</option>
@@ -275,12 +267,12 @@ export const CodingPracticePage: React.FC = () => {
 
           {/* Language Filter */}
           <div>
-            <label htmlFor="filter-coding-language" className="text-[10px] uppercase font-mono text-[#636375] block mb-1">Language</label>
+            <label htmlFor="filter-coding-language" className="text-[10px] uppercase font-mono text-slate-500 dark:text-[#9CA3AF] block mb-1">Language</label>
             <select
               id="filter-coding-language"
               value={selectedLanguage}
               onChange={(e) => setSelectedLanguage(e.target.value)}
-              className="w-full bg-[#14141C] border border-[#242430] text-xs text-[#C0C0D4] rounded-lg px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              className="w-full bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-[#CBD5E1] rounded-lg px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
             >
               <option value="All">All Languages</option>
               <option value="TypeScript">TypeScript</option>
@@ -292,12 +284,12 @@ export const CodingPracticePage: React.FC = () => {
 
           {/* Status Filter */}
           <div>
-            <label htmlFor="filter-coding-status" className="text-[10px] uppercase font-mono text-[#636375] block mb-1">Status</label>
+            <label htmlFor="filter-coding-status" className="text-[10px] uppercase font-mono text-slate-500 dark:text-[#9CA3AF] block mb-1">Status</label>
             <select
               id="filter-coding-status"
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="w-full bg-[#14141C] border border-[#242430] text-xs text-[#C0C0D4] rounded-lg px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+              className="w-full bg-slate-50 dark:bg-[#070D18] border border-slate-200 dark:border-white/10 text-xs text-slate-800 dark:text-[#CBD5E1] rounded-lg px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
             >
               <option value="All">All Statuses</option>
               <option value="Solved">Solved</option>
@@ -310,7 +302,7 @@ export const CodingPracticePage: React.FC = () => {
 
       {/* Problem Cards List */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between text-xs text-[#8E8EA0] px-1">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#9CA3AF] px-1">
           <span>Showing {filteredProblems.length} challenges</span>
           <span>Click status icon to toggle progress</span>
         </div>
@@ -318,10 +310,10 @@ export const CodingPracticePage: React.FC = () => {
         {filteredProblems.map((problem) => {
           const diffBadge =
             problem.difficulty === 'Easy'
-              ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+              ? 'text-emerald-800 bg-emerald-100 border-emerald-300 dark:text-emerald-400 dark:bg-emerald-500/10 dark:border-emerald-500/30'
               : problem.difficulty === 'Medium'
-              ? 'text-amber-400 bg-amber-500/10 border-amber-500/30'
-              : 'text-rose-400 bg-rose-500/10 border-rose-500/30';
+              ? 'text-amber-800 bg-amber-100 border-amber-300 dark:text-amber-400 dark:bg-amber-500/10 dark:border-amber-500/30'
+              : 'text-rose-800 bg-rose-100 border-rose-300 dark:text-rose-400 dark:bg-rose-500/10 dark:border-rose-500/30';
 
           return (
             <div
@@ -422,7 +414,7 @@ export const CodingPracticePage: React.FC = () => {
 
         {filteredProblems.length === 0 && (
           <div className="p-8 text-center rounded-xl bg-[#0F0F14] border border-[#20202A]">
-            <p className="text-sm text-[#8E8EA0]">No challenges matched your filter criteria.</p>
+            <p className="text-sm text-slate-500 dark:text-[#9CA3AF]">No challenges matched your filter criteria.</p>
             <button
               type="button"
               onClick={() => {
@@ -451,7 +443,7 @@ export const CodingPracticePage: React.FC = () => {
         footer={
           activeProblemModal && (
             <div className="w-full flex items-center justify-between">
-              <span className="text-xs text-[#8E8EA0] flex items-center gap-1.5">
+              <span className="text-xs text-slate-500 dark:text-[#9CA3AF] flex items-center gap-1.5">
                 Status:
                 <strong className={`font-mono px-1.5 py-0.5 rounded border ${
                   activeProblemModal.status === 'Solved'
@@ -485,7 +477,7 @@ export const CodingPracticePage: React.FC = () => {
             <p className="text-xs text-[#A0A0B4] leading-relaxed">{activeProblemModal.description}</p>
 
             <div className="p-3.5 rounded-xl bg-[#08080C] border border-[#1E1E28]">
-              <div className="flex items-center justify-between text-xs text-[#8E8EA0] font-mono mb-2">
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-[#9CA3AF] font-mono mb-2">
                 <span>Solution Skeleton (TypeScript / O(N))</span>
                 <span className="text-emerald-400">Memory: O(1) aux</span>
               </div>

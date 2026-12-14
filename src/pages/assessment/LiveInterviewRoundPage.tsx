@@ -10,16 +10,13 @@ import {
   Volume2,
   VolumeX,
   Sparkles,
-  CheckCircle2,
   AlertCircle,
   ArrowRight,
-  ShieldCheck,
   RotateCcw,
   User,
-  MessageSquareQuote,
   History,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';

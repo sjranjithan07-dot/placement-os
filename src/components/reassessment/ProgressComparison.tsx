@@ -1,5 +1,9 @@
 import React from 'react';
-import { ArrowRight, CheckCircle2, TrendingUp, Calendar, Zap, ArrowDown } from 'lucide-react';
+import {
+  TrendingUp,
+  Calendar,
+  Zap,
+} from 'lucide-react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import { ReassessmentData } from '../../types/reassessment';

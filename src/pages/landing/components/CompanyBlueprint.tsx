@@ -1,7 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Badge } from '../../../components/ui/Badge';
 import { Card } from '../../../components/ui/Card';
-import { ChevronRight, ExternalLink } from 'lucide-react';
+import {
+  ChevronRight,
+  ExternalLink,
+} from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 

@@ -1,32 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, AnimatePresence, Variants } from 'framer-motion';
+import { motion, Variants } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowRight,
-  TrendingUp,
-  Target,
-  CheckCircle2,
-  Zap,
-  Info,
-  Layers,
-  ChevronRight,
-  Filter,
-  Sparkles,
-  Activity,
   Code2,
   Brain,
   Video,
   Play,
-  RotateCcw,
   Eye,
-  Calendar,
   Flame,
-  ShieldAlert,
+  Target,
+  Activity,
 } from 'lucide-react';
-import Card from '../../components/ui/Card';
 import Badge from '../../components/ui/Badge';
-import Button from '../../components/ui/Button';
 import SkillGapCard from '../../components/ui/SkillGapCard';
 import SkillProfile from '../../components/skills/SkillProfile';
 import { MOCK_TOP_SKILL_GAPS } from '../../data/skillData';

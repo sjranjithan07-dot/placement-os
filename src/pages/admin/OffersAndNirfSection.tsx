@@ -2,25 +2,19 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   Award,
   TrendingUp,
-  Download,
   CheckCircle2,
   XCircle,
   AlertTriangle,
   Clock,
   Search,
   RefreshCw,
-  Plus,
-  Building2,
-  GraduationCap,
-  Briefcase,
   FileSpreadsheet,
   Check,
   X,
-  ExternalLink,
-  ChevronDown
+  Plus,
+  Briefcase,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
-import Badge from '../../components/ui/Badge';
 import {
   institutionalService,
   Institution,

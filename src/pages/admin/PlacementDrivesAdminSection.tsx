@@ -4,18 +4,10 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Calendar,
-  DollarSign,
-  GraduationCap,
   Users,
-  CheckCircle2,
-  AlertTriangle,
   X,
-  ExternalLink,
   ChevronRight,
-  Clock,
-  Building2,
-  FileText
+  FileText,
 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Badge from '../../components/ui/Badge';
@@ -42,11 +34,12 @@ export const PlacementDrivesAdminSection: React.FC<PlacementDrivesAdminSectionPr
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
 
   // Create Drive Modal
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [driveForm, setDriveForm] = useState<CreateDriveInput>({
+  const [driveForm, setDriveForm] = useState<CreateDriveInput>(() => ({
     companyName: '',
     roleTitle: '',
     jobDescription: '',
@@ -55,7 +48,7 @@ export const PlacementDrivesAdminSection: React.FC<PlacementDrivesAdminSectionPr
     eligibleDepartments: institution.branches || [],
     applicationDeadline: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
     driveDate: new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16)
-  });
+  }));
 
   // Applicants Drawer / Modal
   const [activeDriveForApplicants, setActiveDriveForApplicants] = useState<PlacementDrive | null>(null);
@@ -79,6 +72,11 @@ export const PlacementDrivesAdminSection: React.FC<PlacementDrivesAdminSectionPr
   useEffect(() => {
     void fetchDrives();
   }, [fetchDrives]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const handleOpenCreateModal = () => {
     setDriveForm({
@@ -279,7 +277,7 @@ export const PlacementDrivesAdminSection: React.FC<PlacementDrivesAdminSectionPr
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredDrives.map((drive) => {
-            const isDeadlinePassed = new Date(drive.applicationDeadline).getTime() < Date.now();
+            const isDeadlinePassed = new Date(drive.applicationDeadline).getTime() < currentTime;
             return (
               <div
                 key={drive.id}

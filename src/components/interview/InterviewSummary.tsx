@@ -1,7 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Award, ArrowRight, RotateCcw, AlertTriangle, CheckCircle2, Zap, Trophy } from 'lucide-react';
+import {
+  ArrowRight,
+  RotateCcw,
+  AlertTriangle,
+  Zap,
+  Trophy,
+} from 'lucide-react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';

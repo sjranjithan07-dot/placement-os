@@ -1,10 +1,10 @@
 import { CodingProblem, TopicStatBreakdown } from '../types/coding';
 
 export const MOCK_TOPIC_STATS: TopicStatBreakdown[] = [
-  { name: 'Arrays', easy: 24, medium: 41, hard: 17, total: 82, solvedCount: 42 },
-  { name: 'Dynamic Programming', easy: 10, medium: 28, hard: 22, total: 60, solvedCount: 26 },
-  { name: 'Trees & Graphs', easy: 15, medium: 34, hard: 19, total: 68, solvedCount: 31 },
-  { name: 'Sliding Window', easy: 12, medium: 25, hard: 11, total: 48, solvedCount: 22 },
+  { name: 'Arrays', easy: 24, medium: 41, hard: 17, total: 82, solvedCount: 0 },
+  { name: 'Dynamic Programming', easy: 10, medium: 28, hard: 22, total: 60, solvedCount: 0 },
+  { name: 'Trees & Graphs', easy: 15, medium: 34, hard: 19, total: 68, solvedCount: 0 },
+  { name: 'Sliding Window', easy: 12, medium: 25, hard: 11, total: 48, solvedCount: 0 },
 ];
 
 export const MOCK_CODING_PROBLEMS: CodingProblem[] = [
@@ -15,7 +15,7 @@ export const MOCK_CODING_PROBLEMS: CodingProblem[] = [
     topic: 'Arrays',
     companies: ['Google', 'Amazon', 'Adobe', 'TCS'],
     acceptance: '52.4%',
-    status: 'Solved',
+    status: 'Unsolved',
     languages: ['TypeScript', 'Python', 'C++', 'Java'],
     description:
       'Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target. You may assume each input has exactly one solution.',
@@ -36,7 +36,7 @@ export const MOCK_CODING_PROBLEMS: CodingProblem[] = [
     topic: 'Sliding Window',
     companies: ['Google', 'Amazon', 'Microsoft', 'Freshworks'],
     acceptance: '34.8%',
-    status: 'Solved',
+    status: 'Unsolved',
     languages: ['TypeScript', 'Python', 'C++'],
     description:
       'Find the length of the longest substring without repeating characters using an optimal sliding window with a character frequency/index map.',
@@ -56,7 +56,7 @@ export const MOCK_CODING_PROBLEMS: CodingProblem[] = [
     topic: 'Arrays',
     companies: ['Google', 'Amazon', 'Microsoft'],
     acceptance: '61.2%',
-    status: 'In Progress',
+    status: 'Unsolved',
     languages: ['C++', 'Java', 'Python'],
     description:
       'Given n non-negative integers representing an elevation map where width of each bar is 1, compute how much water it can trap after raining.',
@@ -86,7 +86,7 @@ export const MOCK_CODING_PROBLEMS: CodingProblem[] = [
     topic: 'Dynamic Programming',
     companies: ['Amazon', 'Adobe', 'Infosys', 'Accenture'],
     acceptance: '44.5%',
-    status: 'Solved',
+    status: 'Unsolved',
     languages: ['Python', 'C++', 'Java'],
     description:
       'You are given an integer array coins representing coins of different denominations and an integer amount. Return fewest coins to make that amount.',
@@ -112,7 +112,7 @@ export const MOCK_CODING_PROBLEMS: CodingProblem[] = [
     topic: 'Trees & Graphs',
     companies: ['Google', 'Amazon', 'Microsoft', 'Freshworks'],
     acceptance: '47.2%',
-    status: 'In Progress',
+    status: 'Unsolved',
     languages: ['TypeScript', 'Python', 'C++'],
     description:
       'Determine if it is possible for you to finish all courses given the prerequisites dependency graph.',
@@ -125,7 +125,7 @@ export const MOCK_CODING_PROBLEMS: CodingProblem[] = [
     topic: 'Arrays',
     companies: ['Zoho', 'TCS', 'Infosys', 'Accenture'],
     acceptance: '54.7%',
-    status: 'Solved',
+    status: 'Unsolved',
     languages: ['TypeScript', 'Python', 'C++', 'Java'],
     description:
       'Find maximum profit you can achieve from single buy and single sell transactions in array prices.',
@@ -151,7 +151,7 @@ export const MOCK_CODING_PROBLEMS: CodingProblem[] = [
     topic: 'Linked Lists',
     companies: ['Google', 'Amazon', 'Microsoft'],
     acceptance: '51.9%',
-    status: 'In Progress',
+    status: 'Unsolved',
     languages: ['C++', 'Java', 'Python'],
     description:
       'You are given an array of k linked-lists lists, each linked-list is sorted in ascending order. Merge all into one sorted list.',
@@ -164,7 +164,7 @@ export const MOCK_CODING_PROBLEMS: CodingProblem[] = [
     topic: 'Stack & Queue',
     companies: ['Zoho', 'TCS', 'Accenture', 'Infosys'],
     acceptance: '40.6%',
-    status: 'Solved',
+    status: 'Unsolved',
     languages: ['TypeScript', 'Python', 'C++', 'Java'],
     description:
       'Given a string s containing just characters ()[]{}, determine if input string is valid using stack lifo order.',

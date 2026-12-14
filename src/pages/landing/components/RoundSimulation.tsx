@@ -1,6 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { Badge } from '../../../components/ui/Badge';
-import { Brain, Code2, MonitorPlay, Bot, Users } from 'lucide-react';
+import {
+  Icon,
+  Brain,
+  Code2,
+  MonitorPlay,
+  Bot,
+  Users,
+} from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 

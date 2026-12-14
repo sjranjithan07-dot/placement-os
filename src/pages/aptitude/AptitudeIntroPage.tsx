@@ -9,14 +9,13 @@ import {
   ArrowRight,
   Shield,
   Award,
-  Layers,
   Sparkles,
+  ArrowLeft,
+  Icon,
   BarChart2,
   BrainCircuit,
   FileText,
   PieChart,
-  ArrowLeft,
-  Flame,
 } from 'lucide-react';
 
 import Card from '../../components/ui/Card';

@@ -179,7 +179,7 @@ public class GoogleAuthController {
             String userId = provisionOrUpdateGoogleUser(email, name);
 
             // Generate PlacementOS 2-part HMAC token
-            String placementToken = issueToken(userId);
+            String placementToken = issueToken(userId, email, name);
 
             log.info("Google authentication successful in Spring Boot for user={} (id={})", email, userId);
             response.sendRedirect(frontendUrl + "/auth/google/callback?token=" + URLEncoder.encode(placementToken, StandardCharsets.UTF_8));
@@ -225,7 +225,7 @@ public class GoogleAuthController {
             }
 
             String userId = provisionOrUpdateGoogleUser(email, name);
-            String token = issueToken(userId);
+            String token = issueToken(userId, email, name);
 
             Map<String, Object> userMap = Map.of(
                     "id", userId,
@@ -252,17 +252,33 @@ public class GoogleAuthController {
     public void demoGoogleLogin(
             @RequestParam(value = "email", defaultValue = "s.j.ranjithan.07@gmail.com") String email,
             @RequestParam(value = "name", defaultValue = "Ranjithan S J") String name,
+            HttpServletRequest request,
             HttpServletResponse response) throws IOException {
 
+        String targetFrontend = resolveFrontendUrl(request);
         try {
-            String userId = provisionOrUpdateGoogleUser(email.toLowerCase(Locale.ROOT).trim(), name.trim());
-            String token = issueToken(userId);
-            log.info("Demo Google login executed in Spring Boot for {}", email);
-            response.sendRedirect(frontendUrl + "/auth/google/callback?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8));
+            String cleanEmail = email.toLowerCase(Locale.ROOT).trim();
+            String cleanName = name.trim();
+            String userId = provisionOrUpdateGoogleUser(cleanEmail, cleanName);
+            String token = issueToken(userId, cleanEmail, cleanName);
+            log.info("Demo Google login executed in Spring Boot for {}", cleanEmail);
+            response.sendRedirect(targetFrontend + "/auth/google/callback?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8));
         } catch (Exception e) {
             log.error("Demo Google login failed: {}", e.getMessage(), e);
-            response.sendRedirect(frontendUrl + "/login?error=" + URLEncoder.encode("Demo login failed: " + e.getMessage(), StandardCharsets.UTF_8));
+            response.sendRedirect(targetFrontend + "/login?error=" + URLEncoder.encode("Demo login failed: " + e.getMessage(), StandardCharsets.UTF_8));
         }
+    }
+
+    private String resolveFrontendUrl(HttpServletRequest request) {
+        String referer = request.getHeader("Referer");
+        if (referer != null && (referer.startsWith("http://127.0.0.1:5173") || referer.startsWith("http://localhost:5173"))) {
+            return referer.startsWith("http://127.0.0.1:5173") ? "http://127.0.0.1:5173" : "http://localhost:5173";
+        }
+        String forwardedHost = request.getHeader("X-Forwarded-Host");
+        if (forwardedHost != null && forwardedHost.contains("127.0.0.1")) {
+            return "http://127.0.0.1:5173";
+        }
+        return frontendUrl;
     }
 
     private String provisionOrUpdateGoogleUser(String email, String name) {
@@ -316,8 +332,21 @@ public class GoogleAuthController {
     }
 
     public String issueToken(String userId) throws Exception {
+        return issueToken(userId, null, null);
+    }
+
+    public String issueToken(String userId, String email, String name) throws Exception {
         long exp = Instant.now().getEpochSecond() + 604800; // 7 days validity
-        String claimsJson = mapper.writeValueAsString(Map.of("sub", userId, "exp", exp));
+        Map<String, Object> claims = new LinkedHashMap<>();
+        claims.put("sub", userId);
+        if (email != null && !email.isBlank()) {
+            claims.put("email", email.toLowerCase(Locale.ROOT).trim());
+        }
+        if (name != null && !name.isBlank()) {
+            claims.put("name", name.trim());
+        }
+        claims.put("exp", exp);
+        String claimsJson = mapper.writeValueAsString(claims);
         String payload = Base64.getUrlEncoder().withoutPadding().encodeToString(claimsJson.getBytes(StandardCharsets.UTF_8));
 
         Mac mac = Mac.getInstance("HmacSHA256");

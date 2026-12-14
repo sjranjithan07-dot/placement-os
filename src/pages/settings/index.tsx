@@ -1,23 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import {
   Settings,
+  Shield,
+  ExternalLink,
+  CheckCircle2,
+  Trash2,
+  Icon,
   User,
   Palette,
   Bell,
-  Shield,
   Lock,
   Link2,
   Sparkles,
   Sliders,
-  CheckCircle2,
-  Moon,
-  Sun,
-  Check,
-  AlertTriangle,
-  RefreshCw,
-  Trash2,
-  Terminal,
-  ExternalLink,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -65,7 +60,7 @@ export const SettingsPage: React.FC = () => {
     if (profile.email || user?.email) setEmail(profile.email || user?.email || '');
     if (profile.college) setCollege(profile.college);
     if (profile.degree) setDegree(profile.degree);
-    if (profile.branch) setBranch(profile.branch);
+    if (profile.branch || profile.department) setBranch(profile.branch || profile.department || '');
     if (profile.graduationYear) setGraduationYear(profile.graduationYear);
     if (profile.cgpa) setCgpa(profile.cgpa);
     if (profile.targetRole) setTargetRole(profile.targetRole);
@@ -276,32 +271,35 @@ export const SettingsPage: React.FC = () => {
                     <label htmlFor="settings-degree-select" className="text-xs text-[#8E8EA0] block mb-1 font-medium">
                       Degree
                     </label>
-                    <select
+<select
                       id="settings-degree-select"
                       value={degree}
                       onChange={(e) => setDegree(e.target.value)}
                       className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-[#C0C0D0] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
                     >
-                      <option value="B.Tech">B.Tech / B.E.</option>
-                      <option value="M.Tech">M.Tech / M.E.</option>
-                      <option value="BCA/MCA">BCA / MCA</option>
-                      <option value="B.Sc/M.Sc">B.Sc / M.Sc</option>
+                      <option value="B.Tech / B.E.">B.Tech / B.E.</option>
+                      <option value="B.Sc / BCA">B.Sc / BCA</option>
+                      <option value="M.Tech / M.E.">M.Tech / M.E.</option>
+                      <option value="MCA / M.Sc">MCA / M.Sc</option>
+                      <option value="Other">Other</option>
                     </select>
                   </div>
                   <div>
                     <label htmlFor="settings-gradyear-select" className="text-xs text-[#8E8EA0] block mb-1 font-medium">
                       Graduation Year
                     </label>
-                    <select
+<select
                       id="settings-gradyear-select"
                       value={graduationYear}
                       onChange={(e) => setGraduationYear(e.target.value)}
                       className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-[#C0C0D0] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
                     >
+                      <option value="2024">2024</option>
                       <option value="2025">2025</option>
                       <option value="2026">2026</option>
                       <option value="2027">2027</option>
                       <option value="2028">2028</option>
+                      <option value="2029">2029</option>
                     </select>
                   </div>
                   <div>
@@ -323,17 +321,17 @@ export const SettingsPage: React.FC = () => {
                   <label htmlFor="settings-targetrole-select" className="text-xs text-[#8E8EA0] block mb-1 font-medium">
                     Target Placement Role
                   </label>
-                  <select
+<select
                     id="settings-targetrole-select"
                     value={targetRole}
                     onChange={(e) => setTargetRole(e.target.value)}
                     className="w-full bg-[#14141C] border border-[#242432] rounded-xl px-3.5 py-2 text-xs text-[#C0C0D0] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus:border-primary-500"
                   >
-                    <option value="Software Engineer">Software Engineer (DSA & System Design)</option>
-                    <option value="Full Stack Developer">Full Stack Developer (React & APIs)</option>
-                    <option value="Backend Developer">Backend Developer (Distributed Systems)</option>
-                    <option value="Data Analyst">Data Analyst (SQL & Business Modeling)</option>
-                    <option value="AI/ML Engineer">AI/ML Engineer (Python & Neural Networks)</option>
+                    <option value="Software Engineer (DSA & System Design)">Software Engineer (DSA & System Design)</option>
+                    <option value="Full Stack Developer (React & APIs)">Full Stack Developer (React & APIs)</option>
+                    <option value="Backend Developer (Distributed Systems)">Backend Developer (Distributed Systems)</option>
+                    <option value="Data Analyst (SQL & Business Modeling)">Data Analyst (SQL & Business Modeling)</option>
+                    <option value="AI/ML Engineer (Python & Neural Networks)">AI/ML Engineer (Python & Neural Networks)</option>
                   </select>
                 </div>
 
@@ -367,6 +365,7 @@ export const SettingsPage: React.FC = () => {
                           college,
                           degree,
                           branch,
+                          department: branch,
                           graduationYear,
                           cgpa,
                           targetRole,

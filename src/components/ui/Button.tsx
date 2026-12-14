@@ -1,6 +1,8 @@
 import React from 'react';
 import { motion, HTMLMotionProps } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import {
+  Loader2,
+} from 'lucide-react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'ai';

@@ -1,5 +1,7 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import {
+  ArrowRight,
+} from 'lucide-react';
 import ImprovementIndicator from './ImprovementIndicator';
 
 export interface BeforeAfterScoreProps {

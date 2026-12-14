@@ -1,6 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Lock, Clock, ArrowRight, Play } from 'lucide-react';
+import {
+  Check,
+  Lock,
+  Clock,
+  ArrowRight,
+} from 'lucide-react';
 import Badge from './Badge';
 import Button from './Button';
 import { DailyPlanItem } from '../../services/roadmapService';

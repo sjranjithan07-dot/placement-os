@@ -1,28 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence, Variants } from 'framer-motion';
+import { motion, Variants } from 'framer-motion';
 import {
-  Brain,
-  Terminal,
-  Mic,
-  FileText,
   Building2,
   Target,
-  Compass,
   Sparkles,
-  TrendingUp,
   CheckCircle2,
   Play,
   ArrowRight,
   ShieldCheck,
-  Activity,
-  Layers,
-  Zap,
-  BarChart2,
-  Clock,
-  Eye,
   Star,
   AlertTriangle,
+  Activity,
+  Clock,
+  Brain,
+  Terminal,
+  Mic,
+  FileText,
+  Compass,
+  TrendingUp,
 } from 'lucide-react';
 import { useUserStore } from '../../store/userStore';
 import { useAuthStore } from '../../store/authStore';
@@ -93,19 +89,20 @@ export const DashboardPage: React.FC = () => {
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [showDemoPreview, setShowDemoPreview] = useState(false);
   const [isTargetModalOpen, setIsTargetModalOpen] = useState(false);
+  const [targetsRefreshTick, setTargetsRefreshTick] = useState(0);
   const [dashboardData, setDashboardData] = useState<DashboardResponse | null>(null);
   const [isSwitchingCompany, setIsSwitchingCompany] = useState(false);
 
   const storeTargetCompanies = useUserStore((s) => s.targetCompanies);
-  const rawCompanies = dashboardData?.target_companies?.length
-    ? dashboardData.target_companies
-    : profile.targetCompanies?.length
+  const rawCompanies = profile.targetCompanies?.length
     ? profile.targetCompanies
     : storeTargetCompanies?.length
     ? storeTargetCompanies
+    : dashboardData?.target_companies?.length
+    ? dashboardData.target_companies
     : ['amazon', 'google', 'tcs'];
 
-  const companies = Array.from(new Set(rawCompanies.map(c => c.toLowerCase()))).slice(0, 3);
+  const companies = Array.from(new Set(rawCompanies.map(c => c.toLowerCase())));
   const primaryCompany = (dashboardData?.primary_company || profile.targetCompany || companies[0] || 'amazon').toLowerCase();
   const activeCompany = (urlCompany && companies.includes(urlCompany))
     ? urlCompany
@@ -177,7 +174,7 @@ export const DashboardPage: React.FC = () => {
       });
 
     return () => { active = false; };
-  }, [urlCompany, activeCompany, isAuthenticated]);
+  }, [urlCompany, activeCompany, isAuthenticated, targetsRefreshTick]);
 
   const handleSwitchCompany = (companyId: string) => {
     const cId = companyId.toLowerCase();
@@ -369,7 +366,7 @@ export const DashboardPage: React.FC = () => {
           <p className="text-xs sm:text-sm text-slate-600 dark:text-[#9E9EB2] mt-1.5 flex items-center gap-2 flex-wrap">
             <span className="text-slate-900 dark:text-white font-medium">{role}</span>
             <span className="text-slate-400 dark:text-[#444455]">•</span>
-            <span>Targeting: <span className="text-[#0070AD] dark:text-primary-300 font-medium">{companies.slice(0, 3).join(', ')}</span></span>
+            <span>Targeting: <span className="text-[#0070AD] dark:text-primary-300 font-medium">{companies.join(', ')}</span></span>
           </p>
         </div>
 
@@ -380,7 +377,7 @@ export const DashboardPage: React.FC = () => {
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-[#0B1528] border border-slate-200 dark:border-white/10 hover:border-[#0070AD]/40 dark:hover:border-[#00C2FF]/40 text-xs font-semibold text-slate-700 dark:text-white transition-all shadow-sm cursor-pointer"
           >
             <Building2 className="w-3.5 h-3.5 text-[#0070AD] dark:text-[#00C2FF]" />
-            <span>Target Companies ({companies.length}/3)</span>
+            <span>Target Companies ({companies.length})</span>
           </button>
           <Link
             to="/app/assessment"
@@ -404,7 +401,7 @@ export const DashboardPage: React.FC = () => {
                 <Building2 className="w-4 h-4" />
               </span>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Company Blueprint Engine ({companies.length}/3 Targets)
+                Company Blueprint Engine ({companies.length} Targets)
               </h3>
               <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400">
                 Live Blueprint Weights
@@ -415,14 +412,6 @@ export const DashboardPage: React.FC = () => {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsTargetModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#0070AD] dark:text-[#00C2FF] bg-[#0070AD]/10 dark:bg-[#00C2FF]/10 hover:bg-[#0070AD]/20 border border-[#0070AD]/20 transition-all cursor-pointer whitespace-nowrap self-start sm:self-auto"
-          >
-            <Target className="w-3.5 h-3.5" />
-            <span>Manage Target Companies</span>
-          </button>
         </div>
 
         {/* Company Selector Tabs */}
@@ -505,9 +494,19 @@ export const DashboardPage: React.FC = () => {
                   </span>
                   <span>{dashboardData?.company_name || skillGap?.company_name || activeCompany.toUpperCase()} Formula Calibration:</span>
                 </div>
-                <p className="text-[11px] font-mono text-[#0070AD] dark:text-[#00C2FF] font-semibold bg-white dark:bg-[#070D18] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#1E293B] shadow-inner">
-                  {dashboardData?.formula || skillGap?.formula}
-                </p>
+                {(() => {
+                  const formulaText = dashboardData?.formula || skillGap?.formula || '';
+                  const hasScores = !formulaText.includes('N/A') && readiness !== null;
+                  return hasScores ? (
+                    <p className="text-[11px] font-mono text-[#0070AD] dark:text-[#00C2FF] font-semibold bg-white dark:bg-[#070D18] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#1E293B] shadow-inner">
+                      {formulaText}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 bg-white dark:bg-[#070D18] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-[#1E293B]">
+                      Complete your first diagnostic — your readiness score calibrates automatically from these weights.
+                    </p>
+                  );
+                })()}
                 <div className="flex items-center gap-2 text-[10px] text-slate-500 font-medium">
                   <span>Aptitude: <b className="text-slate-700 dark:text-slate-300">{Math.round(((dashboardData?.blueprint_weights?.aptitude ?? skillGap?.weights?.aptitude) || 0) * 100)}%</b></span>
                   <span>•</span>
@@ -970,6 +969,7 @@ export const DashboardPage: React.FC = () => {
         isOpen={isTargetModalOpen}
         onClose={() => setIsTargetModalOpen(false)}
         onSaved={(_newTargets, primary) => {
+          setTargetsRefreshTick((t) => t + 1);
           if (primary) {
             setSearchParams({ company: primary });
           }

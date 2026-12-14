@@ -1,6 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { Badge } from '../../../components/ui/Badge';
-import { Check, Clock, Lock } from 'lucide-react';
+import {
+  Check,
+  Clock,
+  Lock,
+} from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 

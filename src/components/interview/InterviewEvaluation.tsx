@@ -1,6 +1,11 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { CheckCircle2, AlertTriangle, ArrowRight, Sparkles, Brain, Award } from 'lucide-react';
+import {
+  CheckCircle2,
+  AlertTriangle,
+  ArrowRight,
+  Sparkles,
+} from 'lucide-react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';

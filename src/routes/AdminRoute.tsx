@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { Navigate, useLocation, Outlet } from 'react-router-dom';
+import React, { lazy, useEffect, useState } from 'react';
+import { Outlet } from 'react-router-dom';
 import { useAuthStore, isAdminUser } from '../store/authStore';
-import NotFoundPage from '../pages/error/NotFoundPage';
+
+const NotFoundPage = lazy(() => import('../pages/error/NotFoundPage'));
 
 export interface AdminRouteProps {
   children?: React.ReactNode;
@@ -16,7 +17,6 @@ export interface AdminRouteProps {
  */
 export const AdminRoute: React.FC<AdminRouteProps> = ({ children }) => {
   const { isAuthenticated, user, verifySession } = useAuthStore();
-  const location = useLocation();
   const [isValidating, setIsValidating] = useState<boolean>(true);
 
   useEffect(() => {

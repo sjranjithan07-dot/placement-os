@@ -1,7 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
+import {
+  Mail,
+  Lock,
+  AlertCircle,
+  CheckCircle2,
+} from 'lucide-react';
 import { useAuthStore, isAdminUser, isCandidateOnboarded, useUserStore } from '../../store';
 import { PlacementOSAceIcon } from '../../components/common/CapgeminiBrand';
 
@@ -73,16 +78,9 @@ export const LoginPage: React.FC = () => {
           return;
         }
 
-        const userProfile = useUserStore.getState().profile;
-        const hasCompletedOnboarding = isCandidateOnboarded(loggedUser, userProfile);
-
-        if (from && from !== '/app/dashboard' && from !== '/app') {
-          navigate(from, { replace: true });
-        } else if (!hasCompletedOnboarding) {
-          navigate('/onboarding', { replace: true });
-        } else {
-          navigate('/app/dashboard', { replace: true });
-        }
+        // Check if candidate already completed 6-step onboarding
+        const profile = useUserStore.getState().profile;
+        navigate(isCandidateOnboarded(loggedUser, profile) ? '/app/dashboard' : '/onboarding', { replace: true });
       }, 500);
     } else {
       setErrorMsg(res.error || 'Invalid credentials. Please try again.');
@@ -246,19 +244,6 @@ export const LoginPage: React.FC = () => {
         >
           <GoogleIcon />
           <span>Continue with Google</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setErrorMsg('');
-            window.location.assign('/api/auth/google/demo');
-          }}
-          disabled={isLoading || isSuccess}
-          className="w-full flex items-center justify-center gap-2 bg-slate-50 dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] text-slate-600 dark:text-slate-300 font-medium text-[11px] py-1.5 rounded-xl transition-all border border-slate-200/70 dark:border-white/[0.06] cursor-pointer"
-        >
-          <span className="w-1.5 h-1.5 rounded-full bg-[#00C2FF] animate-pulse" />
-          <span>Quick Google Test Login (s.j.ranjithan.07@gmail.com)</span>
         </button>
       </div>
     </motion.div>

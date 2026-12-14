@@ -1,6 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, AlertTriangle } from 'lucide-react';
+import {
+  ArrowRight,
+} from 'lucide-react';
 import Card from './Card';
 import Badge from './Badge';
 import Button from './Button';

@@ -10,11 +10,8 @@ import {
   Shield,
   Award,
   Terminal,
-  FileCode,
   ArrowLeft,
   Sparkles,
-  Layers,
-  AlertCircle,
 } from 'lucide-react';
 
 import Card from '../../components/ui/Card';

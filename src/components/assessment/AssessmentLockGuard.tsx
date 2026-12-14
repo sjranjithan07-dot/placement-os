@@ -1,17 +1,10 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Lock,
-  Unlock,
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
-  ShieldAlert,
-  Sparkles,
-  Code2,
-  Video,
-  FileCheck,
-  RotateCcw,
 } from 'lucide-react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
@@ -28,12 +21,6 @@ export const AssessmentLockGuard: React.FC<AssessmentLockGuardProps> = ({ type, 
   const {
     aptitudePassed,
     codingPassed,
-    passAptitude,
-    failAptitude,
-    passCoding,
-    failCoding,
-    unlockAllAssessments,
-    resetAssessmentProgress,
   } = useAssessmentStore();
 
   const [bypassed, setBypassed] = React.useState(false);

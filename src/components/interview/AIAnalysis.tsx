@@ -1,7 +1,13 @@
 import React from 'react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
-import { Sparkles, Gauge, Mic, Eye, Zap } from 'lucide-react';
+import {
+  Sparkles,
+  Gauge,
+  Mic,
+  Eye,
+  Zap,
+} from 'lucide-react';
 
 export interface AIAnalysisMetric {
   label: string;

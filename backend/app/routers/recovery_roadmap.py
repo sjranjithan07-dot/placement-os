@@ -1,16 +1,30 @@
 """Router for AI-Powered 7-Day Placement Recovery & Multi-Company Preparation Roadmap.
-Tagline: Fail. Learn. Improve. Prepare. Attempt Again.
+Features:
+- Round-adaptive generation (Round 1 Aptitude, Round 2 Coding & DSA, Round 3 Tech & HR Interview)
+- Rich daily learning materials, practice questions, and daily mini-assessments
+- Company-wise placement roadmaps (Tier 1 & Tier 2) with 8-stage preparation blueprints
+- Company Switching Feature (calculates skill delta between recruiters)
+- Immutable recovery roadmap history (never overwrites previous attempts)
+- Empty state preserved until an assessment failure actually occurs
 """
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Optional
 from uuid import uuid4
+import json
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..database import connection, dump, load
+from ..services.company_roadmaps import (
+    TIER_1_COMPANIES,
+    TIER_2_COMPANIES,
+    COMPANY_ROADMAP_SPECS,
+    get_company_spec,
+    compute_company_switching_delta,
+)
+from ..services.recovery_roadmap_adaptive import generate_round_specific_7day_roadmap
 from ..services.recovery_roadmap import (
     DEFAULT_COMPANIES,
-    generate_multi_company_recovery_plan,
     get_company_meta,
 )
 from .deps import current_user
@@ -23,17 +37,18 @@ class SelectCompaniesIn(BaseModel):
     target_role: str = Field(default='Software Developer', max_length=100)
 
 
-class GenerateRoadmapIn(BaseModel):
-    companies: list[str] = []
-    target_role: str = 'Software Developer'
-    assessment_score: float = 48.0
-    topic_scores: dict[str, float] = {
-        'Quantitative Aptitude': 40.0,
-        'Logical Reasoning': 55.0,
-        'Java Programming': 35.0,
-        'DBMS': 70.0,
-        'Verbal Ability': 80.0,
-    }
+class TriggerFailureIn(BaseModel):
+    company: str = 'TCS'
+    failed_round_number: int = Field(default=1, ge=1, le=3)
+    score: float = Field(default=45.0, ge=0.0, le=100.0)
+    topic_scores: Optional[dict[str, float]] = None
+    failure_reason: Optional[str] = None
+
+
+class DeltaSwitchIn(BaseModel):
+    source_company: str
+    target_company: str
+    learned_skills: list[str] = []
 
 
 class ToggleTaskIn(BaseModel):
@@ -52,6 +67,28 @@ class Day7MockSubmitIn(BaseModel):
     }
 
 
+@router.get('/company-specs')
+def get_company_specifications():
+    """Returns Tier 1 and Tier 2 company roadmap specifications."""
+    return {
+        'tier1': TIER_1_COMPANIES,
+        'tier2': TIER_2_COMPANIES,
+        'specs': COMPANY_ROADMAP_SPECS,
+        'status': 200,
+    }
+
+
+@router.post('/delta-switch')
+def calculate_switching_delta(payload: DeltaSwitchIn):
+    """Computes missing skills and transition roadmap when switching between companies."""
+    delta = compute_company_switching_delta(
+        source_company=payload.source_company,
+        target_company=payload.target_company,
+        learned_skills=payload.learned_skills,
+    )
+    return {'data': delta, 'status': 200}
+
+
 @router.get('/companies')
 def list_supported_companies():
     """List supported companies for multi-company preparation."""
@@ -63,14 +100,12 @@ def select_companies(payload: SelectCompaniesIn, user: dict = Depends(current_us
     """Persist multiple target companies for the candidate."""
     now = datetime.now(UTC).isoformat()
     with connection() as db:
-        # Clear previous selections and save new
         db.execute('DELETE FROM company_selections WHERE user_id=?', (user['id'],))
         for cid in payload.companies:
             db.execute(
                 'INSERT INTO company_selections VALUES (?,?,?,?,?)',
                 (str(uuid4()), user['id'], cid.lower(), payload.target_role, now),
             )
-        # Also update profile targetCompanies for system-wide sync
         row = db.execute('SELECT payload FROM profiles WHERE user_id=?', (user['id'],)).fetchone()
         if row:
             pdata = load(row['payload'])
@@ -90,7 +125,9 @@ def select_companies(payload: SelectCompaniesIn, user: dict = Depends(current_us
 
 @router.get('/current')
 def get_current_roadmap(user: dict = Depends(current_user)):
-    """Retrieve the candidate's active 7-day multi-company recovery roadmap."""
+    """Retrieve candidate's active 7-day recovery roadmap.
+    Returns None if no recovery roadmap has been generated yet (empty state preserved).
+    """
     with connection() as db:
         row = db.execute(
             'SELECT payload FROM recovery_roadmaps WHERE user_id=? ORDER BY created_at DESC LIMIT 1',
@@ -98,129 +135,78 @@ def get_current_roadmap(user: dict = Depends(current_user)):
         ).fetchone()
 
         if not row:
-            # Check user's selected companies or profile
-            p_row = db.execute('SELECT payload FROM profiles WHERE user_id=?', (user['id'],)).fetchone()
-            pdata = load(p_row['payload']) if p_row else {}
-            target_companies = pdata.get('targetCompanies') or ['TCS', 'Infosys', 'Accenture', 'Cognizant']
-            target_role = pdata.get('targetRole') or 'Software Developer'
+            # Strictly do NOT auto-generate a dummy failure plan
+            return {'data': None, 'status': 200, 'message': 'No recovery roadmap available yet.'}
 
-            # Query real attempts from attempts table
-            attempts = db.execute(
-                'SELECT score, breakdown FROM attempts WHERE user_id=? ORDER BY created_at DESC LIMIT 10',
-                (user['id'],)
-            ).fetchall()
-
-            if attempts:
-                scores = [a['score'] for a in attempts]
-                avg_score = round(sum(scores) / len(scores), 1)
-                
-                # Aggregate real topic scores from attempts
-                real_topic_scores: dict[str, list[float]] = {}
-                for a in attempts:
-                    b_data = load(a['breakdown'])
-                    ts = b_data.get('topic_scores', {})
-                    for topic, sc in ts.items():
-                        real_topic_scores.setdefault(topic, []).append(float(sc))
-                
-                computed_topic_scores = {
-                    t: round(sum(vals) / len(vals), 1) for t, vals in real_topic_scores.items()
-                }
-                if not computed_topic_scores:
-                    computed_topic_scores = {
-                        'Quantitative Aptitude': 65.0,
-                        'Logical Reasoning': 70.0,
-                        'Java Programming': 60.0,
-                        'DBMS': 75.0,
-                        'Verbal Ability': 80.0,
-                    }
-                plan_score = avg_score
-                is_real_data = True
-            else:
-                computed_topic_scores = {
-                    'Quantitative Aptitude': 40.0,
-                    'Logical Reasoning': 55.0,
-                    'Java Programming': 35.0,
-                    'DBMS': 70.0,
-                    'Verbal Ability': 80.0,
-                }
-                plan_score = 48.0
-                is_real_data = False
-
-            plan = generate_multi_company_recovery_plan(
-                user_id=user['id'],
-                user_name=user.get('name', 'Student'),
-                user_email=user.get('email', ''),
-                selected_companies=[c.lower().replace(' ', '_') for c in target_companies],
-                target_role=target_role,
-                assessment_score=plan_score,
-                topic_scores=computed_topic_scores,
-            )
-            plan['is_calibrated_from_real_attempts'] = is_real_data
-            db.execute(
-                '''INSERT INTO recovery_roadmaps VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-                (
-                    plan['id'],
-                    user['id'],
-                    plan['status'],
-                    json_str(plan['selected_companies']),
-                    plan['target_role'],
-                    plan['previous_assessment_score'],
-                    None,
-                    json_str(plan['weak_topics']),
-                    plan['start_date'],
-                    plan['assessment_date'],
-                    dump(plan),
-                    plan['created_at'],
-                    plan['updated_at'],
-                ),
-            )
-            return {'data': plan, 'status': 200}
-
-    return {'data': load(row['payload']), 'status': 200}
+        return {'data': load(row['payload']), 'status': 200}
 
 
-@router.post('/generate')
-def generate_roadmap(payload: GenerateRoadmapIn, user: dict = Depends(current_user)):
-    """Generate or regenerate an adaptive 7-day multi-company recovery roadmap after an assessment."""
+@router.get('/history')
+def get_roadmap_history(user: dict = Depends(current_user)):
+    """Retrieve history of all previous recovery roadmaps for the student."""
     with connection() as db:
-        # Check target companies
-        selected = payload.companies
-        if not selected:
-            crows = db.execute('SELECT company_id FROM company_selections WHERE user_id=?', (user['id'],)).fetchall()
-            selected = [dict(r)['company_id'] for r in crows]
-        if not selected:
-            selected = ['tcs', 'infosys', 'accenture', 'cognizant']
+        rows = db.execute(
+            'SELECT id, status, selected_companies, target_role, previous_score, new_score, created_at, payload FROM recovery_roadmaps WHERE user_id=? ORDER BY created_at DESC',
+            (user['id'],),
+        ).fetchall()
 
-        plan = generate_multi_company_recovery_plan(
-            user_id=user['id'],
-            user_name=user.get('name', 'Candidate'),
-            user_email=user.get('email', ''),
-            selected_companies=selected,
-            target_role=payload.target_role,
-            assessment_score=payload.assessment_score,
-            topic_scores=payload.topic_scores,
-        )
+        history = []
+        for r in rows:
+            plan_obj = load(r['payload']) if r['payload'] else {}
+            history.append({
+                'id': r['id'],
+                'status': r['status'],
+                'failed_company': plan_obj.get('failed_company') or plan_obj.get('selected_companies', ['TCS'])[0],
+                'failed_round_number': plan_obj.get('failed_round_number', 1),
+                'failed_round': plan_obj.get('failed_round', 'Round 1 Assessment'),
+                'previous_score': r['previous_score'],
+                'new_score': r['new_score'],
+                'created_at': r['created_at'],
+                'progress_percent': plan_obj.get('progress_percent', 0),
+                'plan': plan_obj,
+            })
 
+        return {'data': history, 'status': 200}
+
+
+@router.post('/trigger-failure')
+def trigger_assessment_failure(payload: TriggerFailureIn, user: dict = Depends(current_user)):
+    """Generates an AI-powered 7-day recovery roadmap when a candidate fails a company assessment round.
+    Stores new plan in history without overwriting previous attempts.
+    """
+    plan = generate_round_specific_7day_roadmap(
+        company=payload.company,
+        failed_round_number=payload.failed_round_number,
+        previous_score=payload.score,
+        topic_scores=payload.topic_scores,
+        failure_reason=payload.failure_reason,
+    )
+
+    now_iso = datetime.now(UTC).isoformat()
+    plan['created_at'] = now_iso
+    plan['updated_at'] = now_iso
+
+    with connection() as db:
         db.execute(
             '''INSERT INTO recovery_roadmaps VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)''',
             (
                 plan['id'],
                 user['id'],
                 plan['status'],
-                json_str(plan['selected_companies']),
+                json.dumps(plan['selected_companies']),
                 plan['target_role'],
                 plan['previous_assessment_score'],
                 None,
-                json_str(plan['weak_topics']),
+                json.dumps(plan['weak_topics']),
                 plan['start_date'],
                 plan['assessment_date'],
                 dump(plan),
-                plan['created_at'],
-                plan['updated_at'],
+                now_iso,
+                now_iso,
             ),
         )
 
-    return {'data': plan, 'status': 201}
+    return {'data': plan, 'status': 201, 'message': f'Generated 7-Day Recovery Roadmap for {payload.company} Round {payload.failed_round_number}'}
 
 
 @router.post('/tasks/toggle')
@@ -246,7 +232,6 @@ def toggle_task(payload: ToggleTaskIn, user: dict = Depends(current_user)):
                         task['completed'] = not task.get('completed', False)
                         task_found = True
                         break
-                # Unlock subsequent day if all tasks completed or at least 60% completed
                 completed_count = sum(1 for t in day['tasks'] if t.get('completed'))
                 day['checkpoint_completed'] = completed_count == len(day['tasks'])
                 break
@@ -254,7 +239,6 @@ def toggle_task(payload: ToggleTaskIn, user: dict = Depends(current_user)):
         if not task_found:
             raise HTTPException(404, 'Task ID not found in the specified day.')
 
-        # Calculate overall progress
         total_tasks = sum(len(d['tasks']) for d in plan['days'])
         completed_tasks = sum(sum(1 for t in d['tasks'] if t.get('completed')) for d in plan['days'])
         plan['completed_tasks_count'] = completed_tasks
@@ -262,7 +246,6 @@ def toggle_task(payload: ToggleTaskIn, user: dict = Depends(current_user)):
         plan['progress_percent'] = round((completed_tasks / total_tasks) * 100) if total_tasks else 0
         plan['updated_at'] = datetime.now(UTC).isoformat()
 
-        # Automatically unlock days sequentially
         for i, day in enumerate(plan['days']):
             if i == 0:
                 day['status'] = 'completed' if all(t.get('completed') for t in day['tasks']) else 'active'
@@ -271,7 +254,7 @@ def toggle_task(payload: ToggleTaskIn, user: dict = Depends(current_user)):
                 prev_done = any(t.get('completed') for t in prev_day['tasks'])
                 if all(t.get('completed') for t in day['tasks']):
                     day['status'] = 'completed'
-                elif prev_done or day['status'] == 'active':
+                elif prev_done or day.get('status') == 'active':
                     day['status'] = 'active'
                 else:
                     day['status'] = 'locked'
@@ -298,7 +281,6 @@ def submit_day7_mock(payload: Day7MockSubmitIn, user: dict = Depends(current_use
         new_score = payload.new_score
         score_delta = round(new_score - prev_score, 1)
 
-        # Topic-wise comparison
         prev_map = {t['topic']: t['score'] for t in plan.get('previous_topic_scores', [])}
         comparison_table = []
         for topic, new_val in payload.topic_scores.items():
@@ -346,26 +328,25 @@ def submit_day7_mock(payload: Day7MockSubmitIn, user: dict = Depends(current_use
         plan['adaptive_recommendation'] = recommendation
         plan['updated_at'] = datetime.now(UTC).isoformat()
 
-        # Mark Day 7 tasks completed
-        for task in plan['days'][6]['tasks']:
-            task['completed'] = True
-        plan['days'][6]['status'] = 'completed'
-        plan['days'][6]['checkpoint_completed'] = True
+        if len(plan.get('days', [])) >= 7:
+            for task in plan['days'][6].get('tasks', []):
+                task['completed'] = True
+            plan['days'][6]['status'] = 'completed'
+            plan['days'][6]['checkpoint_completed'] = True
 
         db.execute(
             'UPDATE recovery_roadmaps SET status=?, new_score=?, payload=?, updated_at=? WHERE id=?',
             (plan['status'], new_score, dump(plan), plan['updated_at'], row['id']),
         )
 
-        # Log into attempts table
         db.execute(
             '''INSERT INTO attempts VALUES (?,?,?,?,?,?,?,?,?,?)''',
             (
                 str(uuid4()),
                 user['id'],
-                plan['selected_company_ids'][0] if plan.get('selected_company_ids') else 'multi_company',
+                plan.get('failed_company', 'TCS'),
                 plan.get('target_role', 'Software Developer'),
-                'round1_recovery_mock',
+                f"round{plan.get('failed_round_number', 1)}_recovery_mock",
                 2,
                 new_score,
                 'PASS' if passed_recovery else 'PARTIAL',
@@ -389,8 +370,3 @@ def get_roadmap_notifications(user: dict = Depends(current_user)):
         ).fetchall()
 
     return {'data': [dict(r) for r in rows], 'status': 200}
-
-
-def json_str(obj: Any) -> str:
-    import json
-    return json.dumps(obj)

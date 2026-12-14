@@ -2,10 +2,6 @@ import React, { useState } from 'react';
 import { Outlet, NavLink, useLocation, Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  LayoutDashboard,
-  Users,
-  MessageSquare,
-  Settings,
   ExternalLink,
   Shield,
   LogOut,
@@ -13,15 +9,9 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
-  CheckCircle2,
-  Cpu,
-  Building2,
-  FileQuestion,
-  BarChart3,
-  Bell,
-  ShieldCheck,
-  ClipboardList,
-  School,
+  Icon,
+  Users,
+  MessageSquare,
 } from 'lucide-react';
 import Tooltip from '../components/ui/Tooltip';
 import { useAuthStore } from '../store/authStore';
@@ -98,7 +88,7 @@ export const AdminLayout: React.FC = () => {
         aria-label="Admin Navigation Sidebar"
         className={`
           hidden md:flex flex-col bg-white/95 dark:bg-[#070D18]/95 backdrop-blur-md border-r border-slate-200/90 dark:border-white/[0.08] transition-all duration-300 ease-in-out shrink-0 select-none z-30 shadow-xl
-          ${isCollapsed ? 'w-20' : 'w-64'}
+          ${isCollapsed ? 'w-20' : 'w-72'}
         `}
       >
         {/* Brand Header */}
@@ -197,43 +187,7 @@ export const AdminLayout: React.FC = () => {
             </div>
           ))}
 
-          {/* Student View Section */}
-          <div className="flex flex-col gap-1 w-full pt-3 border-t border-slate-200/80 dark:border-white/10">
-            {!isCollapsed && (
-              <div className="text-[10px] font-bold text-slate-400 dark:text-[#94A3B8] uppercase tracking-wider px-2 py-1 font-mono flex items-center justify-between">
-                <span>Candidate Portal</span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-mono">Preview</span>
-              </div>
-            )}
 
-            {(() => {
-              const previewLink = (
-                <NavLink
-                  to="/app/dashboard"
-                  className={`
-                    relative flex items-center rounded-xl text-xs font-medium transition-all duration-150 group text-slate-600 dark:text-[#9CA3AF] hover:text-[#0070AD] dark:hover:text-[#00C2FF] hover:bg-[#0070AD]/5 dark:hover:bg-white/5 border border-dashed border-slate-300 dark:border-white/15
-                    ${isCollapsed ? 'w-10 h-10 mx-auto justify-center p-0' : 'w-full gap-3 px-3 py-2.5'}
-                  `}
-                >
-                  <ExternalLink className="w-4 h-4 shrink-0 text-amber-500 dark:text-amber-400 group-hover:scale-110 transition-transform" />
-                  {!isCollapsed && (
-                    <div className="flex items-center justify-between flex-1 min-w-0">
-                      <span className="truncate">View Student Dashboard</span>
-                      <span className="text-[10px] text-slate-400 dark:text-gray-500 font-mono">Workbench</span>
-                    </div>
-                  )}
-                </NavLink>
-              );
-
-              return isCollapsed ? (
-                <Tooltip content="Preview Student Dashboard" position="right" wrapperClassName="w-full flex justify-center">
-                  {previewLink}
-                </Tooltip>
-              ) : (
-                previewLink
-              );
-            })()}
-          </div>
         </nav>
 
         {/* Admin Profile & Logout Bar */}
@@ -449,16 +403,7 @@ export const AdminLayout: React.FC = () => {
                     ))}
                   </div>
 
-                  <div className="pt-2 border-t border-slate-200 dark:border-white/10">
-                    <NavLink
-                      to="/app/dashboard"
-                      onClick={() => setIsMobileDrawerOpen(false)}
-                      className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      <span>Preview Student Dashboard</span>
-                    </NavLink>
-                  </div>
+
                 </div>
 
                 <div className="pt-4 border-t border-slate-200 dark:border-white/10 space-y-2">

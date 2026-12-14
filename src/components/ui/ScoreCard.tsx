@@ -5,7 +5,9 @@ import Button from './Button';
 import Modal from './Modal';
 import EvidenceBreakdown from './EvidenceBreakdown';
 import { QualitativeLevel, EvidenceItem } from '../../types/skills';
-import { Info, ChevronRight, TrendingUp } from 'lucide-react';
+import {
+  Info,
+} from 'lucide-react';
 import AnimatedScore from '../animation/AnimatedScore';
 
 export interface ScoreCardProps {

@@ -18,19 +18,12 @@ import {
   Info,
   ArrowRight,
   Filter,
-  Check,
-  X,
-  FileText,
-  HelpCircle,
-  TrendingUp,
-  BrainCircuit,
-  Zap,
   Star,
+  X,
+  Zap,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
-import Card from '../../components/ui/Card';
 import api from '../../services/api';
 import { useUserStore } from '../../store/userStore';
 

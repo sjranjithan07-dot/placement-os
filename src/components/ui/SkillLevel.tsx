@@ -1,7 +1,12 @@
 import React from 'react';
 import { QualitativeLevel } from '../../types/skills';
 import Badge from './Badge';
-import { CheckCircle2, TrendingUp, AlertTriangle, AlertCircle } from 'lucide-react';
+import {
+  CheckCircle2,
+  TrendingUp,
+  AlertTriangle,
+  AlertCircle,
+} from 'lucide-react';
 
 export interface SkillLevelProps {
   level: QualitativeLevel;

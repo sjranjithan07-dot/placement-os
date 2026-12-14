@@ -1,15 +1,23 @@
 import React, { useState } from 'react';
-import Card from '../ui/Card';
-import Badge from '../ui/Badge';
-import Button from '../ui/Button';
-import Modal from '../ui/Modal';
+
+
+
+
 import ScoreCard from '../ui/ScoreCard';
-import SkillLevel from '../ui/SkillLevel';
-import EvidenceBreakdown from '../ui/EvidenceBreakdown';
-import ProgressBar from '../ui/ProgressBar';
+
+
+
 import { MOCK_SKILL_PROFILE } from '../../data/skillData';
 import { SkillProfileItem } from '../../types/skills';
-import { Code2, Brain, Video, FileText, Cpu, Zap, CheckCircle2, ChevronRight, Info } from 'lucide-react';
+import {
+  Code2,
+  Brain,
+  Video,
+  FileText,
+  Cpu,
+  Zap,
+  CheckCircle2,
+} from 'lucide-react';
 
 const SKILL_ICONS: Record<string, React.ReactNode> = {
   tech_skills: <Cpu className="w-5 h-5 text-primary-400" />,

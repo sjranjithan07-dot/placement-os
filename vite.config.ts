@@ -36,11 +36,15 @@ export default defineConfig({
         target: 'http://127.0.0.1:8081',
         changeOrigin: true,
       },
-      '/api/offers': {
+      '/api/feedback': {
         target: 'http://127.0.0.1:8081',
         changeOrigin: true,
       },
-      '/api/auth/google/demo': {
+      '/api/admin/summary': {
+        target: 'http://127.0.0.1:8081',
+        changeOrigin: true,
+      },
+      '/api/offers': {
         target: 'http://127.0.0.1:8081',
         changeOrigin: true,
       },

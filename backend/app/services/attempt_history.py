@@ -178,6 +178,21 @@ def record_assessment_attempt(
                 )
             )
 
+    # Dispatch exam result notification (Pass congratulatory or 7-Day recovery plan)
+    try:
+        from .welcome_email import send_exam_result_email
+        send_exam_result_email(
+            user_id=user_id,
+            company_id=company_id,
+            assessment_title=assessment_title,
+            score=float(score),
+            attempt_id=session_id,
+            target_role=job_role_id,
+            weak_topics=weak_topics
+        )
+    except Exception:
+        pass
+
     return {
         "session_id": session_id,
         "company_id": company_id,

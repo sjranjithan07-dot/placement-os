@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Shield, Lock, Mail, KeyRound, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
+import {
+  Shield,
+  Lock,
+  Mail,
+  KeyRound,
+  AlertCircle,
+  CheckCircle2,
+  ArrowRight,
+} from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 
 export const AdminLoginPage: React.FC = () => {

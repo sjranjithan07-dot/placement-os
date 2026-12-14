@@ -149,6 +149,46 @@ def submit_assessment_generic(payload: AssessmentSubmitGenericIn, user: dict = D
 
         res = {'attempt': {'score': payload.score, 'outcome': 'RECORDED'}, 'journey': current_journey(user['id'], company_id, role_id)}
 
+    # The roadmap page reads recovery_roadmaps, while submit_journey also keeps
+    # a compact plan in the legacy `plans` table. Keep the full adaptive plan
+    # available there for failed assessments, including diagnostics that are
+    # recorded before a company journey is unlocked by resume upload.
+    pass_threshold = float((round_match or {}).get('thresholds', {}).get('pass', 70.0))
+    if float(payload.score) < pass_threshold:
+        from datetime import UTC, datetime
+        from uuid import uuid4
+        from ..services.recovery_roadmap_adaptive import generate_round_specific_7day_roadmap
+
+        round_number = 2 if round_id == 'round-2' else 3 if round_id == 'round-3' else 1
+        blueprint_name = blueprint.get('name') if blueprint else company_id
+        adaptive_plan = generate_round_specific_7day_roadmap(
+            company=blueprint_name or company_id,
+            failed_round_number=round_number,
+            previous_score=float(payload.score),
+            topic_scores=topics,
+        )
+        adaptive_plan['is_calibrated_from_real_attempts'] = True
+        adaptive_plan['source_attempt_score'] = float(payload.score)
+        adaptive_plan['source_topic_scores'] = topics
+        for day in adaptive_plan.get('days', []):
+            day.setdefault('checkpoint', f"Complete the {day.get('title', 'day')} tasks and review your results.")
+
+        now_iso = datetime.now(UTC).isoformat()
+        adaptive_plan['created_at'] = now_iso
+        adaptive_plan['updated_at'] = now_iso
+        with connection() as db:
+            db.execute(
+                'INSERT INTO recovery_roadmaps VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                (
+                    adaptive_plan.get('id') or str(uuid4()), user['id'], adaptive_plan['status'],
+                    dump(adaptive_plan['selected_companies']), adaptive_plan['target_role'],
+                    adaptive_plan['previous_assessment_score'], None, dump(adaptive_plan['weak_topics']),
+                    adaptive_plan['start_date'], adaptive_plan['assessment_date'], dump(adaptive_plan),
+                    now_iso, now_iso,
+                ),
+            )
+        res['recovery_plan'] = adaptive_plan
+
     with connection() as db:
         all_attempts = db.execute(
             'SELECT score FROM attempts WHERE user_id=? ORDER BY created_at DESC',
@@ -172,9 +212,6 @@ def submit_assessment_generic(payload: AssessmentSubmitGenericIn, user: dict = D
             elif round_id in ('round-3', 'interview', '3'):
                 p_data['scores']['interviewScore'] = float(payload.score)
             db.execute('UPDATE profiles SET payload=? WHERE user_id=?', (dump(p_data), user['id']))
-
-        # Clear stale recovery roadmap so next retrieval calibrates freshly with new attempt
-        db.execute('DELETE FROM recovery_roadmaps WHERE user_id=?', (user['id'],))
 
     return {
         'data': {
@@ -569,54 +606,110 @@ def save_readiness_audit(payload: ReadinessAuditIn, request: Request):
 def analytics_telemetry(user: dict = Depends(current_user)):
     with connection() as db:
         attempts = db.execute(
-            'SELECT score, breakdown, round_id, created_at FROM attempts WHERE user_id=? ORDER BY created_at ASC',
+            '''SELECT s.id, s.score, s.duration_seconds, s.assessment_type, s.assessment_title,
+                      s.created_at, r.topic_breakdown, r.weak_topics, r.strengths
+               FROM interview_sessions s
+               LEFT JOIN evaluation_reports r ON r.session_id=s.id
+               WHERE s.user_id=? AND s.status='COMPLETED'
+               ORDER BY s.created_at ASC''',
+            (user['id'],)
+        ).fetchall()
+        submissions = db.execute(
+            'SELECT status, submitted_at FROM submissions WHERE user_id=? ORDER BY submitted_at ASC',
             (user['id'],)
         ).fetchall()
 
-    if not attempts:
+    if not attempts and not submissions:
         return {
             'data': {
                 'hasAttempts': False,
                 'trend': [],
+                'skills': [],
+                'activity': [],
                 'kpis': {
                     'totalAttempts': 0,
                     'averageScore': 0,
                     'highestScore': 0,
                     'totalMinutesPracticed': 0,
+                    'codingSubmissions': 0,
+                    'completedInterviews': 0,
+                    'studyStreakDays': 0,
                 }
             },
             'status': 200
         }
 
-    scores = [float(dict(a)['score']) for a in attempts]
-    durations = []
-    for a in attempts:
-        try:
-            b_data = load(dict(a).get('breakdown', '{}'))
-            durations.append(int(b_data.get('time_seconds', 0) or 0))
-        except Exception:
-            durations.append(0)
+    by_day: dict[str, dict] = {}
+    skill_totals: dict[str, list[float]] = {}
+    scores = []
+    duration_seconds = 0
+    attempt_days: set[str] = set()
+    for row in attempts:
+        item = dict(row)
+        score = float(item.get('score') or 0)
+        scores.append(score)
+        created_at = str(item.get('created_at') or '')
+        day = created_at[:10]
+        if day:
+            attempt_days.add(day)
+            day_item = by_day.setdefault(day, {'date': day, 'aptitude': None, 'coding': None, 'interview': None, 'attempts': 0})
+            day_item['attempts'] += 1
+            kind = str(item.get('assessment_type') or '').lower()
+            category = 'aptitude' if 'aptitude' in kind else 'coding' if 'coding' in kind else 'interview' if 'interview' in kind else 'assessment'
+            if category in ('aptitude', 'coding', 'interview'):
+                previous = day_item[category]
+                day_item[category] = round((previous * (day_item.get(f'{category}Count', 0)) + score) / (day_item.get(f'{category}Count', 0) + 1), 1) if previous is not None else score
+                day_item[f'{category}Count'] = day_item.get(f'{category}Count', 0) + 1
+        duration_seconds += int(item.get('duration_seconds') or 0)
+        topics = load(item.get('topic_breakdown')) if item.get('topic_breakdown') else {}
+        if isinstance(topics, dict):
+            for topic, value in topics.items():
+                try:
+                    if isinstance(value, dict):
+                        value = value.get('score', value.get('mastery', 0))
+                    skill_totals.setdefault(str(topic), []).append(float(value))
+                except (TypeError, ValueError):
+                    continue
 
-    trend = [
-        {
-            'day': f"Round {idx + 1}",
-            'date': dict(a)['created_at'][:10],
-            'score': round(float(dict(a)['score'])),
-            'type': dict(a).get('round_id', 'Diagnostic'),
-            'title': f"Round {dict(a).get('round_id', idx + 1)}"
-        }
-        for idx, a in enumerate(attempts)
-    ]
+    submission_days = {str(dict(s).get('submitted_at') or '')[:10] for s in submissions if dict(s).get('submitted_at')}
+    active_days = sorted(attempt_days | submission_days)
+    streak = 0
+    if active_days:
+        from datetime import date, timedelta
+        cursor = date.fromisoformat(active_days[-1])
+        today = date.today()
+        if cursor < today - timedelta(days=1):
+            streak = 0
+        else:
+            while cursor.isoformat() in active_days:
+                streak += 1
+                cursor -= timedelta(days=1)
+    activity_by_day: dict[str, dict] = {}
+    for s in submissions:
+        item = dict(s)
+        day = str(item.get('submitted_at') or '')[:10]
+        if day:
+            activity_by_day.setdefault(day, {'date': day, 'problems': 0, 'interviews': 0})['problems'] += 1
+    for day, item in by_day.items():
+        activity_by_day.setdefault(day, {'date': day, 'problems': 0, 'interviews': 0})['interviews'] += item['attempts']
 
     return {
         'data': {
-            'hasAttempts': True,
-            'trend': trend,
+            'hasAttempts': bool(attempts or submissions),
+            'trend': [by_day[day] for day in sorted(by_day)],
+            'skills': [
+                {'subject': topic, 'score': round(sum(values) / len(values), 1)}
+                for topic, values in sorted(skill_totals.items())
+            ],
+            'activity': [activity_by_day[day] for day in sorted(activity_by_day)],
             'kpis': {
                 'totalAttempts': len(attempts),
-                'averageScore': round(sum(scores) / len(scores)),
-                'highestScore': round(max(scores)),
-                'totalMinutesPracticed': round(sum(durations) / 60),
+                'averageScore': round(sum(scores) / len(scores)) if scores else 0,
+                'highestScore': round(max(scores)) if scores else 0,
+                'totalMinutesPracticed': round(duration_seconds / 60),
+                'codingSubmissions': len(submissions),
+                'completedInterviews': sum(1 for a in attempts if 'interview' in str(dict(a).get('assessment_type') or '').lower()),
+                'studyStreakDays': streak,
             }
         },
         'status': 200

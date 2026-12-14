@@ -1,30 +1,25 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Brain,
-  BriefcaseBusiness,
   CheckCircle2,
   Clock3,
-  Code2,
-  FileUp,
   LockKeyhole,
-  MessageSquare,
   Play,
   RefreshCw,
-  Sparkles,
-  Building2,
-  ArrowRight,
-  ShieldCheck,
-  Check,
   Target,
   Terminal,
   Mic,
-  Zap,
   Star,
+  Building2,
+  Check,
+  Icon,
+  Code2,
+  MessageSquare,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
-import Card from '../../components/ui/Card';
+
 import api from '../../services/api';
 import { useUserStore } from '../../store/userStore';
 import { useAssessmentStore } from '../../store/assessmentStore';

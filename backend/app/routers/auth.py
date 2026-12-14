@@ -9,7 +9,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request as FastAPIRequest
 from fastapi.responses import RedirectResponse
 from ..core.config import settings
-from ..core.security import hash_password, issue_oauth_state, issue_token, pkce_challenge, verify_oauth_state, verify_password
+from ..core.security import decode_token_claims, hash_password, issue_oauth_state, issue_token, pkce_challenge, verify_oauth_state, verify_password
 from ..database import connection, dump, load
 from ..schemas import AdminKeyLoginIn, ForgotPasswordIn, LoginIn, ProfileUpdate, RegisterIn, ResetPasswordIn, SupabaseSyncIn
 from ..services.email_outbox import deliver_due
@@ -167,20 +167,35 @@ def register(payload: RegisterIn):
         }
         db.execute('INSERT INTO profiles VALUES (?,?)',(user['id'],dump(profile)))
 
-    # Dispatch Welcome Email safely; registration never fails if email delivery is unavailable
-    try:
-        send_welcome_email(user['id'], user['name'], user['email'])
-    except Exception as exc:
-        log.warning("Non-blocking welcome email error during registration for %s: %s", user['id'], exc)
-
+    # Welcome email is dispatched after the candidate completes the 6-step onboarding calibration.
     return {'data':{'user':safe_user(user, profile, force_student=True),'token':issue_token(user['id'])},'status':201}
 
 
 @router.post('/login')
 def login(payload: LoginIn):
     now = datetime.now(UTC).isoformat()
+    clean_email = payload.email.lower()
     with connection() as db:
-        row = db.execute('SELECT * FROM users WHERE email=?',(payload.email.lower(),)).fetchone()
+        row = db.execute('SELECT * FROM users WHERE email=?',(clean_email,)).fetchone()
+        if not row and clean_email == 'student@placementos.ai' and payload.password == 'student123':
+            # Auto-provision advertised Candidate Demo account on demand
+            demo_user = {
+                'id': str(uuid4()),
+                'name': 'Demo Candidate',
+                'email': clean_email,
+                'password_hash': hash_password(payload.password),
+                'created_at': now,
+                'last_login_at': now,
+            }
+            db.execute('INSERT INTO users (id, name, email, password_hash, created_at, last_login_at) VALUES (:id,:name,:email,:password_hash,:created_at,:last_login_at)', demo_user)
+            demo_profile = {
+                'id': demo_user['id'], 'name': demo_user['name'], 'email': clean_email,
+                'targetRole': 'Software Engineer', 'targetCompanies': [],
+                'scores': {}, 'skills': [], 'projects': [], 'internships': [],
+                'plan': 'pro', 'onboarding_completed': False,
+            }
+            db.execute('INSERT INTO profiles VALUES (?,?)', (demo_user['id'], dump(demo_profile)))
+            row = db.execute('SELECT * FROM users WHERE email=?', (clean_email,)).fetchone()
         if not row or not verify_password(payload.password,row['password_hash']):
             raise HTTPException(401,'Invalid email or password')
         user = dict(row)
@@ -295,7 +310,7 @@ def reset_password(payload: ResetPasswordIn):
 def google_login(request: FastAPIRequest):
     if not settings.google_client_id:
         raise HTTPException(503, 'Google sign-in is not configured. Add GOOGLE_CLIENT_ID to backend/.env.')
-    
+
     # Preserve client host (localhost:5173 vs 127.0.0.1:5173) so session aligns seamlessly
     referer = request.headers.get('referer') or ''
     origin = request.headers.get('origin') or ''
@@ -428,17 +443,10 @@ def google_callback(request: FastAPIRequest, code: str | None = None, state: str
 @router.post('/supabase-sync')
 def supabase_sync(payload: SupabaseSyncIn):
     """Synchronize a Supabase Google OAuth session token with the shared PlacementOS database."""
-    import base64
-    import time
     try:
-        parts = payload.access_token.split('.')
-        if len(parts) != 3:
-            raise ValueError('Invalid JWT format')
-        claims = json.loads(base64.urlsafe_b64decode(parts[1] + '=' * (-len(parts[1]) % 4)))
-        if claims.get('exp', 0) < time.time():
-            raise HTTPException(401, 'Supabase session has expired')
-        user_id = claims.get('sub', '')
-        email = claims.get('email', '').strip().lower()
+        claims = decode_token_claims(payload.access_token)
+        user_id = str(claims.get('sub') or '')
+        email = str(claims.get('email') or '').strip().lower()
         if not user_id or not email:
             raise HTTPException(400, 'Supabase token missing required claims')
         user_meta = claims.get('user_metadata') or {}
@@ -505,6 +513,35 @@ def delete_my_account(user: dict = Depends(current_user)):
         db.execute('DELETE FROM users WHERE id=?', (user['id'],))
     return None
 
+@router.post('/reset-all-candidate-data', status_code=200)
+def reset_all_candidate_data(user: dict = Depends(current_user)):
+    """Clear all candidate student accounts, logins, and test sessions so the system is completely fresh."""
+    if user.get('role') != 'admin':
+        raise HTTPException(403, 'Administrator access is required to reset candidate data.')
+
+    with connection() as db:
+        for table in (
+            'user_logins', 'resumes', 'question_exposures', 'email_outbox',
+            'historical_reports', 'attempts', 'recovery_roadmaps', 'interview_sessions',
+            'interview_answers', 'evaluation_reports', 'company_best_scores',
+            'submissions', 'submission_results', 'test_violations', 'plans',
+            'company_selections', 'password_reset_tokens', 'feedback', 'audit_logs'
+        ):
+            try:
+                db.execute(f'DELETE FROM [{table}]')
+            except Exception:
+                pass
+        try:
+            db.execute("DELETE FROM profiles WHERE user_id NOT IN (SELECT id FROM users WHERE role='admin')")
+        except Exception:
+            pass
+        try:
+            db.execute("DELETE FROM users WHERE role != 'admin' AND email NOT LIKE '%admin%'")
+        except Exception:
+            pass
+    return {'data': {'message': 'All candidate logins and assessment records have been reset to fresh state.'}, 'status': 200}
+
+
 profile_router = APIRouter(prefix='/api/profile', tags=['candidate profile'])
 @profile_router.get('')
 def profile(user: dict = Depends(current_user)):
@@ -556,10 +593,22 @@ def update_profile(payload: ProfileUpdate, user: dict = Depends(current_user)):
             updates['onboarding_completed'] = updates['onboardingCompleted']
         elif 'onboarding_completed' in updates and 'onboardingCompleted' not in updates:
             updates['onboardingCompleted'] = updates['onboarding_completed']
+
+        was_onboarded = bool(current.get('onboarding_completed') or current.get('onboardingCompleted'))
+        now_onboarded = bool(updates.get('onboarding_completed') or updates.get('onboardingCompleted'))
+
         current.update(updates)
         current['id'] = user['id']
         current['email'] = user['email']
         db.execute('UPDATE profiles SET payload=? WHERE user_id=?', (dump(current), user['id']))
         if payload.name:
             db.execute('UPDATE users SET name=? WHERE id=?', (payload.name.strip(), user['id']))
+
+    # Dispatches welcome email upon finishing the 6-step calibration onboarding
+    if now_onboarded and not was_onboarded:
+        try:
+            send_welcome_email(user['id'], current.get('name') or user['name'], user['email'])
+        except Exception as exc:
+            log.warning("Welcome email error upon onboarding completion for %s: %s", user['id'], exc)
+
     return {'data': current, 'status': 200}

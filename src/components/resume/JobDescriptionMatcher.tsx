@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Briefcase,
   Sparkles,
@@ -7,16 +7,12 @@ import {
   AlertCircle,
   Copy,
   Check,
-  Search,
-  ArrowRight,
-  Layers,
-  HelpCircle,
   ListChecks,
 } from 'lucide-react';
 import Card from '../ui/Card';
 import Badge from '../ui/Badge';
-import Button from '../ui/Button';
-import ProgressBar from '../ui/ProgressBar';
+
+
 
 interface JobDescriptionMatcherProps {
   candidateSkills: string[];

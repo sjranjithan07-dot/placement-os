@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Icon,
   BrainCircuit,
   Code2,
   Activity,

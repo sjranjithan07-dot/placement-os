@@ -13,13 +13,9 @@ import {
   ChevronRight,
   RotateCcw,
   Sparkles,
-  Building2,
   X,
   Target,
-  ArrowUpRight,
   Layers,
-  Award,
-  BookOpen,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../../services/api';

@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Brain, Code2, Mic, FileText, Building2, Sparkles, CheckCircle2 } from 'lucide-react';
+import {
+  Sparkles,
+  Icon,
+  Code2,
+  Mic,
+  FileText,
+  Building2,
+} from 'lucide-react';
 import AnimatedScore from './AnimatedScore';
 
 export interface ConnectedBeamMeshProps {

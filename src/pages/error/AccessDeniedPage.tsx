@@ -1,6 +1,11 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ShieldAlert, ArrowLeft, LogOut, Lock } from 'lucide-react';
+import {
+  ShieldAlert,
+  ArrowLeft,
+  LogOut,
+  Lock,
+} from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import CosmicParticleField from '../../components/animation/CosmicParticleField';
 import { PlacementOSAceIcon } from '../../components/common/CapgeminiBrand';
